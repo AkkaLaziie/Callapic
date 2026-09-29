@@ -677,6 +677,8 @@
             targetDocumentId,
             fromSelection: Boolean(selectionSource),
             selectionBounds: selectionSource?.selectionBounds || null,
+            selectionChannelName:
+              selectionSource?.selectionChannelName || null,
           });
         } else {
           await logger.warn("未置入生成结果：当前没有可用文档");

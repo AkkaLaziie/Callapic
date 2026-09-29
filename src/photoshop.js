@@ -57,7 +57,11 @@
   async function writeFileBase64(file, base64) {
     const storage = getUxp().storage;
     const bytes = utils.base64ToUint8Array(base64);
-    await file.write(bytes, { format: storage.formats.binary });
+    const buffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    );
+    await file.write(buffer, { format: storage.formats.binary });
   }
 
   async function saveDocumentAsPng(document, file) {
@@ -214,11 +218,26 @@
       }
     });
 
+    let selectionChannelName = "";
+    try {
+      selectionChannelName = `Banana Temp Selection ${Date.now()}`;
+      await executeModal("Banana Studio: 保存选区形状", async () => {
+        const active = ensureDocument();
+        await active.selection.save(selectionChannelName);
+      });
+    } catch (error) {
+      selectionChannelName = "";
+      await logger.warn("保存精确选区形状失败，将回退为矩形蒙版", {
+        message: error.message || String(error),
+      });
+    }
+
     const source = await imageResultFromFile(file, "选区", {
       kind: "selection",
       documentId,
       documentName,
       selectionBounds: clippedBounds,
+      selectionChannelName,
     });
     await logger.info("已获取选区作为参考图", {
       documentId,
@@ -358,6 +377,7 @@
     layer,
     selectionBounds,
     generatedSize,
+    selectionChannelName,
   ) {
     if (!selectionBounds) return { applied: false, reason: "没有选区信息" };
     const selectionWidth = selectionBounds.right - selectionBounds.left;
@@ -370,14 +390,26 @@
     }
 
     const { action, constants } = getPhotoshop();
-    let activeBounds = document.selection?.bounds;
-    if (!activeBounds) {
+    let selectionRestored = false;
+    if (selectionChannelName) {
+      const channel = Array.from(document.channels || []).find(
+        (item) => item.name === selectionChannelName,
+      );
+      if (channel) {
+        await document.selection.load(
+          channel,
+          constants.SelectionType.REPLACE,
+        );
+        selectionRestored = true;
+      }
+    }
+    if (!selectionRestored) {
       await document.selection.selectRectangle(
         selectionBounds,
         constants.SelectionType.REPLACE,
       );
-      activeBounds = document.selection.bounds;
     }
+    const activeBounds = document.selection?.bounds;
     if (!activeBounds) {
       return { applied: false, reason: "无法恢复选区" };
     }
@@ -401,6 +433,28 @@
     } catch (error) {
       await logger.warn("自动添加图层蒙版失败", error.message || error);
       return { applied: false, reason: error.message || String(error) };
+    }
+  }
+
+  async function deleteSelectionChannel(document, channelName) {
+    if (!channelName) return;
+    const exists = Array.from(document.channels || []).some(
+      (channel) => channel.name === channelName,
+    );
+    if (!exists) return;
+    const { action } = getPhotoshop();
+    try {
+      await action.batchPlay(
+        [
+          {
+            _obj: "delete",
+            _target: [{ _ref: "channel", _name: channelName }],
+          },
+        ],
+        {},
+      );
+    } catch (error) {
+      await logger.warn("清理临时选区通道失败", error.message || error);
     }
   }
 
@@ -483,6 +537,11 @@
           layer,
           settings.selectionBounds,
           finalSize,
+          settings.selectionChannelName,
+        );
+        await deleteSelectionChannel(
+          document,
+          settings.selectionChannelName,
         );
       }
 
