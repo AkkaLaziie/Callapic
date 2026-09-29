@@ -1,0 +1,541 @@
+(function () {
+  "use strict";
+
+  const root = (window.Banana = window.Banana || {});
+  const utils = root.utils;
+  const logger = root.logger;
+
+  let photoshopModule = null;
+
+  function getPhotoshop() {
+    if (!photoshopModule) {
+      photoshopModule = require("photoshop");
+    }
+    return photoshopModule;
+  }
+
+  function getUxp() {
+    return require("uxp");
+  }
+
+  function getSaveOptions() {
+    const constants = getPhotoshop().constants;
+    return constants.SaveOptions?.DONOTSAVECHANGES || 2;
+  }
+
+  async function executeModal(label, callback) {
+    const { core } = getPhotoshop();
+    return core.executeAsModal(callback, {
+      commandName: label || "Banana Studio",
+      timeOut: 2000,
+    });
+  }
+
+  function ensureDocument() {
+    const { app } = getPhotoshop();
+    const doc = app.activeDocument;
+    if (!doc) throw new Error("请先打开一个 Photoshop 文档");
+    return doc;
+  }
+
+  async function createTempFile(prefix, extension) {
+    const storage = getUxp().storage;
+    const folder = await storage.localFileSystem.getTemporaryFolder();
+    const safePrefix = String(prefix || "banana").replace(/[^\w-]+/g, "-");
+    const name = `${safePrefix}-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 7)}.${extension || "png"}`;
+    return folder.createFile(name, { overwrite: true });
+  }
+
+  async function readFileBase64(file) {
+    const storage = getUxp().storage;
+    const buffer = await file.read({ format: storage.formats.binary });
+    return utils.arrayBufferToBase64(buffer);
+  }
+
+  async function writeFileBase64(file, base64) {
+    const storage = getUxp().storage;
+    const bytes = utils.base64ToUint8Array(base64);
+    await file.write(bytes, { format: storage.formats.binary });
+  }
+
+  async function saveDocumentAsPng(document, file) {
+    await document.saveAs.png(file, { compression: 6 }, true);
+  }
+
+  async function closeWithoutSaving(document) {
+    try {
+      await document.close(getSaveOptions());
+    } catch (error) {
+      await logger.warn("关闭临时文档失败", error.message || error);
+    }
+  }
+
+  async function imageResultFromFile(file, label, metadata) {
+    const base64 = await readFileBase64(file);
+    const dimensions = await utils.getImageDimensions(base64, "image/png");
+    return Object.assign(
+      {
+        id: utils.uid("source"),
+        kind: metadata?.kind || "file",
+        label: label || file.name || "参考图",
+        mimeType: "image/png",
+        base64,
+        width: dimensions.width,
+        height: dimensions.height,
+        createdAt: Date.now(),
+      },
+      metadata || {},
+    );
+  }
+
+  function flattenLayers(layers, output) {
+    const list = output || [];
+    Array.from(layers || []).forEach((layer) => {
+      list.push(layer);
+      if (layer.layers && layer.layers.length) {
+        flattenLayers(layer.layers, list);
+      }
+    });
+    return list;
+  }
+
+  function snapshotVisibility(layers) {
+    return flattenLayers(layers).map((layer) => ({
+      layer,
+      visible: layer.visible,
+    }));
+  }
+
+  function restoreVisibility(snapshot) {
+    snapshot.forEach((item) => {
+      item.layer.visible = item.visible;
+    });
+  }
+
+  function applySelectedVisibility(layers, selectedIds, ancestorSelected, output) {
+    const result = output || [];
+    Array.from(layers || []).forEach((layer) => {
+      const selected = selectedIds.has(layer.id);
+      const visible = Boolean(ancestorSelected || selected);
+      layer.visible = visible;
+      result.push(layer);
+      if (layer.layers && layer.layers.length) {
+        applySelectedVisibility(
+          layer.layers,
+          selectedIds,
+          Boolean(ancestorSelected || selected),
+          result,
+        );
+      }
+    });
+    return result;
+  }
+
+  function unionBounds(layers) {
+    let union = null;
+    Array.from(layers || []).forEach((layer) => {
+      const bounds = layer.bounds;
+      if (!bounds) return;
+      if (!union) {
+        union = {
+          left: bounds.left,
+          top: bounds.top,
+          right: bounds.right,
+          bottom: bounds.bottom,
+        };
+        return;
+      }
+      union.left = Math.min(union.left, bounds.left);
+      union.top = Math.min(union.top, bounds.top);
+      union.right = Math.max(union.right, bounds.right);
+      union.bottom = Math.max(union.bottom, bounds.bottom);
+    });
+    return union;
+  }
+
+  async function captureCurrentDocument() {
+    const doc = ensureDocument();
+    const documentId = doc.id;
+    const documentName = doc.name;
+    const file = await createTempFile("banana-current", "png");
+
+    await executeModal("Banana Studio: 获取当前文档", async () => {
+      const active = ensureDocument();
+      if (active.id !== documentId) {
+        throw new Error("活动文档已发生变化，请重新添加来源");
+      }
+      await saveDocumentAsPng(active, file);
+    });
+
+    const source = await imageResultFromFile(file, "当前文档", {
+      kind: "document",
+      documentId,
+      documentName,
+    });
+    await logger.info("已获取当前文档作为参考图", {
+      documentId,
+      documentName,
+      width: source.width,
+      height: source.height,
+    });
+    return source;
+  }
+
+  async function captureSelection() {
+    const original = ensureDocument();
+    const bounds = original.selection?.bounds;
+    if (!bounds) throw new Error("当前没有活动选区");
+    const documentId = original.id;
+    const documentName = original.name;
+    const clippedBounds = utils.clampSelectionBounds(
+      bounds,
+      original.width,
+      original.height,
+    );
+    if (
+      !clippedBounds ||
+      clippedBounds.right <= clippedBounds.left ||
+      clippedBounds.bottom <= clippedBounds.top
+    ) {
+      throw new Error("选区超出画布或尺寸无效");
+    }
+
+    const file = await createTempFile("banana-selection", "png");
+    await executeModal("Banana Studio: 获取选区", async () => {
+      const active = ensureDocument();
+      const duplicate = await active.duplicate("Banana Studio Selection");
+      try {
+        await duplicate.crop(clippedBounds, 0);
+        await saveDocumentAsPng(duplicate, file);
+      } finally {
+        await closeWithoutSaving(duplicate);
+      }
+    });
+
+    const source = await imageResultFromFile(file, "选区", {
+      kind: "selection",
+      documentId,
+      documentName,
+      selectionBounds: clippedBounds,
+    });
+    await logger.info("已获取选区作为参考图", {
+      documentId,
+      bounds: clippedBounds,
+      width: source.width,
+      height: source.height,
+    });
+    return source;
+  }
+
+  async function captureSelectedLayers() {
+    const original = ensureDocument();
+    const selectedLayers = Array.from(original.activeLayers || []);
+    if (!selectedLayers.length) {
+      throw new Error("当前没有选中图层");
+    }
+    const selectedIds = new Set(selectedLayers.map((layer) => layer.id));
+    const union = unionBounds(selectedLayers);
+    const documentId = original.id;
+    const documentName = original.name;
+    const file = await createTempFile("banana-layers", "png");
+    let layerNames = [];
+
+    await executeModal("Banana Studio: 获取选中图层", async () => {
+      const active = ensureDocument();
+      const snapshot = snapshotVisibility(active.layers);
+      let duplicate = null;
+      try {
+        applySelectedVisibility(active.layers, selectedIds, false);
+        duplicate = await active.duplicate("Banana Studio Layers");
+        if (union && union.right > union.left && union.bottom > union.top) {
+          const clipped = utils.clampSelectionBounds(
+            union,
+            duplicate.width,
+            duplicate.height,
+          );
+          if (clipped && clipped.right > clipped.left && clipped.bottom > clipped.top) {
+            await duplicate.crop(clipped, 0);
+          }
+        }
+        await saveDocumentAsPng(duplicate, file);
+      } finally {
+        restoreVisibility(snapshot);
+        if (duplicate) {
+          await closeWithoutSaving(duplicate);
+        }
+      }
+    });
+
+    layerNames = selectedLayers.map((layer) => layer.name);
+    const source = await imageResultFromFile(file, layerNames.join(" + "), {
+      kind: "layer",
+      documentId,
+      documentName,
+      layerNames,
+    });
+    await logger.info("已获取选中图层作为参考图", {
+      documentId,
+      layerNames,
+      width: source.width,
+      height: source.height,
+    });
+    return source;
+  }
+
+  async function captureSource(kind) {
+    if (kind === "document") return captureCurrentDocument();
+    if (kind === "selection") return captureSelection();
+    if (kind === "layer") return captureSelectedLayers();
+    throw new Error(`未知的来源类型：${kind}`);
+  }
+
+  function mimeTypeFromName(name) {
+    const lower = String(name || "").toLowerCase();
+    if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+    if (lower.endsWith(".webp")) return "image/webp";
+    return "image/png";
+  }
+
+  async function pickLocalImages() {
+    const storage = getUxp().storage;
+    const selection = await storage.localFileSystem.getFileForOpening({
+      allowMultiple: true,
+      types: ["png", "jpg", "jpeg", "webp"],
+    });
+    if (!selection) return [];
+    const files = Array.isArray(selection) ? selection : [selection];
+    const sources = [];
+    for (const file of files) {
+      const storageFormats = storage.formats;
+      const buffer = await file.read({ format: storageFormats.binary });
+      const base64 = utils.arrayBufferToBase64(buffer);
+      let mimeType = mimeTypeFromName(file.name);
+      mimeType = utils.detectImageMime(base64, mimeType);
+      const dimensions = await utils.getImageDimensions(base64, mimeType);
+      sources.push({
+        id: utils.uid("source"),
+        kind: "file",
+        label: file.name || "本地图片",
+        mimeType,
+        base64,
+        width: dimensions.width,
+        height: dimensions.height,
+        createdAt: Date.now(),
+      });
+    }
+    await logger.info("已添加本地参考图", {
+      count: sources.length,
+      names: sources.map((source) => source.label),
+    });
+    return sources;
+  }
+
+  function findNewLayer(document, beforeIds) {
+    const layers = flattenLayers(document.layers);
+    return (
+      layers.find((layer) => !beforeIds.has(layer.id)) ||
+      document.activeLayers?.[0] ||
+      null
+    );
+  }
+
+  function layerBoundsInfo(layer) {
+    const bounds = layer?.bounds;
+    if (!bounds) return { width: 0, height: 0, centerX: 0, centerY: 0 };
+    return {
+      width: Math.abs(bounds.right - bounds.left),
+      height: Math.abs(bounds.bottom - bounds.top),
+      centerX: (bounds.left + bounds.right) / 2,
+      centerY: (bounds.top + bounds.bottom) / 2,
+      bounds,
+    };
+  }
+
+  async function applySelectionMaskIfNeeded(
+    document,
+    layer,
+    selectionBounds,
+    generatedSize,
+  ) {
+    if (!selectionBounds) return { applied: false, reason: "没有选区信息" };
+    const selectionWidth = selectionBounds.right - selectionBounds.left;
+    const selectionHeight = selectionBounds.bottom - selectionBounds.top;
+    if (
+      generatedSize.width <= selectionWidth &&
+      generatedSize.height <= selectionHeight
+    ) {
+      return { applied: false, reason: "生成图不大于选区" };
+    }
+
+    const { action, constants } = getPhotoshop();
+    let activeBounds = document.selection?.bounds;
+    if (!activeBounds) {
+      await document.selection.selectRectangle(
+        selectionBounds,
+        constants.SelectionType.REPLACE,
+      );
+      activeBounds = document.selection.bounds;
+    }
+    if (!activeBounds) {
+      return { applied: false, reason: "无法恢复选区" };
+    }
+
+    try {
+      await action.batchPlay(
+        [
+          {
+            _obj: "make",
+            new: { _class: "channel" },
+            at: { _ref: "layer", _id: layer.id },
+            using: {
+              _enum: "userMaskEnabled",
+              _value: "revealSelection",
+            },
+          },
+        ],
+        {},
+      );
+      return { applied: true };
+    } catch (error) {
+      await logger.warn("自动添加图层蒙版失败", error.message || error);
+      return { applied: false, reason: error.message || String(error) };
+    }
+  }
+
+  async function placeImage(image, options) {
+    const settings = options || {};
+    const targetDocumentId = settings.targetDocumentId;
+    const file = await createTempFile(
+      "banana-result",
+      image.mimeType === "image/jpeg" ? "jpg" : "png",
+    );
+    await writeFileBase64(file, image.base64);
+    const storage = getUxp().storage;
+    const token = await storage.localFileSystem.createSessionToken(file);
+    let result = {
+      placed: false,
+      layerId: null,
+      maskApplied: false,
+      maskReason: "",
+      width: 0,
+      height: 0,
+    };
+
+    await executeModal("Banana Studio: 置入生成结果", async () => {
+      const { app, action } = getPhotoshop();
+      let document = null;
+      if (targetDocumentId) {
+        document =
+          Array.from(app.documents || []).find(
+            (item) => item.id === targetDocumentId,
+          ) || null;
+      }
+      if (!document) document = ensureDocument();
+      app.activeDocument = document;
+
+      const beforeIds = new Set(flattenLayers(document.layers).map((layer) => layer.id));
+      await action.batchPlay(
+        [
+          {
+            _obj: "placeEvent",
+            null: { _path: token, _kind: "local" },
+            freeTransformCenterState: {
+              _enum: "quadCenterState",
+              _value: "QCSAverage",
+            },
+            offset: {
+              _obj: "offset",
+              horizontal: { _unit: "pixelsUnit", _value: 0 },
+              vertical: { _unit: "pixelsUnit", _value: 0 },
+            },
+          },
+        ],
+        {},
+      );
+
+      const layer = findNewLayer(document, beforeIds);
+      if (!layer) throw new Error("生成结果已导入，但无法找到新图层");
+      layer.name = `Banana · ${utils.formatTime(Date.now())}`;
+      const placedSize = layerBoundsInfo(layer);
+      if (
+        settings.fromSelection &&
+        settings.selectionBounds &&
+        placedSize.width &&
+        placedSize.height
+      ) {
+        const selectionCenterX =
+          (settings.selectionBounds.left + settings.selectionBounds.right) / 2;
+        const selectionCenterY =
+          (settings.selectionBounds.top + settings.selectionBounds.bottom) / 2;
+        await layer.translate(
+          selectionCenterX - placedSize.centerX,
+          selectionCenterY - placedSize.centerY,
+        );
+      }
+
+      const finalSize = layerBoundsInfo(layer);
+      let maskResult = { applied: false, reason: "" };
+      if (settings.fromSelection) {
+        maskResult = await applySelectionMaskIfNeeded(
+          document,
+          layer,
+          settings.selectionBounds,
+          finalSize,
+        );
+      }
+
+      result = {
+        placed: true,
+        layerId: layer.id,
+        maskApplied: maskResult.applied,
+        maskReason: maskResult.reason || "",
+        width: Math.round(finalSize.width),
+        height: Math.round(finalSize.height),
+      };
+    });
+
+    await logger.info("生成结果已置入 Photoshop", result);
+    return result;
+  }
+
+  async function getDocumentContext() {
+    const { app } = getPhotoshop();
+    const document = app.activeDocument;
+    if (!document) {
+      return {
+        hasDocument: false,
+        hasSelection: false,
+        selectedLayers: [],
+      };
+    }
+    return executeModal("Banana Studio: 读取文档状态", async () => {
+      const active = app.activeDocument;
+      const selection = active.selection?.bounds || null;
+      return {
+        hasDocument: true,
+        documentId: active.id,
+        name: active.name,
+        width: active.width,
+        height: active.height,
+        resolution: active.resolution,
+        hasSelection: Boolean(selection),
+        selectionBounds: selection,
+        selectedLayers: Array.from(active.activeLayers || []).map((layer) => ({
+          id: layer.id,
+          name: layer.name,
+          kind: layer.kind,
+        })),
+      };
+    });
+  }
+
+  root.photoshop = {
+    getPhotoshop,
+    captureSource,
+    pickLocalImages,
+    placeImage,
+    getDocumentContext,
+  };
+})();

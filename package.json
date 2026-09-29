@@ -1,0 +1,12 @@
+{
+  "name": "banana-studio-uxp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Photoshop UXP plugin for Nano Banana 2 and future GPT-Image integration.",
+  "scripts": {
+    "validate": "node scripts/validate.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
