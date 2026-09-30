@@ -26,7 +26,7 @@
   async function executeModal(label, callback) {
     const { core } = getPhotoshop();
     return core.executeAsModal(callback, {
-      commandName: label || "Banana Studio",
+      commandName: label || "Vaegny AI",
       timeOut: 2000,
     });
   }
@@ -165,7 +165,7 @@
     const documentName = doc.name;
     const file = await createTempFile("banana-current", "png");
 
-    await executeModal("Banana Studio: 获取当前文档", async () => {
+    await executeModal("Vaegny AI: 获取当前文档", async () => {
       const active = ensureDocument();
       if (active.id !== documentId) {
         throw new Error("活动文档已发生变化，请重新添加来源");
@@ -207,9 +207,9 @@
     }
 
     const file = await createTempFile("banana-selection", "png");
-    await executeModal("Banana Studio: 获取选区", async () => {
+    await executeModal("Vaegny AI: 获取选区", async () => {
       const active = ensureDocument();
-      const duplicate = await active.duplicate("Banana Studio Selection");
+      const duplicate = await active.duplicate("Vaegny AI Selection");
       try {
         await duplicate.crop(clippedBounds, 0);
         await saveDocumentAsPng(duplicate, file);
@@ -221,7 +221,7 @@
     let selectionChannelName = "";
     try {
       selectionChannelName = `Banana Temp Selection ${Date.now()}`;
-      await executeModal("Banana Studio: 保存选区形状", async () => {
+      await executeModal("Vaegny AI: 保存选区形状", async () => {
         const active = ensureDocument();
         await active.selection.save(selectionChannelName);
       });
@@ -261,13 +261,13 @@
     const file = await createTempFile("banana-layers", "png");
     let layerNames = [];
 
-    await executeModal("Banana Studio: 获取选中图层", async () => {
+    await executeModal("Vaegny AI: 获取选中图层", async () => {
       const active = ensureDocument();
       const snapshot = snapshotVisibility(active.layers);
       let duplicate = null;
       try {
         applySelectedVisibility(active.layers, selectedIds, false);
-        duplicate = await active.duplicate("Banana Studio Layers");
+        duplicate = await active.duplicate("Vaegny AI Layers");
         if (union && union.right > union.left && union.bottom > union.top) {
           const clipped = utils.clampSelectionBounds(
             union,
@@ -477,7 +477,7 @@
       height: 0,
     };
 
-    await executeModal("Banana Studio: 置入生成结果", async () => {
+    await executeModal("Vaegny AI: 置入生成结果", async () => {
       const { app, action } = getPhotoshop();
       let document = null;
       if (targetDocumentId) {
@@ -569,7 +569,7 @@
         selectedLayers: [],
       };
     }
-    return executeModal("Banana Studio: 读取文档状态", async () => {
+    return executeModal("Vaegny AI: 读取文档状态", async () => {
       const active = app.activeDocument;
       const selection = active.selection?.bounds || null;
       return {

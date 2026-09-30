@@ -1,7 +1,7 @@
 {
   "manifestVersion": 5,
   "id": "com.local.banana-studio",
-  "name": "Banana Studio",
+  "name": "Vaegny AI",
   "version": "0.1.0",
   "main": "index.html",
   "host": {
@@ -16,19 +16,19 @@
       "type": "panel",
       "id": "bananaStudioPanel",
       "label": {
-        "default": "Banana Studio"
+        "default": "Vaegny AI"
       },
       "minimumSize": {
         "width": 320,
-        "height": 540
+        "height": 320
       },
       "maximumSize": {
         "width": 2000,
-        "height": 2000
+        "height": 4000
       },
       "preferredDockedSize": {
         "width": 380,
-        "height": 760
+        "height": 700
       },
       "preferredFloatingSize": {
         "width": 460,

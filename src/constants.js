@@ -129,7 +129,7 @@
   };
 
   root.constants = {
-    APP_NAME: "Banana Studio",
+    APP_NAME: "Vaegny AI",
     VERSION: "0.1.0",
     DEFAULT_SETTINGS,
     ASPECT_RATIOS,

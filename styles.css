@@ -52,7 +52,8 @@ html,
 body {
   width: 100%;
   min-width: 300px;
-  height: 100%;
+  height: 100vh;
+  max-height: 100vh;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -90,111 +91,16 @@ svg {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  max-height: 100vh;
   min-height: 0;
   background: var(--bg);
 }
 
-.app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 58px;
-  padding: 10px 12px 9px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-elevated);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 9px;
-}
-
-.brand-mark {
-  display: grid;
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.brand-mark svg {
-  width: 20px;
-  height: 20px;
-}
-
-.brand-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.brand-copy strong {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.brand-copy span {
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.2;
-}
-
-.status-pill {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  min-width: 0;
-  max-width: 132px;
-  gap: 6px;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--text-soft);
-  background: var(--bg-soft);
-  font-size: 10px;
-}
-
-.status-pill span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status-dot {
-  display: inline-block;
-  flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warning);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 18%, transparent);
-}
-
-.status-pill.is-ready .status-dot {
-  background: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent);
-}
-
-.status-pill.is-error .status-dot {
-  background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
-}
 
 .tab-bar {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  align-items: stretch;
   gap: 4px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--line);
@@ -203,6 +109,7 @@ svg {
 
 .tab-button {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
   min-width: 0;
@@ -236,16 +143,14 @@ svg {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
+  overflow-y: scroll;
 }
 
 .view {
-  position: absolute;
-  inset: 0;
   display: none;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  min-height: 100%;
 }
 
 .view.is-active {
@@ -295,14 +200,25 @@ svg {
   border: 1px solid var(--line);
   border-radius: var(--radius-small);
   outline: none;
+  box-shadow: none;
   background: var(--bg-soft);
+  background-clip: padding-box;
   color: var(--text);
+}
+
+.prompt-input,
+.field textarea,
+.field input {
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .prompt-input {
   min-height: 112px;
   max-height: 280px;
-  padding: 10px;
+  padding: 8px 10px;
+  border-top-color: transparent;
+  border-bottom-color: transparent;
   line-height: 1.55;
   resize: vertical;
 }
@@ -318,13 +234,25 @@ svg {
 .field input:focus,
 .field select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: none;
+}
+
+.prompt-input:focus-visible,
+.field textarea:focus-visible,
+.field input:focus-visible,
+.field select:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .source-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.source-actions .tool-button {
+  flex: 1 1 calc(50% - 3px);
 }
 
 .tool-button,
@@ -373,10 +301,14 @@ svg {
 }
 
 .source-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 9px;
+}
+
+.source-item {
+  flex: 1 1 calc(50% - 4px);
 }
 
 .source-grid:empty {
@@ -394,10 +326,11 @@ svg {
 
 .source-thumb {
   position: relative;
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   aspect-ratio: 1 / 1;
-  place-items: center;
   overflow: hidden;
   background:
     linear-gradient(45deg, rgba(127, 127, 127, 0.13) 25%, transparent 25%),
@@ -446,10 +379,11 @@ svg {
   position: absolute;
   top: 5px;
   right: 5px;
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 24px;
   height: 24px;
-  place-items: center;
   border-radius: 50%;
   color: #fff;
   background: rgba(20, 23, 25, 0.78);
@@ -466,7 +400,7 @@ svg {
 }
 
 .source-empty {
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
   padding: 18px 8px;
   border: 1px dashed var(--line);
   border-radius: var(--radius);
@@ -475,9 +409,13 @@ svg {
 }
 
 .model-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 7px;
+}
+
+.model-option {
+  flex: 1 1 calc(50% - 4px);
 }
 
 .model-option {
@@ -509,11 +447,12 @@ svg {
 }
 
 .model-icon {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   width: 30px;
   height: 30px;
-  place-items: center;
   border-radius: 7px;
   font-size: 9px;
   font-weight: 750;
@@ -580,9 +519,13 @@ svg {
 }
 
 .parameter-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.parameter-grid .field {
+  flex: 1 1 calc(50% - 4px);
 }
 
 .field {
@@ -611,7 +554,7 @@ svg {
 }
 
 .field-full {
-  grid-column: 1 / -1;
+  flex-basis: 100% !important;
 }
 
 .advanced-panel {
@@ -622,22 +565,18 @@ svg {
   background: var(--bg-elevated);
 }
 
-.advanced-panel > summary {
+.advanced-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   padding: 9px 10px;
   color: var(--text-soft);
   font-size: 11px;
   font-weight: 600;
-  list-style: none;
+  text-align: left;
 }
-
-.advanced-panel > summary::-webkit-details-marker {
-  display: none;
-}
-
-.advanced-panel[open] > summary .icon {
+.advanced-panel.is-open .advanced-toggle .icon {
   transform: rotate(180deg);
 }
 
@@ -647,6 +586,10 @@ svg {
   gap: 9px;
   padding: 10px;
   border-top: 1px solid var(--line);
+}
+
+.advanced-content[hidden] {
+  display: none;
 }
 
 .switch-row {
@@ -764,10 +707,11 @@ svg {
 }
 
 .result-image-wrap {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 150px;
   max-height: 460px;
-  place-items: center;
   overflow: hidden;
   background:
     linear-gradient(45deg, rgba(127, 127, 127, 0.11) 25%, transparent 25%),
@@ -1065,11 +1009,12 @@ svg {
 }
 
 .session-turn-empty {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 48px;
   height: 48px;
   flex: 0 0 auto;
-  place-items: center;
   border: 1px dashed var(--line);
   border-radius: 6px;
   color: var(--muted);
@@ -1124,8 +1069,8 @@ svg {
 }
 
 .log-item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  align-items: flex-start;
   gap: 7px;
   padding: 7px 8px;
   border-left: 2px solid var(--line-strong);
@@ -1151,6 +1096,7 @@ svg {
 }
 
 .log-message {
+  flex: 1 1 auto;
   min-width: 0;
   word-break: break-word;
   font-size: 10px;
@@ -1235,15 +1181,6 @@ svg {
 }
 
 @media (max-width: 350px) {
-  .app-header {
-    padding-right: 8px;
-    padding-left: 8px;
-  }
-
-  .status-pill {
-    max-width: 96px;
-  }
-
   .tab-button {
     gap: 3px;
   }
@@ -1251,6 +1188,14 @@ svg {
   .source-actions,
   .model-grid,
   .parameter-grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .source-actions .tool-button,
+  .source-item,
+  .model-option,
+  .parameter-grid .field {
+    flex-basis: 100%;
   }
 }

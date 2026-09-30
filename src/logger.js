@@ -33,7 +33,7 @@
     }
 
     async init() {
-      await this.add("info", "Banana Studio 已启动", {
+      await this.add("info", "Vaegny AI 已启动", {
         version: constants.VERSION,
         userAgent: navigator.userAgent,
       });
@@ -65,7 +65,7 @@
           : level === "warn"
             ? console.warn
             : console.log;
-      consoleMethod(`[Banana Studio] ${entry.message}`, details || "");
+      consoleMethod(`[Vaegny AI] ${entry.message}`, details || "");
 
       this.fileQueue = this.fileQueue
         .then(() => this.appendToFile(entry))
@@ -134,9 +134,9 @@
       if (!storage || !storage.localFileSystem) return null;
       const folder = await storage.localFileSystem.getDataFolder();
       try {
-        return await folder.getEntry("banana-studio.log");
+        return await folder.getEntry("vaegny-ai.log");
       } catch (error) {
-        return folder.createFile("banana-studio.log", { overwrite: true });
+        return folder.createFile("vaegny-ai.log", { overwrite: true });
       }
     }
 

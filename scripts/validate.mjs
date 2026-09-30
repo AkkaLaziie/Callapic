@@ -101,10 +101,10 @@ jsFiles.forEach((relativePath) => {
 });
 
 if (errors.length) {
-  console.error("Banana Studio validation failed:");
+  console.error("Vaegny AI validation failed:");
   errors.forEach((message) => console.error(`- ${message}`));
   process.exit(1);
 }
 
-console.log("Banana Studio validation passed.");
+console.log("Vaegny AI validation passed.");
 console.log(`Checked ${requiredFiles.length} required files.`);

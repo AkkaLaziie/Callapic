@@ -36,8 +36,6 @@
 
   function cacheDom() {
     [
-      "configStatus",
-      "configStatusText",
       "promptInput",
       "promptCounter",
       "sourceCounter",
@@ -53,6 +51,9 @@
       "googleSearchToggle",
       "storeToggle",
       "autoPlaceToggle",
+      "advancedPanel",
+      "advancedToggle",
+      "advancedContent",
       "resultPanel",
       "resultPreview",
       "resultMeta",
@@ -115,15 +116,11 @@
     if (option) select.value = value;
   }
 
-  function updateStatus() {
-    const ready = Boolean(
-      state.settings.apiKey &&
-        state.settings.endpoint &&
-        state.settings.model,
-    );
-    dom.configStatus.classList.toggle("is-ready", ready);
-    dom.configStatus.classList.toggle("is-error", false);
-    dom.configStatusText.textContent = ready ? "已配置" : "未配置";
+  function setAdvancedExpanded(expanded) {
+    const open = Boolean(expanded);
+    dom.advancedPanel.classList.toggle("is-open", open);
+    dom.advancedToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    dom.advancedContent.hidden = !open;
   }
 
   function showToast(message, type) {
@@ -561,7 +558,6 @@
   async function saveGenerationDefaults(settingsForRequest) {
     state.settings = Object.assign({}, state.settings, settingsForRequest);
     await SettingsStore.save(state.settings);
-    updateStatus();
   }
 
   async function handleGenerate() {
@@ -721,12 +717,10 @@
     } catch (error) {
       stopProgress();
       await logger.error("生成失败", error.message || error);
-      dom.configStatus.classList.add("is-error");
       showToast(utils.normalizeError(error), "error");
     } finally {
       state.generating = false;
       setBusy(false);
-      updateStatus();
     }
   }
 
@@ -744,7 +738,6 @@
       state.settings = settings;
       await SettingsStore.save(state.settings);
       applySettingsToGenerate();
-      updateStatus();
       await logger.info("API 设置已保存", {
         endpoint: settings.endpoint,
         model: settings.model,
@@ -822,6 +815,9 @@
     dom.newSessionButton.addEventListener("click", createSession);
     dom.historyNewSessionButton.addEventListener("click", createSession);
     dom.copyResultButton.addEventListener("click", copyResultImage);
+    dom.advancedToggle.addEventListener("click", () => {
+      setAdvancedExpanded(dom.advancedContent.hidden);
+    });
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
     dom.copyLogsButton.addEventListener("click", copyLogs);
@@ -860,6 +856,7 @@
     fillSelect(dom.settingDefaultThinking, constants.THINKING_LEVELS, "high");
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
     bindEvents();
+    setAdvancedExpanded(false);
 
     logger.subscribe(renderLogs);
     sessions.subscribe(renderSessions);
@@ -871,7 +868,6 @@
     }
     applySettingsToGenerate();
     renderSettingsForm();
-    updateStatus();
     renderSources();
     renderSessions();
     renderLogs();

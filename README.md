@@ -1,6 +1,6 @@
-# Banana Studio
+# Vaegny AI
 
-Banana Studio 是一个自用的 Photoshop UXP 面板，当前重点接入 Nano Banana 2，模型 ID 为 `gemini-3.1-flash-image`。GPT-Image 目前只保留界面占位，模型 ID 为 `gpt-image-2.5-sunburst`，没有后端请求。
+Vaegny AI 是一个自用的 Photoshop UXP 面板，当前重点接入 Nano Banana 2，模型 ID 为 `gemini-3.1-flash-image`。GPT-Image 目前只保留界面占位，模型 ID 为 `gpt-image-2.5-sunburst`，没有后端请求。
 
 ## 已实现功能
 
@@ -19,10 +19,10 @@ Banana Studio 是一个自用的 Photoshop UXP 面板，当前重点接入 Nano 
 ## 安装到 Photoshop
 
 1. 打开 Photoshop 2026。
-2. 打开 VS Code 里的 UXP Developer Tool。
+2. 打开 VS Code 里的 UXP Debugger。
 3. 选择 `Add Plugin`，加载 `D:\ps-ai-plugin\manifest.json`。
-4. 在 UXP Developer Tool 里执行 `Load`。
-5. 在 Photoshop 的 `插件` 菜单打开 `Banana Studio` 面板。
+4. 在 UXP Debugger 里执行 `Load`。
+5. 在 Photoshop 的 `插件` 菜单打开 `Vaegny AI` 面板。
 6. 进入“设置”，填入 Gemini API Key，确认接口地址：
    `https://generativelanguage.googleapis.com/v1beta/interactions`
 7. 保存设置后回到“生成”页使用。
@@ -67,10 +67,14 @@ Banana Studio 是一个自用的 Photoshop UXP 面板，当前重点接入 Nano 
 - `联网搜索`：发送 `tools: [{ "type": "google_search" }]`。
 - `服务端保存`：对应 `store`。多轮会话需要保持开启。
 - `随机种子`、`最大输出 tokens`、`停止序列`：对应 `generation_config` 字段。
+- `随机种子`：控制生成起点的数字。相同种子、相同提示词和参数时，结果更容易接近；留空则由服务端随机选择。
+- `停止序列`：模型遇到指定文本后停止继续生成。图像生成通常不需要填写，建议保持空白。
 
 ## 自定义接口
 
 设置页可以修改接口地址和鉴权请求头。但 UXP 插件会受 `manifest.json` 网络权限限制。如果换成其他域名，需要把该域名加入：
+
+这层限制不能完全删除。UXP 出于安全原因只允许访问清单中声明的域名；如果删除网络权限，默认 Gemini 接口也会无法请求。使用默认接口时不需要修改，只有更换域名时才需要添加。
 
 ```json
 "requiredPermissions": {
@@ -83,24 +87,26 @@ Banana Studio 是一个自用的 Photoshop UXP 面板，当前重点接入 Nano 
 }
 ```
 
-修改后需要在 UXP Developer Tool 中重新加载插件。
+修改后需要在 UXP Debugger 中重新加载插件。
 
 ## 日志
 
 日志会写入：
 
 - 插件本地存储，供“日志”页显示。
-- Photoshop 插件数据目录下的 `banana-studio.log`。
+- Photoshop 插件数据目录下的 `vaegny-ai.log`。
 
 日志不会记录 API Key、完整请求 body 或图片 Base64。
 
-## 本地校验
+## 开发者自检（普通使用不需要）
 
 ```powershell
 npm run validate
 ```
 
 该命令会检查 JSON、必需文件、HTML 引用和所有 JavaScript 文件语法。完整 API 生成与 Photoshop 图层操作仍需要在 Photoshop 里用真实文档和 API Key 验证。
+
+这是开发者自检命令，普通安装和使用插件不需要执行。它不会代替真实 API 和 Photoshop 运行测试。
 
 ## 目录结构
 
