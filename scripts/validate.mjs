@@ -51,6 +51,9 @@ if (manifest) {
   if (manifest.manifestVersion !== 5) {
     fail("manifest.json 必须使用 manifestVersion 5");
   }
+  if (manifest.name !== "Vaegny AI") {
+    fail("manifest.json 的插件名必须为 Vaegny AI");
+  }
   if (manifest.main !== "index.html") {
     fail("manifest.json 的 main 必须指向 index.html");
   }

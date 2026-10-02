@@ -1,136 +1,63 @@
 # Vaegny AI
 
-Vaegny AI 是一个自用的 Photoshop UXP 面板，当前重点接入 Nano Banana 2，模型 ID 为 `gemini-3.1-flash-image`。GPT-Image 目前只保留界面占位，模型 ID 为 `gpt-image-2.5-sunburst`，没有后端请求。
+Vaegny AI 是一个面向 Photoshop UXP 的自用生图与修图插件。目前接入 Nano Banana 2（Gemini Interactions API，模型 ID：`gemini-3.1-flash-image`），GPT-Image 仅保留界面占位，模型 ID 为 `gpt-image-2.5-sunburst`。
 
 ## 已实现功能
 
-- 从当前文档、选中图层、选区、本地图片获取参考图。
-- 单次最多 5 张参考图。
-- 局部重绘、扩图、一键抠图、半透明物体抠图、移除物体、多参考合成。
-- 多轮图片迭代。每轮记录服务端返回的 `interaction.id`，下一轮以 `previous_interaction_id` 继续会话。
-- 输出仅请求图片。抠图和半透明抠图会固定请求 PNG，并尽可能保留透明通道。
-- 生成结果作为智能对象置入 Photoshop。
-- 从选区获取参考图时，如果返回图片大于选区，会自动尝试添加图层蒙版。
-- 可修改 API 地址、API Key、鉴权方式、模型 ID、请求头、超时时间及默认生成参数。
-- API Key 优先使用 UXP secure storage，保存失败时退回插件本地存储。
-- 本地会话历史、缩略图、运行日志。
-- 官方 Interactions API 图片参数：`response_format`、`generation_config`、`tools`、`store` 等。
+- 自由生成、局部重绘、扩图、一键抠图、半透明抠图、移除物体、多参考合成。
+- 参考图固定五个槽位，支持选区、可见图层、当前文档、本地多选上传和拖拽调序。
+- 生成结果作为 Photoshop 智能对象置入；从选区生成且结果大于选区时，自动添加图层蒙版。
+- 多轮会话：保留 Interactions API 的 `previous_interaction_id`，可继续当前会话并迭代图片。
+- 输出参数：宽高比、512px / 1K / 2K / 4K、思考等级、思考过程、随机种子、停止序列、服务端保存、联网搜索、自动置入。
+- 半透明抠图固定请求透明 PNG。
+- 常驻底部日志坞，支持展开、折叠、拖拽调整高度、复制和清空。
+- API 地址、API Key、模型 ID 和默认参数可在设置页修改；API Key 保存在本机安全存储中。
 
-## 安装到 Photoshop
+## 目录说明
 
-1. 打开 Photoshop 2026。
-2. 打开 VS Code 里的 UXP Debugger。
-3. 选择 `Add Plugin`，加载 `D:\ps-ai-plugin\manifest.json`。
-4. 在 UXP Debugger 里执行 `Load`。
-5. 在 Photoshop 的 `插件` 菜单打开 `Vaegny AI` 面板。
-6. 进入“设置”，填入 Gemini API Key，确认接口地址：
-   `https://generativelanguage.googleapis.com/v1beta/interactions`
-7. 保存设置后回到“生成”页使用。
+- `manifest.json`：Photoshop UXP 插件清单。
+- `index.html`：插件面板结构。
+- `styles.css`：面板样式，优先使用“苹方-简”。
+- `src/constants.js`：默认参数、协议、模式和输出选项。
+- `src/gemini.js`：Gemini Interactions API 请求、参考图命名、图片解析和自动重试。
+- `src/photoshop.js`：选区、图层、当前文档捕获，以及智能对象置入。
+- `src/app.js`：面板交互、会话、日志和生成流程。
+- `scripts/validate.mjs`：开发者静态自检脚本。
 
-## 推荐工作流
+## 安装与调试
 
-### 局部重绘
+1. 使用 VS Code 的 `UXP Debugger` 扩展加载本目录。
+2. 重新加载插件后，在 Vaegny AI 面板打开“设置”。
+3. 填写 Gemini API Key，确认接口地址和模型 ID。
+4. 返回“生成”，选择参考图和功能，输入提示词后点击“生成”。
 
-1. 在 Photoshop 中建立选区。
-2. 点击“选区”，把选区加入参考图。
-3. 选择“局部重绘”，填写修改要求。
-4. 生成后，结果会置入原文档。
-5. 如果返回图片大于选区，插件会尝试自动添加蒙版。
-
-### 半透明物体抠图
-
-1. 选择“半透明抠图”。
-2. 添加原图作为参考。
-3. 生成后会请求透明 PNG，并保留玻璃、烟雾、水、头发等透明层次。
-4. 如果接口返回 JPEG，插件会提示透明通道可能不可用。
-
-### 多参考合成
-
-1. 添加最多 5 张参考图。
-2. 选择“多参考合成”。
-3. 在提示词中说明每张图的用途、主体优先级和期望风格。
-
-### 多轮迭代
-
-1. 第一次生成后保持“继续当前会话”开启。
-2. 输入修改要求，再次点击“生成”。
-3. 插件会把上一轮 `interaction.id` 作为 `previous_interaction_id` 发送。
-4. 新添加的参考图会随本轮请求一起发送；已经发送过的参考图不会重复上传。
-5. 需要从头开始时点击“新会话”。
+VS Code 扩展的准确名称是 **UXP Debugger**。
 
 ## 参数说明
 
-- `宽高比`：默认 `auto`。其他值按官方文档提供。
-- `图片大小`：`512`、`1K`、`2K`、`4K`。界面显示为 `512px`，请求发送官方值 `512`。
-- `思考等级`：图片模型提供 `minimal`、`high`。默认使用 `high`。
-- `思考摘要`：`none` 或 `auto`。这里请求的是摘要，不是模型原始思维链。
-- `联网搜索`：发送 `tools: [{ "type": "google_search" }]`。
-- `服务端保存`：对应 `store`。多轮会话需要保持开启。
-- `随机种子`、`最大输出 tokens`、`停止序列`：对应 `generation_config` 字段。
-- `随机种子`：控制生成起点的数字。相同种子、相同提示词和参数时，结果更容易接近；留空则由服务端随机选择。
-- `停止序列`：模型遇到指定文本后停止继续生成。图像生成通常不需要填写，建议保持空白。
+### 随机种子
 
-## 自定义接口
+随机种子用于控制生成结果的随机性。相同模型、提示词和参数下，填入相同种子通常能得到更接近的结果，便于重复测试。留空时由模型随机选择种子。
 
-设置页可以修改接口地址和鉴权请求头。但 UXP 插件会受 `manifest.json` 网络权限限制。如果换成其他域名，需要把该域名加入：
+### 停止序列
 
-这层限制不能完全删除。UXP 出于安全原因只允许访问清单中声明的域名；如果删除网络权限，默认 Gemini 接口也会无法请求。使用默认接口时不需要修改，只有更换域名时才需要添加。
+停止序列是一组文本规则。模型生成文本时遇到其中任意一段就停止继续输出。当前功能固定要求只返回图片，因此在多数生图流程中影响很小。通常留空即可，只有接口要求限制文本输出时才需要配置。
 
-```json
-"requiredPermissions": {
-  "network": {
-    "domains": [
-      "https://generativelanguage.googleapis.com",
-      "https://你的域名"
-    ]
-  }
-}
-```
+### 单次请求超时
 
-修改后需要在 UXP Debugger 中重新加载插件。
+单次请求超时是指一次 HTTP 请求最多等待多久，不是重试间隔。当前网络错误、超时、HTTP 429 和 HTTP 5xx 会自动重试最多 5 次，每次间隔 15 秒，并在底部日志中记录每次重试。
 
-## 日志
+## 鉴权与网络权限
 
-日志会写入：
+- 设置页只选择协议，不再要求用户手填“鉴权请求头”和“鉴权前缀”。
+- Gemini 协议会自动补充请求头 `x-goog-api-key`，不需要 `Bearer` 前缀。
+- `manifest.json` 的 `requiredPermissions.network.domains` 不能删除。Photoshop UXP 会对网络请求做域名白名单校验，删除后 API 请求会被系统拦截。
+- 如果以后更换 API 域名，需要把新域名加入该白名单并重新加载插件。
 
-- 插件本地存储，供“日志”页显示。
-- Photoshop 插件数据目录下的 `vaegny-ai.log`。
+## 关于本地校验命令
 
-日志不会记录 API Key、完整请求 body 或图片 Base64。
+`npm run validate` 是开发者自检命令，普通用户不需要执行。它只检查文件是否存在、JSON/JavaScript 语法是否正确、入口引用是否完整，不会验证真实 Photoshop API 行为或真实生成效果。
 
-## 开发者自检（普通使用不需要）
+## 用户反馈与已知验证边界
 
-```powershell
-npm run validate
-```
-
-该命令会检查 JSON、必需文件、HTML 引用和所有 JavaScript 文件语法。完整 API 生成与 Photoshop 图层操作仍需要在 Photoshop 里用真实文档和 API Key 验证。
-
-这是开发者自检命令，普通安装和使用插件不需要执行。它不会代替真实 API 和 Photoshop 运行测试。
-
-## 目录结构
-
-```text
-.
-├── manifest.json
-├── index.html
-├── styles.css
-├── src
-│   ├── app.js
-│   ├── constants.js
-│   ├── gemini.js
-│   ├── logger.js
-│   ├── photoshop.js
-│   ├── sessions.js
-│   ├── storage.js
-│   └── utils.js
-└── scripts
-    └── validate.mjs
-```
-
-## 已知边界
-
-- GPT-Image 只有 UI 占位，点击生成不会调用 GPT。
-- Gemini 当前官方参考表对 `ImageResponseFormat.mime_type` 只列出 `image/jpeg`，但官方示例又使用了 `image/png`。插件默认请求 PNG；普通模式若被接口拒绝，会自动以 JPEG 兼容模式重试。抠图和半透明抠图不会用 JPEG 重试。
-- Photoshop 智能对象置入、选区蒙版、图层可见性切换必须用真实 Photoshop 运行时验证。不同 UXP 小版本可能对批量动作描述符有细微差异。
-- 自定义接口若不是 Google Interactions API 兼容格式，需要另写适配器。
+本版本已通过静态语法和结构校验。选区捕获改为“原文档保存 Alpha 通道 -> 复制文档 -> 在副本上去选区并裁剪 -> 关闭副本不保存”，避免直接保存原文档导致弹窗或报错。智能对象置入、蒙版恢复和 UXP 真机速度仍需在 Photoshop 2026 中实际确认。

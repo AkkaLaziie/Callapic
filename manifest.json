@@ -20,7 +20,7 @@
       },
       "minimumSize": {
         "width": 320,
-        "height": 320
+        "height": 240
       },
       "maximumSize": {
         "width": 2000,
@@ -28,7 +28,7 @@
       },
       "preferredDockedSize": {
         "width": 380,
-        "height": 700
+        "height": 760
       },
       "preferredFloatingSize": {
         "width": 460,

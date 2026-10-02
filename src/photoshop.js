@@ -27,7 +27,7 @@
     const { core } = getPhotoshop();
     return core.executeAsModal(callback, {
       commandName: label || "Vaegny AI",
-      timeOut: 2000,
+      timeOut: 15000,
     });
   }
 
@@ -38,10 +38,39 @@
     return doc;
   }
 
+  async function clearDocumentSelection(document) {
+    if (
+      !document?.selection ||
+      typeof document.selection.deselect !== "function"
+    ) {
+      return;
+    }
+    await document.selection.deselect();
+  }
+
+  async function closeWithoutSaving(document) {
+    if (!document) return;
+    if (typeof document.closeWithoutSaving === "function") {
+      try {
+        await document.closeWithoutSaving();
+        return;
+      } catch (error) {
+        await logger.warn("closeWithoutSaving 失败，尝试兼容关闭方式", {
+          message: error.message || String(error),
+        });
+      }
+    }
+    try {
+      await document.close(getSaveOptions());
+    } catch (error) {
+      await logger.warn("关闭临时文档失败", error.message || error);
+    }
+  }
+
   async function createTempFile(prefix, extension) {
     const storage = getUxp().storage;
     const folder = await storage.localFileSystem.getTemporaryFolder();
-    const safePrefix = String(prefix || "banana").replace(/[^\w-]+/g, "-");
+    const safePrefix = String(prefix || "vaegny").replace(/[^\w-]+/g, "-");
     const name = `${safePrefix}-${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 7)}.${extension || "png"}`;
@@ -68,14 +97,6 @@
     await document.saveAs.png(file, { compression: 6 }, true);
   }
 
-  async function closeWithoutSaving(document) {
-    try {
-      await document.close(getSaveOptions());
-    } catch (error) {
-      await logger.warn("关闭临时文档失败", error.message || error);
-    }
-  }
-
   async function imageResultFromFile(file, label, metadata) {
     const base64 = await readFileBase64(file);
     const dimensions = await utils.getImageDimensions(base64, "image/png");
@@ -84,6 +105,7 @@
         id: utils.uid("source"),
         kind: metadata?.kind || "file",
         label: label || file.name || "参考图",
+        slotName: metadata?.slotName || "",
         mimeType: "image/png",
         base64,
         width: dimensions.width,
@@ -163,14 +185,21 @@
     const doc = ensureDocument();
     const documentId = doc.id;
     const documentName = doc.name;
-    const file = await createTempFile("banana-current", "png");
+    const file = await createTempFile("vaegny-current", "png");
 
     await executeModal("Vaegny AI: 获取当前文档", async () => {
       const active = ensureDocument();
       if (active.id !== documentId) {
-        throw new Error("活动文档已发生变化，请重新添加来源");
+        throw new Error("活动文档已发生变化，请重新添加参考图");
       }
-      await saveDocumentAsPng(active, file);
+      let duplicate = null;
+      try {
+        duplicate = await active.duplicate("Vaegny AI Current Document");
+        await clearDocumentSelection(duplicate);
+        await saveDocumentAsPng(duplicate, file);
+      } finally {
+        if (duplicate) await closeWithoutSaving(duplicate);
+      }
     });
 
     const source = await imageResultFromFile(file, "当前文档", {
@@ -189,12 +218,12 @@
 
   async function captureSelection() {
     const original = ensureDocument();
-    const bounds = original.selection?.bounds;
-    if (!bounds) throw new Error("当前没有活动选区");
+    const initialBounds = original.selection?.bounds;
+    if (!initialBounds) throw new Error("当前没有活动选区");
     const documentId = original.id;
     const documentName = original.name;
     const clippedBounds = utils.clampSelectionBounds(
-      bounds,
+      initialBounds,
       original.width,
       original.height,
     );
@@ -206,30 +235,38 @@
       throw new Error("选区超出画布或尺寸无效");
     }
 
-    const file = await createTempFile("banana-selection", "png");
-    await executeModal("Vaegny AI: 获取选区", async () => {
+    const selectionChannelName = `Vaegny Temp Selection ${Date.now()}`;
+    await executeModal("Vaegny AI: 保存选区形状", async () => {
       const active = ensureDocument();
-      const duplicate = await active.duplicate("Vaegny AI Selection");
-      try {
-        await duplicate.crop(clippedBounds, 0);
-        await saveDocumentAsPng(duplicate, file);
-      } finally {
-        await closeWithoutSaving(duplicate);
+      if (active.id !== documentId) {
+        throw new Error("活动文档已发生变化，请重新获取选区");
       }
+      if (!active.selection?.bounds) {
+        throw new Error("活动选区已消失，请重新选择");
+      }
+      await active.selection.save(selectionChannelName);
     });
 
-    let selectionChannelName = "";
+    const file = await createTempFile("vaegny-selection", "png");
     try {
-      selectionChannelName = `Banana Temp Selection ${Date.now()}`;
-      await executeModal("Vaegny AI: 保存选区形状", async () => {
+      await executeModal("Vaegny AI: 获取选区", async () => {
         const active = ensureDocument();
-        await active.selection.save(selectionChannelName);
+        if (active.id !== documentId) {
+          throw new Error("活动文档已发生变化，请重新获取选区");
+        }
+        let duplicate = null;
+        try {
+          duplicate = await active.duplicate("Vaegny AI Selection");
+          await clearDocumentSelection(duplicate);
+          await duplicate.crop(clippedBounds, 0);
+          await saveDocumentAsPng(duplicate, file);
+        } finally {
+          if (duplicate) await closeWithoutSaving(duplicate);
+        }
       });
     } catch (error) {
-      selectionChannelName = "";
-      await logger.warn("保存精确选区形状失败，将回退为矩形蒙版", {
-        message: error.message || String(error),
-      });
+      await deleteSelectionChannel(original, selectionChannelName);
+      throw error;
     }
 
     const source = await imageResultFromFile(file, "选区", {
@@ -258,36 +295,41 @@
     const union = unionBounds(selectedLayers);
     const documentId = original.id;
     const documentName = original.name;
-    const file = await createTempFile("banana-layers", "png");
-    let layerNames = [];
+    const file = await createTempFile("vaegny-layers", "png");
+    const layerNames = selectedLayers.map((layer) => layer.name);
 
     await executeModal("Vaegny AI: 获取选中图层", async () => {
       const active = ensureDocument();
+      if (active.id !== documentId) {
+        throw new Error("活动文档已发生变化，请重新获取图层");
+      }
       const snapshot = snapshotVisibility(active.layers);
       let duplicate = null;
       try {
         applySelectedVisibility(active.layers, selectedIds, false);
         duplicate = await active.duplicate("Vaegny AI Layers");
+        await clearDocumentSelection(duplicate);
         if (union && union.right > union.left && union.bottom > union.top) {
           const clipped = utils.clampSelectionBounds(
             union,
             duplicate.width,
             duplicate.height,
           );
-          if (clipped && clipped.right > clipped.left && clipped.bottom > clipped.top) {
+          if (
+            clipped &&
+            clipped.right > clipped.left &&
+            clipped.bottom > clipped.top
+          ) {
             await duplicate.crop(clipped, 0);
           }
         }
         await saveDocumentAsPng(duplicate, file);
       } finally {
         restoreVisibility(snapshot);
-        if (duplicate) {
-          await closeWithoutSaving(duplicate);
-        }
+        if (duplicate) await closeWithoutSaving(duplicate);
       }
     });
 
-    layerNames = selectedLayers.map((layer) => layer.name);
     const source = await imageResultFromFile(file, layerNames.join(" + "), {
       kind: "layer",
       documentId,
@@ -327,8 +369,7 @@
     const files = Array.isArray(selection) ? selection : [selection];
     const sources = [];
     for (const file of files) {
-      const storageFormats = storage.formats;
-      const buffer = await file.read({ format: storageFormats.binary });
+      const buffer = await file.read({ format: storage.formats.binary });
       const base64 = utils.arrayBufferToBase64(buffer);
       let mimeType = mimeTypeFromName(file.name);
       mimeType = utils.detectImageMime(base64, mimeType);
@@ -337,6 +378,7 @@
         id: utils.uid("source"),
         kind: "file",
         label: file.name || "本地图片",
+        slotName: "",
         mimeType,
         base64,
         width: dimensions.width,
@@ -344,10 +386,12 @@
         createdAt: Date.now(),
       });
     }
-    await logger.info("已添加本地参考图", {
-      count: sources.length,
-      names: sources.map((source) => source.label),
-    });
+    if (sources.length) {
+      await logger.info("已添加本地参考图", {
+        count: sources.length,
+        names: sources.map((source) => source.label),
+      });
+    }
     return sources;
   }
 
@@ -462,7 +506,7 @@
     const settings = options || {};
     const targetDocumentId = settings.targetDocumentId;
     const file = await createTempFile(
-      "banana-result",
+      "vaegny-result",
       image.mimeType === "image/jpeg" ? "jpg" : "png",
     );
     await writeFileBase64(file, image.base64);
@@ -489,7 +533,9 @@
       if (!document) document = ensureDocument();
       app.activeDocument = document;
 
-      const beforeIds = new Set(flattenLayers(document.layers).map((layer) => layer.id));
+      const beforeIds = new Set(
+        flattenLayers(document.layers).map((layer) => layer.id),
+      );
       await action.batchPlay(
         [
           {
@@ -511,7 +557,7 @@
 
       const layer = findNewLayer(document, beforeIds);
       if (!layer) throw new Error("生成结果已导入，但无法找到新图层");
-      layer.name = `Banana · ${utils.formatTime(Date.now())}`;
+      layer.name = `Vaegny · ${utils.formatTime(Date.now())}`;
       const placedSize = layerBoundsInfo(layer);
       if (
         settings.fromSelection &&

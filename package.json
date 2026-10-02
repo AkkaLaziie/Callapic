@@ -1,8 +1,8 @@
 {
-  "name": "banana-studio-uxp",
+  "name": "vaegny-ai-uxp",
   "version": "0.1.0",
   "private": true,
-  "description": "Photoshop UXP plugin for Nano Banana 2 and future GPT-Image integration.",
+  "description": "Vaegny AI Photoshop UXP plugin for Gemini image generation and editing.",
   "scripts": {
     "validate": "node scripts/validate.mjs"
   },

@@ -2,54 +2,91 @@
   "use strict";
 
   const root = (window.Banana = window.Banana || {});
+  const constants = root.constants;
   const utils = root.utils;
   const logger = root.logger;
 
+  function getProtocolDefaults(protocolId) {
+    const protocol = (constants.PROTOCOLS || []).find(
+      (item) => item.id === protocolId,
+    );
+    return protocol || constants.PROTOCOLS[0];
+  }
+
+  function applyProtocolDefaults(settings) {
+    const resolved = Object.assign({}, settings);
+    const protocol = getProtocolDefaults(
+      resolved.protocol || constants.DEFAULT_SETTINGS.protocol,
+    );
+    resolved.protocol = protocol.id;
+    resolved.authHeader = protocol.authHeader;
+    resolved.authPrefix = protocol.authPrefix || "";
+    resolved.retryCount = Number.isFinite(Number(resolved.retryCount))
+      ? Math.max(0, Math.round(Number(resolved.retryCount)))
+      : constants.RETRY_COUNT;
+    resolved.retryDelayMs = Number.isFinite(Number(resolved.retryDelayMs))
+      ? Math.max(0, Math.round(Number(resolved.retryDelayMs)))
+      : constants.RETRY_DELAY_MS;
+    return resolved;
+  }
+
   function validateSettings(settings) {
-    if (!settings.endpoint || !/^https?:\/\//i.test(settings.endpoint)) {
+    const resolved = applyProtocolDefaults(settings || {});
+    if (!resolved.endpoint || !/^https?:\/\//i.test(resolved.endpoint)) {
       throw new Error("请先设置有效的 API 地址");
     }
-    if (!settings.model) {
+    if (!resolved.model) {
       throw new Error("模型 ID 不能为空");
     }
-    if (!settings.apiKey && !settings.authHeader) {
+    if (!resolved.apiKey) {
       throw new Error("请先填写 API Key");
     }
+    return resolved;
   }
 
   function buildHeaders(settings) {
+    const resolved = applyProtocolDefaults(settings || {});
     const headers = {
       "Content-Type": "application/json",
       Accept: "application/json",
     };
-    const custom = utils.parseCustomHeaders(settings.customHeaders || "{}");
-    Object.assign(headers, custom);
-
-    if (settings.apiKey) {
-      const headerName = String(settings.authHeader || "").trim();
+    Object.assign(
+      headers,
+      utils.parseCustomHeaders(resolved.customHeaders || "{}"),
+    );
+    if (resolved.apiKey) {
+      const headerName = String(resolved.authHeader || "").trim();
       if (headerName) {
-        const prefix = String(settings.authPrefix || "");
-        headers[headerName] = prefix ? `${prefix}${settings.apiKey}` : settings.apiKey;
+        const prefix = String(resolved.authPrefix || "");
+        headers[headerName] = prefix
+          ? `${prefix}${resolved.apiKey}`
+          : resolved.apiKey;
       }
     }
     return headers;
   }
 
   function buildRequestBody(options) {
-    const settings = options.settings;
+    const settings = applyProtocolDefaults(options.settings || {});
     const mode = options.mode || "free";
     const modeInstruction = options.modeInstruction || "";
     const prompt = String(options.prompt || "").trim();
     const finalPrompt = [
       prompt,
       modeInstruction ? `执行要求：${modeInstruction}` : "",
-      "只返回最终图片，不要返回解释、Markdown、代码块或多余文字。",
+      mode === "translucent"
+        ? "最终文件必须保留真实的透明通道，并以透明背景 PNG 输出。"
+        : "只返回最终图片，不要返回解释、Markdown、代码块或多余文字。",
     ]
       .filter(Boolean)
       .join("\n\n");
 
     const input = [{ type: "text", text: finalPrompt }];
-    (options.sources || []).forEach((source) => {
+    (options.sources || []).forEach((source, index) => {
+      input.push({
+        type: "text",
+        text: source.slotName || `参考图 ${index + 1}`,
+      });
       input.push({
         type: "image",
         mime_type: source.mimeType || "image/png",
@@ -57,9 +94,13 @@
       });
     });
 
+    const transparentMode = ["cutout", "translucent"].includes(mode);
+    const outputMime = transparentMode
+      ? constants.OUTPUT_MIME
+      : settings.outputMime || constants.OUTPUT_MIME;
     const responseFormat = {
       type: "image",
-      mime_type: settings.outputMime || "image/png",
+      mime_type: outputMime,
       image_size: settings.imageSize || "1K",
     };
     if (settings.aspectRatio && settings.aspectRatio !== "auto") {
@@ -107,12 +148,19 @@
     };
   }
 
-  async function fetchInteraction(settings, body, timeoutMs) {
+  function shouldRetry(error) {
+    if (!error) return false;
+    if (error.retryable === false) return false;
+    if (error.retryable === true) return true;
+    const status = Number(error.status);
+    if (!Number.isFinite(status)) return true;
+    return status === 408 || status === 429 || status >= 500;
+  }
+
+  async function fetchInteractionOnce(settings, body) {
     const controller = new AbortController();
-    const timeout = setTimeout(
-      () => controller.abort(),
-      Math.max(10000, Number(timeoutMs) || 180000),
-    );
+    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(settings.endpoint.replace(/\/+$/, ""), {
         method: "POST",
@@ -122,23 +170,83 @@
       });
       const text = await response.text();
       if (!response.ok) {
-        throw utils.buildApiError(response.status, response.statusText, text);
+        const apiError = utils.buildApiError(
+          response.status,
+          response.statusText,
+          text,
+        );
+        apiError.retryable = shouldRetry(apiError);
+        throw apiError;
       }
-      let parsed;
       try {
-        parsed = JSON.parse(text);
+        return JSON.parse(text);
       } catch (error) {
-        throw new Error(`API 返回了非 JSON 内容：${utils.truncate(text, 500)}`);
+        const parseError = new Error(
+          `API 返回了非 JSON 内容：${utils.truncate(text, 500)}`,
+        );
+        parseError.retryable = false;
+        parseError.body = text;
+        throw parseError;
       }
-      return parsed;
     } catch (error) {
       if (error && error.name === "AbortError") {
-        throw new Error("API 请求超时，请提高超时时间或稍后重试");
+        const timeoutError = new Error("API 请求超时");
+        timeoutError.retryable = true;
+        throw timeoutError;
       }
       throw error;
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  async function fetchWithRetries(settings, body, options) {
+    const resolved = applyProtocolDefaults(settings || {});
+    const retryCount = Math.max(
+      0,
+      Number.isFinite(Number(resolved.retryCount))
+        ? Math.round(Number(resolved.retryCount))
+        : constants.RETRY_COUNT,
+    );
+    const retryDelayMs = Math.max(
+      0,
+      Number.isFinite(Number(resolved.retryDelayMs))
+        ? Math.round(Number(resolved.retryDelayMs))
+        : constants.RETRY_DELAY_MS,
+    );
+    let attempt = 0;
+
+    while (true) {
+      try {
+        return await fetchInteractionOnce(resolved, body);
+      } catch (error) {
+        if (attempt >= retryCount || !shouldRetry(error)) {
+          throw error;
+        }
+        attempt += 1;
+        const delaySeconds = Math.round(retryDelayMs / 1000);
+        await logger.warn(
+          `API 请求失败，${delaySeconds} 秒后进行第 ${attempt}/${retryCount} 次重试`,
+          {
+            status: error.status || null,
+            message: error.message || String(error),
+          },
+        );
+        if (options && typeof options.onRetry === "function") {
+          await options.onRetry({
+            attempt,
+            total: retryCount,
+            delayMs: retryDelayMs,
+            error,
+          });
+        }
+        await utils.sleep(retryDelayMs);
+      }
+    }
+  }
+
+  async function fetchInteraction(settings, body, options) {
+    return fetchWithRetries(settings, body, options);
   }
 
   function collectImageCandidates(value, path, output, seen) {
@@ -193,10 +301,7 @@
     seen.add(value);
     const objectPath = path || "$";
     const type = String(value.type || value.kind || "").toLowerCase();
-    if (
-      type.includes("thought") ||
-      /thought|reasoning/i.test(objectPath)
-    ) {
+    if (type.includes("thought") || /thought|reasoning/i.test(objectPath)) {
       const text =
         value.text ||
         value.summary ||
@@ -308,11 +413,11 @@
   }
 
   async function generate(options) {
-    const settings = options.settings;
-    validateSettings(settings);
-    const request = buildRequestBody(options);
+    const settings = validateSettings(options.settings || {});
+    const request = buildRequestBody(Object.assign({}, options, { settings }));
 
     await logger.info("准备调用 Gemini Interactions API", {
+      protocol: settings.protocol,
       model: settings.model,
       mode: request.mode,
       sourceCount: request.sourceCount,
@@ -322,19 +427,16 @@
 
     let response;
     try {
-      response = await fetchInteraction(
-        settings,
-        request.body,
-        settings.timeoutMs,
-      );
+      response = await fetchWithRetries(settings, request.body, {
+        onRetry: options.onRetry,
+      });
     } catch (error) {
       const supportsPngFallback =
         error.status === 400 &&
         !["cutout", "translucent"].includes(request.mode) &&
         /mime[\s_-]?type|image\/png|image format|supported.*format/i.test(
           String(error.message || ""),
-        ) &&
-        settings.outputMime === "image/png";
+        );
       if (!supportsPngFallback) throw error;
       await logger.warn("PNG 输出被接口拒绝，自动以 JPEG 兼容模式重试", {
         message: error.message,
@@ -345,11 +447,9 @@
       const fallbackRequest = buildRequestBody(
         Object.assign({}, options, { settings: fallbackSettings }),
       );
-      response = await fetchInteraction(
-        fallbackSettings,
-        fallbackRequest.body,
-        settings.timeoutMs,
-      );
+      response = await fetchWithRetries(fallbackSettings, fallbackRequest.body, {
+        onRetry: options.onRetry,
+      });
     }
 
     const result = parseInteractionResponse(response);
@@ -363,10 +463,15 @@
   }
 
   root.gemini = {
+    applyProtocolDefaults,
+    getProtocolDefaults,
     generate,
     buildRequestBody,
     buildHeaders,
+    fetchInteraction,
+    fetchWithRetries,
     parseInteractionResponse,
+    shouldRetry,
     validateSettings,
   };
 })();
