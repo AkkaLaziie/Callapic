@@ -27,6 +27,9 @@
             <span>设置</span>
           </button>
         </nav>
+        <div class="sidebar-version" aria-label="当前版本">
+          <span id="appVersion">v0.1.0</span>
+        </div>
       </aside>
 
       <section class="workspace">
@@ -130,7 +133,7 @@
               </div>
 
               <div class="parameter-row">
-                <span class="parameter-label">思考等级</span>
+                <span class="parameter-label">思考强度</span>
                 <div class="segment-group" id="thinkingLevelGroup">
                   <button class="segment-button" type="button" data-value="minimal">minimal</button>
                   <button class="segment-button is-selected" type="button" data-value="high">high</button>
@@ -287,7 +290,7 @@
               </label>
 
               <label class="field">
-                <span>默认思考等级</span>
+                <span>默认思考强度</span>
                 <select id="settingDefaultThinking"></select>
               </label>
               <label class="field">
@@ -300,15 +303,19 @@
                 <textarea id="settingCustomHeaders" rows="4" spellcheck="false"></textarea>
               </label>
 
-              <div class="settings-note field-full">
+              <div class="settings-note warning field-full">
+                <strong>自定义域名与网络权限</strong>
+                <span>UXP 的 manifest.json 网络权限不能删除；更换域名时，需要把新域名加入 manifest.json 并重新加载插件。</span>
+              </div>
+
+              <div class="settings-note info field-full">
                 <strong>自动重试</strong>
-                <span>鉴权请求头和后缀由协议自动补齐。单次请求超时不是重试间隔；请求失败、超时、429 或 5xx 时，会自动重试 5 次，每次间隔 15 秒，并写入日志。</span>
+                <span>网络错误、超时、HTTP 429 和 5xx 错误会自动重试 5 次，每次间隔 15 秒，重试进度会写入日志。</span>
               </div>
 
               <div class="settings-actions field-full">
                 <button class="secondary-button" type="button" id="validateSettingsButton">验证配置</button>
                 <button class="primary-button" type="button" id="saveSettingsButton">
-                  <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h12l2 2v14H5V4Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 4v6h8V4M8 20v-6h8v6" stroke="currentColor" stroke-width="1.5"/></svg>
                   保存
                 </button>
               </div>
@@ -336,6 +343,9 @@
         <section class="log-dock" id="logDock" style="--log-height: 190px">
           <div class="log-resize-handle" id="logResizeHandle" title="拖拽调整日志高度"></div>
           <div class="log-bar" id="logBar">
+            <button class="icon-button small log-toggle-button" type="button" id="toggleLogButton" title="展开日志" aria-expanded="false">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 14 5-5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
             <span class="status-dot level-idle" id="logStatusDot"></span>
             <span class="log-status-text" id="logStatusText">日志已就绪</span>
             <span class="log-count" id="logCount">0 条</span>
@@ -344,9 +354,6 @@
             </button>
             <button class="icon-button small danger" type="button" id="clearLogsButton" title="清空日志">
               <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6 7l1 14h10l1-14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <button class="icon-button small" type="button" id="toggleLogButton" title="展开日志" aria-expanded="false">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 14 5-5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </div>
           <div class="log-list" id="logList" hidden></div>

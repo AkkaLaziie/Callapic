@@ -359,32 +359,107 @@
     return "image/png";
   }
 
-  async function pickLocalImages() {
-    const storage = getUxp().storage;
-    const selection = await storage.localFileSystem.getFileForOpening({
-      allowMultiple: true,
-      types: ["png", "jpg", "jpeg", "webp"],
-    });
-    if (!selection) return [];
-    const files = Array.isArray(selection) ? selection : [selection];
-    const sources = [];
-    for (const file of files) {
-      const buffer = await file.read({ format: storage.formats.binary });
-      const base64 = utils.arrayBufferToBase64(buffer);
-      let mimeType = mimeTypeFromName(file.name);
-      mimeType = utils.detectImageMime(base64, mimeType);
-      const dimensions = await utils.getImageDimensions(base64, mimeType);
-      sources.push({
-        id: utils.uid("source"),
-        kind: "file",
-        label: file.name || "本地图片",
-        slotName: "",
-        mimeType,
-        base64,
-        width: dimensions.width,
-        height: dimensions.height,
-        createdAt: Date.now(),
+  async function sourceFromBrowserFile(file) {
+    const buffer = await file.arrayBuffer();
+    const base64 = utils.arrayBufferToBase64(buffer);
+    let mimeType = file.type || mimeTypeFromName(file.name);
+    mimeType = utils.detectImageMime(base64, mimeType);
+    const dimensions = await utils.getImageDimensions(base64, mimeType);
+    return {
+      id: utils.uid("source"),
+      kind: "file",
+      label: file.name || "本地图片",
+      slotName: "",
+      mimeType,
+      base64,
+      width: dimensions.width,
+      height: dimensions.height,
+      createdAt: Date.now(),
+    };
+  }
+
+  function pickBrowserImages() {
+    return new Promise((resolve, reject) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp";
+      input.multiple = true;
+      input.hidden = true;
+      document.body.appendChild(input);
+      let settled = false;
+      let pickerOpened = false;
+      let focusTimer = null;
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        if (focusTimer) clearTimeout(focusTimer);
+        window.removeEventListener("focus", handleFocus);
+        input.remove();
+        callback(value);
+      };
+      const handleFocus = () => {
+        if (!pickerOpened) return;
+        focusTimer = setTimeout(() => {
+          if (!input.files || !input.files.length) finish(resolve, []);
+        }, 250);
+      };
+      input.addEventListener(
+        "change",
+        async () => {
+          try {
+            const files = Array.from(input.files || []);
+            const sources = [];
+            for (const file of files) {
+              sources.push(await sourceFromBrowserFile(file));
+            }
+            finish(resolve, sources);
+          } catch (error) {
+            finish(reject, error);
+          }
+        },
+        { once: true },
+      );
+      input.addEventListener("cancel", () => finish(resolve, []), {
+        once: true,
       });
+      window.addEventListener("focus", handleFocus);
+      input.click();
+      setTimeout(() => {
+        pickerOpened = true;
+      }, 400);
+    });
+  }
+
+  async function pickLocalImages() {
+    let sources = [];
+    if (typeof require !== "function") {
+      sources = await pickBrowserImages();
+    } else {
+      const storage = getUxp().storage;
+      const selection = await storage.localFileSystem.getFileForOpening({
+        allowMultiple: true,
+        types: ["png", "jpg", "jpeg", "webp"],
+      });
+      if (!selection) return [];
+      const files = Array.isArray(selection) ? selection : [selection];
+      for (const file of files) {
+        const buffer = await file.read({ format: storage.formats.binary });
+        const base64 = utils.arrayBufferToBase64(buffer);
+        let mimeType = mimeTypeFromName(file.name);
+        mimeType = utils.detectImageMime(base64, mimeType);
+        const dimensions = await utils.getImageDimensions(base64, mimeType);
+        sources.push({
+          id: utils.uid("source"),
+          kind: "file",
+          label: file.name || "本地图片",
+          slotName: "",
+          mimeType,
+          base64,
+          width: dimensions.width,
+          height: dimensions.height,
+          createdAt: Date.now(),
+        });
+      }
     }
     if (sources.length) {
       await logger.info("已添加本地参考图", {

@@ -13,6 +13,7 @@
   const dom = {};
   let promptResizeState = null;
   let logResizeState = null;
+  let sourceGridObserver = null;
 
   const EYE_OPEN_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.8 12s3.3-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.3 5.5-9.2 5.5S2.8 12 2.8 12Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -35,6 +36,7 @@
     progressValue: 8,
     logExpanded: false,
     logHeight: 190,
+    aspectPage: 0,
     draggedSourceId: "",
   };
 
@@ -46,6 +48,7 @@
     [
       "mainContent",
       "generateActionBar",
+      "appVersion",
       "promptInput",
       "promptCounter",
       "promptResizeHandle",
@@ -254,6 +257,39 @@
     return "本地文件";
   }
 
+  function updateSourceGridLayout() {
+    if (!dom.sourceList) return;
+    const width = dom.sourceList.clientWidth;
+    if (!width) return;
+    const gap = 7;
+    const minSize = 50;
+    const maxSize = 72;
+    const fiveColumnSize = (width - gap * 4) / 5;
+    const columns = fiveColumnSize >= minSize ? 5 : 3;
+    const slotSize =
+      columns === 5
+        ? Math.round(utils.clamp(fiveColumnSize, minSize, maxSize))
+        : minSize;
+    const plusSize = Math.round(
+      utils.clamp(slotSize * 0.25, 13, 18),
+    );
+    const plusFontSize = Math.round(
+      utils.clamp(slotSize * 0.17, 8, 12),
+    );
+    const labelFontSize = utils.clamp(slotSize * 0.14, 7, 10);
+    dom.sourceList.style.gridTemplateColumns = `repeat(${columns}, ${slotSize}px)`;
+    dom.sourceList.style.setProperty("--source-slot-size", `${slotSize}px`);
+    dom.sourceList.style.setProperty("--source-plus-size", `${plusSize}px`);
+    dom.sourceList.style.setProperty(
+      "--source-plus-font-size",
+      `${plusFontSize}px`,
+    );
+    dom.sourceList.style.setProperty(
+      "--source-label-font-size",
+      `${labelFontSize.toFixed(1)}px`,
+    );
+  }
+
   function renderSources() {
     if (!dom.sourceList) return;
     if (dom.sourceCounter) {
@@ -317,6 +353,7 @@
         dom.sourceList.appendChild(empty);
       }
     }
+    updateSourceGridLayout();
   }
 
   function renderAspectOptions() {
@@ -374,6 +411,25 @@
     const atEnd = dom.aspectPages.scrollLeft >= maxScroll - 2;
     dom.aspectPrev.hidden = maxScroll <= 2 || atStart;
     dom.aspectNext.hidden = maxScroll <= 2 || atEnd;
+  }
+
+  function setAspectPage(page, animate) {
+    if (!dom.aspectPages) return;
+    state.aspectPage = page === 1 ? 1 : 0;
+    dom.aspectPages.scrollTo({
+      left: dom.aspectPages.clientWidth * state.aspectPage,
+      behavior: animate ? "smooth" : "auto",
+    });
+    updateAspectPager();
+  }
+
+  function syncAspectPagePosition() {
+    if (!dom.aspectPages) return;
+    const left = dom.aspectPages.clientWidth * state.aspectPage;
+    if (Math.abs(dom.aspectPages.scrollLeft - left) > 1) {
+      dom.aspectPages.scrollLeft = left;
+    }
+    updateAspectPager();
   }
 
   function renderSettingsForm() {
@@ -528,7 +584,7 @@
   function setLogExpanded(expanded) {
     state.logExpanded = Boolean(expanded);
     dom.logDock.classList.toggle("is-expanded", state.logExpanded);
-    dom.logList.hidden = !state.logExpanded;
+    dom.logList.hidden = false;
     dom.toggleLogButton.setAttribute(
       "aria-expanded",
       state.logExpanded ? "true" : "false",
@@ -1019,7 +1075,7 @@
       const delta = event.clientY - promptResizeState.startY;
       const height = utils.clamp(
         promptResizeState.startHeight + delta,
-        92,
+        85,
         380,
       );
       dom.promptInput.style.height = `${Math.round(height)}px`;
@@ -1109,13 +1165,10 @@
       if (button) setAspectRatio(button.dataset.ratio);
     });
     dom.aspectPrev.addEventListener("click", () => {
-      dom.aspectPages.scrollTo({ left: 0, behavior: "smooth" });
+      setAspectPage(0, true);
     });
     dom.aspectNext.addEventListener("click", () => {
-      dom.aspectPages.scrollTo({
-        left: dom.aspectPages.scrollWidth,
-        behavior: "smooth",
-      });
+      setAspectPage(1, true);
     });
     dom.aspectPages.addEventListener("scroll", updateAspectPager);
 
@@ -1200,11 +1253,17 @@
 
     document.addEventListener("pointermove", handlePointerMove);
     document.addEventListener("pointerup", handlePointerUp);
-    window.addEventListener("resize", updateAspectPager);
+    window.addEventListener("resize", () => {
+      updateSourceGridLayout();
+      requestAnimationFrame(syncAspectPagePosition);
+    });
   }
 
   async function initialize() {
     cacheDom();
+    if (dom.appVersion) {
+      dom.appVersion.textContent = `v${constants.VERSION}`;
+    }
     fillSelect(
       dom.settingProtocol,
       constants.PROTOCOLS,
@@ -1216,6 +1275,10 @@
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
     renderAspectOptions();
     bindEvents();
+    if (typeof ResizeObserver === "function" && dom.sourceList) {
+      sourceGridObserver = new ResizeObserver(updateSourceGridLayout);
+      sourceGridObserver.observe(dom.sourceList);
+    }
 
     logger.subscribe(renderLogs);
     sessions.subscribe(renderSessions);
