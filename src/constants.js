@@ -53,9 +53,11 @@
     "8:1",
   ];
 
-  const ASPECT_RATIO_PAGES = [
-    ["auto", "3:2", "4:3", "5:4", "16:9", "1:1", "2:3", "3:4", "4:5", "9:16"],
-    ["4:1", "8:1", "21:9", "1:4", "1:8"],
+  // Aspect buttons always render as these two left-aligned rows; the row is
+  // scrolled horizontally with the pager buttons when the panel is narrow.
+  const ASPECT_RATIO_ROWS = [
+    ["auto", "16:9", "4:3", "3:2", "5:4", "4:1", "8:1", "21:9"],
+    ["1:1", "9:16", "3:4", "2:3", "4:5", "1:4", "1:8"],
   ];
 
   const ASPECT_RATIOS = ASPECT_RATIO_VALUES.map((value) => ({
@@ -134,11 +136,21 @@
     free: "",
   };
 
+  const INITIAL_PRESETS = MODES.filter((mode) => mode.id !== "free").map(
+    (mode) => ({
+      id: mode.id,
+      name: mode.label,
+      prompt: PRESET_PROMPTS[mode.id] || "",
+      mode: mode.id,
+    }),
+  );
+
   const STORAGE_KEYS = {
     settings: "banana-studio.settings.v1",
     sessions: "banana-studio.sessions.v1",
     logs: "banana-studio.logs.v1",
     secureApiKey: "banana-studio.gemini-api-key",
+    presets: "banana-studio.presets.v1",
   };
 
   root.constants = {
@@ -146,19 +158,21 @@
     VERSION: "0.1.0",
     DEFAULT_SETTINGS,
     PROTOCOLS,
-    ASPECT_RATIO_PAGES,
+    ASPECT_RATIO_ROWS,
     ASPECT_RATIOS,
     IMAGE_SIZES,
     THINKING_LEVELS,
     THINKING_SUMMARIES,
     MODES,
     PRESET_PROMPTS,
+    INITIAL_PRESETS,
     STORAGE_KEYS,
     DEFAULT_GEMINI_ENDPOINT:
       "https://generativelanguage.googleapis.com/v1beta/interactions",
     GEMINI_MODEL: "gemini-3.1-flash-image",
     GPT_IMAGE_PLACEHOLDER: "gpt-image-2.5-sunburst",
     MAX_SOURCES: 5,
+    MAX_PRESETS: 10,
     RETRY_COUNT: 5,
     RETRY_DELAY_MS: 15000,
     OUTPUT_MIME: "image/png",

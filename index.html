@@ -70,13 +70,13 @@
             <section class="section-block">
               <div class="section-heading">
                 <label for="promptInput">提示词</label>
-                <span class="counter" id="promptCounter">0 / 12000</span>
+                <span class="heading-actions">
+                  <button class="prompt-save-button" type="button" id="savePresetButton" disabled>存为预设</button>
+                  <span class="counter" id="promptCounter">0 / 12000</span>
+                </span>
               </div>
               <div class="prompt-field">
                 <textarea id="promptInput" class="prompt-input" maxlength="12000" placeholder="描述你要生成或修改的内容"></textarea>
-                <button class="prompt-resize-handle" type="button" id="promptResizeHandle" title="拖拽调整输入框高度" aria-label="拖拽调整输入框高度">
-                  <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 14 14 6M10 14l4-4M6 10l4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                </button>
               </div>
             </section>
 
@@ -360,6 +360,40 @@
         </section>
       </section>
 
+      <div class="modal-backdrop" id="presetModal" hidden>
+        <section class="modal-card preset-modal" role="dialog" aria-modal="true" aria-labelledby="presetModalTitle">
+          <header class="modal-head">
+            <h2 class="modal-title" id="presetModalTitle">提示词预设<span class="counter" id="presetCounter">（0/10）</span></h2>
+            <div class="modal-head-actions">
+              <button class="secondary-button compact" type="button" id="addPresetButton">+ 新增</button>
+              <button class="modal-close" type="button" id="closePresetModalButton" title="关闭" aria-label="关闭">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </header>
+          <div class="modal-body" id="presetPanel">
+            <div class="preset-list" id="presetList"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-backdrop" id="confirmModal" hidden>
+        <section class="modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+          <div class="confirm-body">
+            <strong id="confirmTitle">提示</strong>
+            <p id="confirmMessage"></p>
+            <label class="confirm-check" id="confirmCheckRow" hidden>
+              <input type="checkbox" id="confirmDontAskInput" />
+              <span>不再提醒</span>
+            </label>
+          </div>
+          <div class="confirm-actions">
+            <button class="secondary-button" type="button" id="confirmNoButton">否</button>
+            <button class="primary-button" type="button" id="confirmYesButton">是</button>
+          </div>
+        </section>
+      </div>
+
       <div class="toast-region" id="toastRegion" aria-live="polite"></div>
     </div>
 
@@ -370,6 +404,7 @@
     <script src="src/gemini.js"></script>
     <script src="src/photoshop.js"></script>
     <script src="src/sessions.js"></script>
+    <script src="src/presets.js"></script>
     <script src="src/app.js"></script>
   </body>
 </html>

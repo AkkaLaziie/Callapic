@@ -6,12 +6,14 @@
   const utils = root.utils;
   const logger = root.logger;
   const sessions = root.sessions;
+  const presets = root.presets;
   const gemini = root.gemini;
   const photoshopBridge = root.photoshop;
   const SettingsStore = root.storage.SettingsStore;
 
   const dom = {};
-  let promptResizeState = null;
+  let presetEditorState = null;
+  let confirmHandler = null;
   let logResizeState = null;
   let sourceGridObserver = null;
 
@@ -36,7 +38,6 @@
     progressValue: 8,
     logExpanded: false,
     logHeight: 190,
-    aspectPage: 0,
     draggedSourceId: "",
   };
 
@@ -51,7 +52,7 @@
       "appVersion",
       "promptInput",
       "promptCounter",
-      "promptResizeHandle",
+      "savePresetButton",
       "sourceCounter",
       "sourceList",
       "addSelectionSource",
@@ -59,6 +60,19 @@
       "addDocumentSource",
       "modeGrid",
       "managePresetsButton",
+      "presetModal",
+      "presetPanel",
+      "presetList",
+      "presetCounter",
+      "addPresetButton",
+      "closePresetModalButton",
+      "confirmModal",
+      "confirmTitle",
+      "confirmMessage",
+      "confirmCheckRow",
+      "confirmDontAskInput",
+      "confirmNoButton",
+      "confirmYesButton",
       "aspectPrev",
       "aspectNext",
       "aspectPages",
@@ -223,6 +237,9 @@
     if (dom.promptCounter) {
       dom.promptCounter.textContent = `${dom.promptInput.value.length} / 12000`;
     }
+    if (dom.savePresetButton) {
+      dom.savePresetButton.disabled = !dom.promptInput.value.trim();
+    }
   }
 
   function setMode(mode) {
@@ -240,6 +257,290 @@
       dom.promptInput.value = nextPreset;
       updatePromptCounter();
     }
+  }
+
+  function setPromptValue(value) {
+    if (!dom.promptInput) return;
+    dom.promptInput.value = value;
+    updatePromptCounter();
+  }
+
+  function openPresetModal() {
+    if (!dom.presetModal) return;
+    presetEditorState = null;
+    renderPresetModal();
+    dom.presetModal.hidden = false;
+  }
+
+  function openPresetEditor(config) {
+    if (!dom.presetModal) return;
+    presetEditorState = Object.assign(
+      { name: "", prompt: "", mode: state.mode },
+      config,
+    );
+    renderPresetModal();
+    dom.presetModal.hidden = false;
+    if (dom.presetEditor && typeof dom.presetEditor.scrollIntoView === "function") {
+      dom.presetEditor.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function closePresetModal() {
+    if (!dom.presetModal) return;
+    dom.presetModal.hidden = true;
+    presetEditorState = null;
+  }
+
+  function renderPresetModal() {
+    if (!dom.presetList) return;
+    const all = presets.getAll();
+    if (dom.presetCounter) {
+      dom.presetCounter.textContent = `（${all.length}/${constants.MAX_PRESETS}）`;
+    }
+    if (dom.addPresetButton) {
+      dom.addPresetButton.disabled = presets.isFull();
+    }
+    renderPresetEditor();
+    renderPresetList(all);
+  }
+
+  function renderPresetList(all) {
+    dom.presetList.innerHTML = "";
+    if (!all.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "暂无预设";
+      dom.presetList.appendChild(empty);
+      return;
+    }
+    all.forEach((preset) => {
+      const item = document.createElement("article");
+      item.className = "preset-item";
+
+      const name = document.createElement("strong");
+      name.textContent = preset.name;
+      item.appendChild(name);
+
+      const body = document.createElement("p");
+      body.textContent = preset.prompt
+        ? utils.truncate(preset.prompt, 120)
+        : "（暂无内容）";
+      item.appendChild(body);
+
+      const actions = document.createElement("div");
+      actions.className = "preset-item-actions";
+      actions.appendChild(
+        createPresetAction("应用", "primary-button", "apply", preset.id),
+      );
+      actions.appendChild(
+        createPresetAction("编辑", "secondary-button", "edit", preset.id),
+      );
+      actions.appendChild(
+        createPresetAction("删除", "danger-button", "delete", preset.id),
+      );
+      item.appendChild(actions);
+      dom.presetList.appendChild(item);
+    });
+  }
+
+  function createPresetAction(label, className, action, id) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.dataset.presetAction = action;
+    button.dataset.presetId = id;
+    return button;
+  }
+
+  function renderPresetEditor() {
+    if (dom.presetEditor) {
+      dom.presetEditor.remove();
+      dom.presetEditor = null;
+    }
+    if (!presetEditorState || !dom.presetPanel || !dom.presetList) return;
+
+    const block = document.createElement("div");
+    block.className = "preset-editor";
+
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.maxLength = 40;
+    nameInput.placeholder = "预设名称（必填）";
+    nameInput.value = presetEditorState.name || "";
+
+    const promptField = document.createElement("textarea");
+    promptField.rows = 6;
+    promptField.placeholder = "提示词内容";
+    promptField.value = presetEditorState.prompt || "";
+
+    const actions = document.createElement("div");
+    actions.className = "preset-editor-actions";
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "primary-button";
+    saveButton.textContent = "保存";
+    saveButton.addEventListener("click", () => {
+      commitPresetEditor(nameInput, promptField);
+    });
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "secondary-button";
+    cancelButton.textContent = "取消";
+    cancelButton.addEventListener("click", () => {
+      presetEditorState = null;
+      renderPresetModal();
+    });
+
+    actions.appendChild(saveButton);
+    actions.appendChild(cancelButton);
+    block.appendChild(nameInput);
+    block.appendChild(promptField);
+    block.appendChild(actions);
+    dom.presetPanel.insertBefore(block, dom.presetList);
+    dom.presetEditor = block;
+    nameInput.focus();
+  }
+
+  function commitPresetEditor(nameInput, promptField) {
+    const name = nameInput.value.trim();
+    const prompt = promptField.value.trim();
+    if (!name) {
+      showToast("请填写预设名称", "error");
+      nameInput.focus();
+      return;
+    }
+    if (!prompt) {
+      showToast("请填写提示词内容", "error");
+      promptField.focus();
+      return;
+    }
+    const editingId = presetEditorState && presetEditorState.id;
+    if (editingId) {
+      presets.update(editingId, { name, prompt });
+      showToast(`已更新预设「${name}」`, "success");
+    } else {
+      const created = presets.add({
+        name,
+        prompt,
+        mode: (presetEditorState && presetEditorState.mode) || state.mode,
+      });
+      if (!created) {
+        showToast("预设数量已达上限", "error");
+        return;
+      }
+      showToast(`已保存预设「${name}」`, "success");
+    }
+    presetEditorState = null;
+    renderPresetModal();
+  }
+
+  function applyPresetById(id) {
+    const preset = presets.getById(id);
+    if (!preset) return;
+    if (constants.MODES.some((item) => item.id === preset.mode)) {
+      state.mode = preset.mode;
+      Array.from(dom.modeGrid.querySelectorAll("[data-mode]")).forEach(
+        (button) => {
+          button.classList.toggle(
+            "is-selected",
+            button.dataset.mode === preset.mode,
+          );
+        },
+      );
+    }
+    setPromptValue(preset.prompt);
+    closePresetModal();
+    showToast(`已应用预设「${preset.name}」`, "success");
+  }
+
+  function editPresetById(id) {
+    const preset = presets.getById(id);
+    if (!preset) return;
+    openPresetEditor({
+      id: preset.id,
+      name: preset.name,
+      prompt: preset.prompt,
+      mode: preset.mode,
+    });
+  }
+
+  function deletePresetById(id) {
+    const preset = presets.getById(id);
+    if (!preset) return;
+    openConfirm({
+      title: "删除预设",
+      message: `确定删除预设「${preset.name}」吗？此操作不可恢复。`,
+      confirmLabel: "删除",
+      onConfirm: () => {
+        presets.remove(id);
+        showToast("预设已删除", "success");
+      },
+    });
+  }
+
+  function handleSavePromptAsPreset() {
+    const prompt = dom.promptInput.value;
+    if (!prompt.trim()) {
+      showToast("请先输入提示词", "error");
+      dom.promptInput.focus();
+      return;
+    }
+    const builtin = presets.getByMode(state.mode);
+    if (builtin && builtin.prompt !== prompt) {
+      const overwrite = () => {
+        presets.overwriteBuiltin(state.mode, prompt);
+        showToast(`已覆盖初始预设「${builtin.name}」`, "success");
+      };
+      if (presets.isNoticeDismissed()) {
+        overwrite();
+        return;
+      }
+      openConfirm({
+        title: "覆盖初始预设",
+        message: "即将覆盖初始预设，此操作不可恢复。是否继续？",
+        showDontAsk: true,
+        confirmLabel: "是",
+        cancelLabel: "否",
+        onConfirm: overwrite,
+      });
+      return;
+    }
+    openPresetEditor({ mode: state.mode, name: "", prompt });
+  }
+
+  function openConfirm(options) {
+    if (!dom.confirmModal) return;
+    dom.confirmTitle.textContent = options.title || "提示";
+    dom.confirmMessage.textContent = options.message || "";
+    dom.confirmCheckRow.hidden = !options.showDontAsk;
+    dom.confirmDontAskInput.checked = false;
+    dom.confirmYesButton.textContent = options.confirmLabel || "是";
+    dom.confirmNoButton.textContent = options.cancelLabel || "否";
+    confirmHandler =
+      typeof options.onConfirm === "function" ? options.onConfirm : null;
+    dom.confirmModal.hidden = false;
+  }
+
+  function closeConfirm() {
+    if (!dom.confirmModal) return;
+    dom.confirmModal.hidden = true;
+    confirmHandler = null;
+  }
+
+  function resolveConfirm(accepted) {
+    const handler = confirmHandler;
+    const dontAsk = Boolean(
+      dom.confirmDontAskInput &&
+        dom.confirmCheckRow &&
+        !dom.confirmCheckRow.hidden &&
+        dom.confirmDontAskInput.checked,
+    );
+    closeConfirm();
+    if (dontAsk) presets.dismissNotice();
+    if (accepted && handler) handler();
   }
 
   function normalizeSourceSlots() {
@@ -356,23 +657,38 @@
     updateSourceGridLayout();
   }
 
-  function renderAspectOptions() {
+  function createAspectButton(value) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "segment-button";
+    button.dataset.ratio = value;
+    button.textContent = value;
+    return button;
+  }
+
+  // The ratios always render as the two fixed rows defined in constants; when
+  // the panel is too narrow the row group overflows horizontally and the
+  // pager arrows scroll it, so the option list never grows past two rows.
+  function buildAspectRows() {
     if (!dom.aspectPages) return;
     dom.aspectPages.innerHTML = "";
-    constants.ASPECT_RATIO_PAGES.forEach((pageValues) => {
-      const page = document.createElement("div");
-      page.className = "aspect-page";
-      pageValues.forEach((value) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "segment-button";
-        button.dataset.ratio = value;
-        button.textContent = value;
-        page.appendChild(button);
+    const page = document.createElement("div");
+    page.className = "aspect-page";
+    constants.ASPECT_RATIO_ROWS.forEach((values) => {
+      const row = document.createElement("div");
+      row.className = "aspect-row";
+      values.forEach((value) => {
+        row.appendChild(createAspectButton(value));
       });
-      dom.aspectPages.appendChild(page);
+      page.appendChild(row);
     });
+    dom.aspectPages.appendChild(page);
+  }
+
+  function renderAspectOptions() {
+    buildAspectRows();
     setAspectRatio(state.settings.aspectRatio || "auto");
+    dom.aspectPages.scrollLeft = 0;
     updateAspectPager();
   }
 
@@ -413,23 +729,31 @@
     dom.aspectNext.hidden = maxScroll <= 2 || atEnd;
   }
 
-  function setAspectPage(page, animate) {
+  function scrollAspectOptions(direction, animate) {
     if (!dom.aspectPages) return;
-    state.aspectPage = page === 1 ? 1 : 0;
+    const step = dom.aspectPages.clientWidth;
+    const maxScroll = Math.max(0, dom.aspectPages.scrollWidth - step);
+    const target = Math.min(
+      maxScroll,
+      Math.max(0, dom.aspectPages.scrollLeft + direction * step),
+    );
     dom.aspectPages.scrollTo({
-      left: dom.aspectPages.clientWidth * state.aspectPage,
+      left: target,
       behavior: animate ? "smooth" : "auto",
     });
     updateAspectPager();
   }
 
-  function syncAspectPagePosition() {
-    if (!dom.aspectPages) return;
-    const left = dom.aspectPages.clientWidth * state.aspectPage;
-    if (Math.abs(dom.aspectPages.scrollLeft - left) > 1) {
-      dom.aspectPages.scrollLeft = left;
-    }
+  function refreshAspectLayout() {
+    if (!dom.aspectPages || !dom.aspectPages.clientWidth) return;
     updateAspectPager();
+    const maxScroll = Math.max(
+      0,
+      dom.aspectPages.scrollWidth - dom.aspectPages.clientWidth,
+    );
+    if (dom.aspectPages.scrollLeft > maxScroll) {
+      dom.aspectPages.scrollLeft = maxScroll;
+    }
   }
 
   function renderSettingsForm() {
@@ -688,6 +1012,7 @@
     dom.mainContent.scrollTop = 0;
     if (viewName === "sessions") renderSessions();
     if (viewName === "settings") renderSettingsForm();
+    if (viewName === "generate") refreshAspectLayout();
   }
 
   async function readDocumentContext() {
@@ -1071,15 +1396,6 @@
   }
 
   function handlePointerMove(event) {
-    if (promptResizeState) {
-      const delta = event.clientY - promptResizeState.startY;
-      const height = utils.clamp(
-        promptResizeState.startHeight + delta,
-        85,
-        380,
-      );
-      dom.promptInput.style.height = `${Math.round(height)}px`;
-    }
     if (logResizeState && state.logExpanded) {
       const delta = logResizeState.startY - event.clientY;
       const maxHeight = Math.max(150, window.innerHeight - 190);
@@ -1094,7 +1410,6 @@
   }
 
   function handlePointerUp() {
-    promptResizeState = null;
     logResizeState = null;
     dom.logDock.classList.remove("is-resizing");
   }
@@ -1156,19 +1471,17 @@
       if (button) setMode(button.dataset.mode);
     });
 
-    dom.managePresetsButton.addEventListener("click", () => {
-      showToast("预设管理暂未开放");
-    });
+    dom.managePresetsButton.addEventListener("click", openPresetModal);
 
     dom.aspectPages.addEventListener("click", (event) => {
       const button = event.target.closest("[data-ratio]");
       if (button) setAspectRatio(button.dataset.ratio);
     });
     dom.aspectPrev.addEventListener("click", () => {
-      setAspectPage(0, true);
+      scrollAspectOptions(-1, true);
     });
     dom.aspectNext.addEventListener("click", () => {
-      setAspectPage(1, true);
+      scrollAspectOptions(1, true);
     });
     dom.aspectPages.addEventListener("scroll", updateAspectPager);
 
@@ -1195,12 +1508,31 @@
     });
 
     dom.promptInput.addEventListener("input", updatePromptCounter);
-    dom.promptResizeHandle.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      promptResizeState = {
-        startY: event.clientY,
-        startHeight: dom.promptInput.getBoundingClientRect().height,
-      };
+    dom.savePresetButton.addEventListener("click", handleSavePromptAsPreset);
+    dom.closePresetModalButton.addEventListener("click", closePresetModal);
+    dom.presetModal.addEventListener("click", (event) => {
+      if (event.target === dom.presetModal) closePresetModal();
+    });
+    dom.addPresetButton.addEventListener("click", () => {
+      openPresetEditor({ mode: state.mode, name: "", prompt: "" });
+    });
+    dom.presetList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-preset-action]");
+      if (!button) return;
+      const id = button.dataset.presetId;
+      if (button.dataset.presetAction === "apply") applyPresetById(id);
+      else if (button.dataset.presetAction === "edit") editPresetById(id);
+      else if (button.dataset.presetAction === "delete") deletePresetById(id);
+    });
+    dom.confirmYesButton.addEventListener("click", () => resolveConfirm(true));
+    dom.confirmNoButton.addEventListener("click", () => resolveConfirm(false));
+    dom.confirmModal.addEventListener("click", (event) => {
+      if (event.target === dom.confirmModal) resolveConfirm(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (dom.confirmModal && !dom.confirmModal.hidden) resolveConfirm(false);
+      else if (dom.presetModal && !dom.presetModal.hidden) closePresetModal();
     });
 
     dom.generateButton.addEventListener("click", handleGenerate);
@@ -1255,7 +1587,7 @@
     document.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("resize", () => {
       updateSourceGridLayout();
-      requestAnimationFrame(syncAspectPagePosition);
+      requestAnimationFrame(refreshAspectLayout);
     });
   }
 
@@ -1282,6 +1614,9 @@
 
     logger.subscribe(renderLogs);
     sessions.subscribe(renderSessions);
+    presets.subscribe(() => {
+      if (dom.presetModal && !dom.presetModal.hidden) renderPresetModal();
+    });
 
     try {
       state.settings = await SettingsStore.load();
