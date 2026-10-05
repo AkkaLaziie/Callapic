@@ -9,6 +9,13 @@
     return String(value == null ? "" : value);
   }
 
+  function normalizeOverride(value) {
+    if (value && typeof value === "object") {
+      return { name: toText(value.name), prompt: toText(value.prompt) };
+    }
+    return { name: "", prompt: toText(value) };
+  }
+
   class PresetStore {
     constructor() {
       let raw = "{}";
@@ -73,17 +80,18 @@
     getBuiltins() {
       return constants.INITIAL_PRESETS.filter(
         (preset) => !this.hidden.includes(preset.id),
-      ).map((preset) =>
-        Object.assign({}, preset, {
+      ).map((preset) => {
+        const hasOverride = Object.prototype.hasOwnProperty.call(
+          this.overrides,
+          preset.id,
+        );
+        const override = normalizeOverride(this.overrides[preset.id]);
+        return Object.assign({}, preset, {
           builtin: true,
-          prompt: Object.prototype.hasOwnProperty.call(
-            this.overrides,
-            preset.id,
-          )
-            ? toText(this.overrides[preset.id])
-            : preset.prompt,
-        }),
-      );
+          name: override.name || preset.name,
+          prompt: hasOverride ? override.prompt : preset.prompt,
+        });
+      });
     }
 
     getUser() {
@@ -134,7 +142,11 @@
       const name = toText(options?.name).trim() || preset.name;
       const prompt = toText(options?.prompt);
       if (preset.builtin) {
-        this.overrides[preset.id] = prompt;
+        const current = normalizeOverride(this.overrides[preset.id]);
+        this.overrides[preset.id] = {
+          name: name || current.name || preset.name,
+          prompt,
+        };
       } else {
         const target = this.user.find((item) => item.id === id);
         if (!target) return null;
@@ -149,7 +161,11 @@
     overwriteBuiltin(mode, prompt) {
       const preset = this.getByMode(mode);
       if (!preset) return null;
-      this.overrides[preset.id] = toText(prompt);
+      const current = normalizeOverride(this.overrides[preset.id]);
+      this.overrides[preset.id] = {
+        name: current.name,
+        prompt: toText(prompt),
+      };
       this.persist();
       return this.getById(preset.id);
     }

@@ -7,7 +7,8 @@
   --bg-input: #1a1e21;
   --line: #343b41;
   --line-strong: #4b555e;
-  --text: #f6f8f9;
+  --text: #dddedf;
+  --text-bright: #f6f8f9;
   --text-soft: #c9d0d5;
   --muted: #8d979f;
   --accent: #99a9fb;
@@ -145,10 +146,11 @@ svg {
 .sidebar-version {
   display: grid;
   min-height: 30px;
+  margin-bottom: 6px;
   flex: 0 0 auto;
   place-items: center;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1;
 }
 
@@ -178,7 +180,7 @@ svg {
 
 .nav-button:hover {
   border-color: var(--line);
-  color: var(--text);
+  color: var(--text-bright);
   background: var(--bg-soft);
 }
 
@@ -254,7 +256,7 @@ svg {
 }
 
 .feature-manage-button:hover {
-  color: var(--text);
+  color: var(--text-bright);
 }
 
 .mode-grid {
@@ -369,7 +371,7 @@ svg {
 .segment-button:hover,
 .page-arrow:hover {
   border-color: var(--line-strong);
-  color: var(--text);
+  color: var(--text-bright);
   background: var(--bg-soft-hover);
 }
 
@@ -582,7 +584,7 @@ svg {
 
 .prompt-save-button:hover {
   border-color: var(--line-strong);
-  color: var(--text);
+  color: var(--text-bright);
   background: var(--bg-soft-hover);
 }
 
@@ -707,7 +709,7 @@ svg {
 
 .mode-button:hover {
   border-color: var(--line-strong);
-  color: var(--text);
+  color: var(--text-bright);
 }
 
 .mode-button.is-selected {
@@ -754,6 +756,10 @@ svg {
   color: var(--text-soft);
   background: transparent;
   font-size: 10px;
+}
+
+.aspect-button-square {
+  min-width: 39.1641px;
 }
 
 .segment-button.is-selected {
@@ -910,6 +916,100 @@ svg {
 .field select {
   min-height: 34px;
   padding: 6px 8px;
+}
+
+.custom-select {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.custom-select > select {
+  display: none;
+}
+
+.custom-select-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  outline: none;
+  color: var(--text);
+  background: var(--bg-input);
+  font-size: 11px;
+  text-align: left;
+}
+
+.custom-select-trigger:hover {
+  border-color: var(--accent-line);
+  color: var(--text-bright);
+  background: var(--accent-soft);
+}
+
+.custom-select-trigger[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
+.custom-select-trigger .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--text-soft);
+  transition: transform 120ms ease;
+}
+
+.custom-select-trigger[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+.custom-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+
+.custom-select-option {
+  display: block;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 4px;
+  outline: none;
+  color: var(--text-soft);
+  background: transparent;
+  font-size: 11px;
+  text-align: left;
+}
+
+.custom-select-option:hover,
+.custom-select-option:focus-visible {
+  color: var(--text-bright);
+  background: var(--accent-soft);
+}
+
+.custom-select-option.is-selected {
+  color: var(--text-bright);
 }
 
 .field textarea {
@@ -1217,24 +1317,28 @@ svg {
 .session-switch {
   display: flex;
   min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
 }
 
 .text-button {
   padding: 0;
+  min-width: 70px;
+  min-height: 35px;
+  gap: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .text-button:hover {
-  color: var(--text);
+  color: var(--text-bright);
 }
 
 .text-button .icon {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
 .compact-switch {
@@ -1242,7 +1346,7 @@ svg {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -1259,7 +1363,6 @@ svg {
 .compact-switch input:checked::after {
   left: 14px;
 }
-
 .primary-button {
   min-height: 34px;
   padding: 8px 13px;
@@ -1554,7 +1657,7 @@ svg {
 
 .log-toggle-button:hover {
   border: 0;
-  color: var(--text);
+  color: var(--text-bright);
   background: transparent;
 }
 
@@ -1564,6 +1667,7 @@ svg {
   overflow-x: hidden;
   overflow-y: auto;
   padding: 4px 8px 10px;
+  color: var(--text-bright);
   user-select: text;
   opacity: 1;
   visibility: visible;
@@ -1716,7 +1820,7 @@ svg {
 }
 
 .modal-close:hover {
-  color: var(--text);
+  color: var(--text-bright);
   background: var(--bg-soft-hover);
 }
 

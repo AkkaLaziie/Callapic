@@ -16,6 +16,7 @@
   let confirmHandler = null;
   let logResizeState = null;
   let sourceGridObserver = null;
+  let activeCustomSelect = null;
 
   const EYE_OPEN_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.8 12s3.3-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.3 5.5-9.2 5.5S2.8 12 2.8 12Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -146,6 +147,13 @@
     dom.thinkingSummaryButtons = dom.thinkingSummariesGroup
       ? Array.from(dom.thinkingSummariesGroup.querySelectorAll("[data-value]"))
       : [];
+    dom.settingSelects = [
+      dom.settingProtocol,
+      dom.settingDefaultAspect,
+      dom.settingDefaultSize,
+      dom.settingDefaultThinking,
+      dom.settingDefaultSummary,
+    ].filter(Boolean);
   }
 
   function fillSelect(select, options, selectedValue) {
@@ -158,6 +166,7 @@
       if (option.value === selectedValue) element.selected = true;
       select.appendChild(element);
     });
+    refreshCustomSelect(select);
   }
 
   function setSelectValue(select, value) {
@@ -165,7 +174,131 @@
     const option = Array.from(select.options).find(
       (item) => item.value === value,
     );
-    if (option) select.value = value;
+    if (option) {
+      select.value = value;
+      refreshCustomSelect(select);
+    }
+  }
+
+  function closeCustomSelect(select) {
+    const custom = select && select.__customSelect;
+    if (!custom) return;
+    custom.menu.hidden = true;
+    custom.trigger.setAttribute("aria-expanded", "false");
+    if (activeCustomSelect === select) activeCustomSelect = null;
+  }
+
+  function closeAllCustomSelects(except) {
+    dom.settingSelects.forEach((select) => {
+      if (select !== except) closeCustomSelect(select);
+    });
+  }
+
+  function openCustomSelect(select) {
+    const custom = select && select.__customSelect;
+    if (!custom) return;
+    closeAllCustomSelects(select);
+    custom.menu.hidden = false;
+    custom.trigger.setAttribute("aria-expanded", "true");
+    activeCustomSelect = select;
+    const selected = custom.menu.querySelector(".is-selected");
+    (selected || custom.menu.firstElementChild)?.focus();
+  }
+
+  function toggleCustomSelect(select) {
+    const custom = select && select.__customSelect;
+    if (!custom) return;
+    if (custom.menu.hidden) openCustomSelect(select);
+    else closeCustomSelect(select);
+  }
+
+  function refreshCustomSelect(select) {
+    const custom = select && select.__customSelect;
+    if (!custom) return;
+    const selectedOption =
+      select.selectedOptions[0] ||
+      Array.from(select.options).find((option) => option.selected);
+    custom.value.textContent = selectedOption
+      ? selectedOption.textContent
+      : "";
+    custom.menu.innerHTML = "";
+    Array.from(select.options).forEach((option) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "custom-select-option";
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", option.selected ? "true" : "false");
+      item.classList.toggle("is-selected", option.selected);
+      item.textContent = option.textContent;
+      item.addEventListener("click", () => {
+        select.value = option.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        closeCustomSelect(select);
+        refreshCustomSelect(select);
+      });
+      custom.menu.appendChild(item);
+    });
+  }
+
+  function enhanceCustomSelect(select) {
+    if (!select || select.__customSelect) return;
+    const wrapper = document.createElement("span");
+    wrapper.className = "custom-select";
+    select.parentNode.insertBefore(wrapper, select);
+    wrapper.appendChild(select);
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "custom-select-trigger";
+    trigger.setAttribute("role", "combobox");
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.innerHTML =
+      '<span class="custom-select-value"></span><svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    const menu = document.createElement("div");
+    menu.className = "custom-select-menu";
+    menu.setAttribute("role", "listbox");
+    menu.hidden = true;
+    wrapper.append(trigger, menu);
+
+    select.__customSelect = {
+      wrapper,
+      trigger,
+      menu,
+      value: trigger.querySelector(".custom-select-value"),
+    };
+
+    trigger.addEventListener("click", () => toggleCustomSelect(select));
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeCustomSelect(select);
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        openCustomSelect(select);
+      }
+    });
+    menu.addEventListener("keydown", (event) => {
+      const items = Array.from(menu.querySelectorAll(".custom-select-option"));
+      const index = items.indexOf(document.activeElement);
+      if (event.key === "Escape") {
+        closeCustomSelect(select);
+        trigger.focus();
+      } else if (event.key === "ArrowDown" && items.length) {
+        event.preventDefault();
+        items[(index + 1) % items.length].focus();
+      } else if (event.key === "ArrowUp" && items.length) {
+        event.preventDefault();
+        items[(index - 1 + items.length) % items.length].focus();
+      }
+    });
+    refreshCustomSelect(select);
+  }
+
+  function enhanceCustomSelects() {
+    dom.settingSelects.forEach(enhanceCustomSelect);
   }
 
   function showToast(message, type) {
@@ -242,12 +375,27 @@
     }
   }
 
+  function getModePresetPrompt(mode) {
+    const preset = presets.getByMode(mode);
+    return preset ? preset.prompt : constants.PRESET_PROMPTS[mode] || "";
+  }
+
+  function renderModeLabels() {
+    if (!dom.modeGrid) return;
+    Array.from(dom.modeGrid.querySelectorAll("[data-mode]")).forEach((button) => {
+      const mode = constants.MODES.find((item) => item.id === button.dataset.mode);
+      const preset = presets.getByMode(button.dataset.mode);
+      button.textContent =
+        (preset && preset.name) || (mode && mode.label) || button.dataset.mode;
+    });
+  }
+
   function setMode(mode) {
     const nextMode = constants.MODES.some((item) => item.id === mode)
       ? mode
       : "free";
-    const previousPreset = constants.PRESET_PROMPTS[state.mode] || "";
-    const nextPreset = constants.PRESET_PROMPTS[nextMode] || "";
+    const previousPreset = getModePresetPrompt(state.mode);
+    const nextPreset = getModePresetPrompt(nextMode);
     state.mode = nextMode;
     Array.from(dom.modeGrid.querySelectorAll("[data-mode]")).forEach((button) => {
       button.classList.toggle("is-selected", button.dataset.mode === nextMode);
@@ -661,6 +809,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "segment-button";
+    if (value === "1:1") button.classList.add("aspect-button-square");
     button.dataset.ratio = value;
     button.textContent = value;
     return button;
@@ -1585,6 +1734,9 @@
 
     document.addEventListener("pointermove", handlePointerMove);
     document.addEventListener("pointerup", handlePointerUp);
+    document.addEventListener("pointerdown", (event) => {
+      if (!event.target.closest(".custom-select")) closeAllCustomSelects();
+    });
     window.addEventListener("resize", () => {
       updateSourceGridLayout();
       requestAnimationFrame(refreshAspectLayout);
@@ -1593,6 +1745,7 @@
 
   async function initialize() {
     cacheDom();
+    renderModeLabels();
     if (dom.appVersion) {
       dom.appVersion.textContent = `v${constants.VERSION}`;
     }
@@ -1605,6 +1758,7 @@
     fillSelect(dom.settingDefaultSize, constants.IMAGE_SIZES, "1K");
     fillSelect(dom.settingDefaultThinking, constants.THINKING_LEVELS, "high");
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
+    enhanceCustomSelects();
     renderAspectOptions();
     bindEvents();
     if (typeof ResizeObserver === "function" && dom.sourceList) {
@@ -1615,6 +1769,7 @@
     logger.subscribe(renderLogs);
     sessions.subscribe(renderSessions);
     presets.subscribe(() => {
+      renderModeLabels();
       if (dom.presetModal && !dom.presetModal.hidden) renderPresetModal();
     });
 
