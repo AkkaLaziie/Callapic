@@ -296,6 +296,18 @@ svg {
   font-weight: 500;
 }
 
+.section-heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-heading-actions .icon-button {
+  width: 26px;
+  height: 26px;
+}
+
 .counter,
 .muted {
   color: var(--muted);
@@ -1379,6 +1391,7 @@ svg {
 .primary-button:disabled,
 .secondary-button:disabled,
 .tool-button:disabled,
+.icon-button:disabled,
 .segment-button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -1415,6 +1428,12 @@ svg {
   color: var(--muted);
   font-size: 10px;
   line-height: 1.4;
+}
+
+.view-heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
 }
 
 .session-list {
@@ -1890,6 +1909,7 @@ svg {
   color: #ffd7d8;
   background: rgba(255, 111, 114, 0.22);
 }
+
 
 .preset-editor {
   display: flex;

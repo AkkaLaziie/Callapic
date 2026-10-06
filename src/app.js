@@ -56,6 +56,7 @@
       "savePresetButton",
       "sourceCounter",
       "sourceList",
+      "clearSourcesButton",
       "addSelectionSource",
       "addLayerSource",
       "addDocumentSource",
@@ -101,6 +102,7 @@
       "continueSessionToggle",
       "generateButton",
       "historyNewSessionButton",
+      "historyClearButton",
       "currentSessionLabel",
       "sessionList",
       "settingProtocol",
@@ -319,6 +321,12 @@
     if (dom.newSessionButton) dom.newSessionButton.disabled = state.busy;
     if (dom.historyNewSessionButton) {
       dom.historyNewSessionButton.disabled = state.busy;
+    }
+    if (dom.historyClearButton) {
+      dom.historyClearButton.disabled = state.busy;
+    }
+    if (dom.clearSourcesButton) {
+      dom.clearSourcesButton.disabled = state.busy || !state.sources.length;
     }
     const emptySlots = dom.sourceList
       ? Array.from(dom.sourceList.querySelectorAll("[data-empty-source]"))
@@ -743,6 +751,9 @@
     if (!dom.sourceList) return;
     if (dom.sourceCounter) {
       dom.sourceCounter.textContent = `${state.sources.length} / ${constants.MAX_SOURCES}`;
+    }
+    if (dom.clearSourcesButton) {
+      dom.clearSourcesButton.disabled = state.busy || !state.sources.length;
     }
     dom.sourceList.innerHTML = "";
 
@@ -1240,6 +1251,16 @@
     renderSources();
   }
 
+  function clearSources() {
+    if (!state.sources.length) return;
+    state.sources = [];
+    state.selectionBounds = null;
+    state.selectionDocumentId = null;
+    renderSources();
+    logger.info("已清空参考图");
+    showToast("已清空参考图", "success");
+  }
+
   function reorderSource(sourceId, targetId) {
     if (!sourceId || !targetId || sourceId === targetId) return;
     const fromIndex = state.sources.findIndex((item) => item.id === sourceId);
@@ -1281,6 +1302,28 @@
     dom.continueSessionToggle.checked = true;
     renderSessions();
     showToast("已创建新会话", "success");
+  }
+
+  function clearSessionHistory() {
+    if (!sessions.getAll().length) {
+      showToast("暂无历史会话");
+      return;
+    }
+    openConfirm({
+      title: "清空历史",
+      message: "确定清空全部会话历史吗？此操作不可恢复。",
+      confirmLabel: "清空",
+      onConfirm: () => {
+        sessions.clear();
+        state.targetDocumentId = null;
+        state.selectionBounds = null;
+        state.selectionDocumentId = null;
+        dom.continueSessionToggle.checked = true;
+        renderSessions();
+        logger.info("会话历史已清空");
+        showToast("会话历史已清空", "success");
+      },
+    });
   }
 
   function getSourcesForTurn(session, previousInteractionId) {
@@ -1571,6 +1614,7 @@
     dom.addDocumentSource.addEventListener("click", () => addSource("document"));
     dom.addLayerSource.addEventListener("click", () => addSource("layer"));
     dom.addSelectionSource.addEventListener("click", () => addSource("selection"));
+    dom.clearSourcesButton.addEventListener("click", clearSources);
 
     dom.sourceList.addEventListener("click", (event) => {
       const remove = event.target.closest("[data-remove-source]");
@@ -1687,6 +1731,7 @@
     dom.generateButton.addEventListener("click", handleGenerate);
     dom.newSessionButton.addEventListener("click", createSession);
     dom.historyNewSessionButton.addEventListener("click", createSession);
+    dom.historyClearButton.addEventListener("click", clearSessionHistory);
     dom.copyResultButton.addEventListener("click", copyResultImage);
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
