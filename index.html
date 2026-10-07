@@ -54,12 +54,7 @@
             <section class="section-block">
               <div class="section-heading">
                 <h2>参考图<span>（最多 5 张）</span></h2>
-                <span class="section-heading-actions">
-                  <span class="counter" id="sourceCounter">0 / 5</span>
-                  <button class="icon-button danger" type="button" id="clearSourcesButton" title="清空参考图" aria-label="清空参考图">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </button>
-                </span>
+                <span class="counter" id="sourceCounter">0 / 5</span>
               </div>
               <div class="source-toolbar">
                 <span>选择获取方式：</span>
@@ -68,6 +63,9 @@
                   <button class="tool-button" type="button" id="addLayerSource">图层</button>
                   <button class="tool-button" type="button" id="addDocumentSource">当前文档</button>
                 </div>
+                <button class="icon-button danger clear-sources-button" type="button" id="clearSourcesButton" title="清空参考图" aria-label="清空参考图">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
               </div>
               <div class="source-grid" id="sourceList" aria-label="参考图槽位"></div>
             </section>
@@ -130,7 +128,7 @@
               <div class="parameter-row">
                 <span class="parameter-label">图片大小</span>
                 <div class="segment-group" id="imageSizeGroup">
-                  <button class="segment-button" type="button" data-value="512">512px</button>
+                  <button class="segment-button" type="button" data-value="512">512</button>
                   <button class="segment-button is-selected" type="button" data-value="1K">1K</button>
                   <button class="segment-button" type="button" data-value="2K">2K</button>
                   <button class="segment-button" type="button" data-value="4K">4K</button>
@@ -241,7 +239,7 @@
                 <button class="icon-button" type="button" id="historyNewSessionButton" title="新建会话">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                 </button>
-                <button class="icon-button danger" type="button" id="historyClearButton" title="清空历史">
+                <button class="icon-button danger history-clear-button" type="button" id="historyClearButton" title="清空历史">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
               </div>

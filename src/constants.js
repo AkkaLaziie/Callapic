@@ -66,7 +66,7 @@
   }));
 
   const IMAGE_SIZES = [
-    { value: "512", label: "512px" },
+    { value: "512", label: "512" },
     { value: "1K", label: "1K" },
     { value: "2K", label: "2K" },
     { value: "4K", label: "4K" },
@@ -175,6 +175,6 @@
     MAX_PRESETS: 10,
     RETRY_COUNT: 5,
     RETRY_DELAY_MS: 15000,
-    OUTPUT_MIME: "image/png",
+    OUTPUT_MIME: "image/jpeg",
   };
 })();

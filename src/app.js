@@ -786,14 +786,10 @@
         remove.innerHTML =
           '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
-        const meta = document.createElement("span");
-        meta.className = "source-meta";
-        meta.textContent = sourceKindLabel(source.kind);
 
         item.appendChild(thumb);
         item.appendChild(badge);
         item.appendChild(remove);
-        item.appendChild(meta);
         dom.sourceList.appendChild(item);
       } else {
         const loading = state.sourceLoading && index === state.sources.length;
@@ -1082,6 +1078,83 @@
     }
   }
 
+  function createSampleSessionCard() {
+    const item = document.createElement("article");
+    item.className = "session-item session-sample-item";
+
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "session-item-head session-sample-toggle";
+    head.setAttribute("aria-expanded", "false");
+    const copy = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = "多轮会话样例";
+    const meta = document.createElement("small");
+    meta.textContent = "5 个结果 · A / B / B2 / C / C2";
+    copy.appendChild(title);
+    copy.appendChild(meta);
+
+    const badge = document.createElement("span");
+    badge.className = "session-sample-badge";
+    badge.textContent = "样例";
+    head.appendChild(copy);
+    head.appendChild(badge);
+    item.appendChild(head);
+
+    const sampleItems = [
+      ["A", "doc/a.jpg", "原始轮次"],
+      ["B", "doc/b.jpg", "从 A 继续"],
+      ["C", "doc/c.jpg", "从 A 分叉"],
+      ["B2", "doc/b2.jpg", "从 B 继续"],
+      ["C2", "doc/c2.jpg", "从 C 继续"],
+    ];
+
+    const preview = document.createElement("div");
+    preview.className = "session-turn-list sample-preview";
+    const detail = document.createElement("div");
+    detail.className = "sample-session-detail";
+    detail.hidden = true;
+
+    sampleItems.forEach(([key, src, caption]) => {
+      const turn = document.createElement("figure");
+      turn.className = "session-turn sample-turn";
+      turn.title = `${key} · ${caption}`;
+      const image = document.createElement("img");
+      image.src = src;
+      image.alt = `${key} · ${caption}`;
+      const label = document.createElement("figcaption");
+      label.textContent = key;
+      turn.appendChild(image);
+      turn.appendChild(label);
+      preview.appendChild(turn);
+
+      const detailRow = document.createElement("div");
+      detailRow.className = "sample-detail-row";
+      const detailImage = image.cloneNode(true);
+      const detailCopy = document.createElement("div");
+      const detailKey = document.createElement("strong");
+      detailKey.textContent = key;
+      const detailCaption = document.createElement("span");
+      detailCaption.textContent = caption;
+      detailCopy.appendChild(detailKey);
+      detailCopy.appendChild(detailCaption);
+      detailRow.appendChild(detailImage);
+      detailRow.appendChild(detailCopy);
+      detail.appendChild(detailRow);
+    });
+
+    head.addEventListener("click", () => {
+      const expanded = detail.hidden;
+      detail.hidden = !expanded;
+      head.setAttribute("aria-expanded", expanded ? "true" : "false");
+      item.classList.toggle("is-expanded", expanded);
+    });
+    item.appendChild(preview);
+    item.appendChild(detail);
+    return item;
+  }
+
+
   function renderSessions() {
     const all = sessions.getAll();
     const current = sessions.getCurrent();
@@ -1089,6 +1162,7 @@
       ? `${current.title} · ${current.turns.length} 轮`
       : "没有活动会话";
     dom.sessionList.innerHTML = "";
+    dom.sessionList.appendChild(createSampleSessionCard());
     if (!all.length) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
@@ -1351,9 +1425,6 @@
     if (!mode) {
       showToast("功能模式无效", "error");
       return;
-    }
-    if (["cutout", "translucent"].includes(mode.id)) {
-      settingsForRequest.outputMime = constants.OUTPUT_MIME;
     }
 
     try {

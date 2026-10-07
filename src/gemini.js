@@ -94,10 +94,7 @@
       });
     });
 
-    const transparentMode = ["cutout", "translucent"].includes(mode);
-    const outputMime = transparentMode
-      ? constants.OUTPUT_MIME
-      : settings.outputMime || constants.OUTPUT_MIME;
+    const outputMime = settings.outputMime || constants.OUTPUT_MIME;
     const responseFormat = {
       type: "image",
       mime_type: outputMime,
@@ -425,32 +422,9 @@
       endpoint: settings.endpoint,
     });
 
-    let response;
-    try {
-      response = await fetchWithRetries(settings, request.body, {
-        onRetry: options.onRetry,
-      });
-    } catch (error) {
-      const supportsPngFallback =
-        error.status === 400 &&
-        !["cutout", "translucent"].includes(request.mode) &&
-        /mime[\s_-]?type|image\/png|image format|supported.*format/i.test(
-          String(error.message || ""),
-        );
-      if (!supportsPngFallback) throw error;
-      await logger.warn("PNG 输出被接口拒绝，自动以 JPEG 兼容模式重试", {
-        message: error.message,
-      });
-      const fallbackSettings = Object.assign({}, settings, {
-        outputMime: "image/jpeg",
-      });
-      const fallbackRequest = buildRequestBody(
-        Object.assign({}, options, { settings: fallbackSettings }),
-      );
-      response = await fetchWithRetries(fallbackSettings, fallbackRequest.body, {
-        onRetry: options.onRetry,
-      });
-    }
+    const response = await fetchWithRetries(settings, request.body, {
+      onRetry: options.onRetry,
+    });
 
     const result = parseInteractionResponse(response);
     await logger.info("Gemini API 返回图片", {
