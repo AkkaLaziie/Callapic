@@ -26,7 +26,7 @@
   async function executeModal(label, callback) {
     const { core } = getPhotoshop();
     return core.executeAsModal(callback, {
-      commandName: label || "Vaegny AI",
+      commandName: label || "Laziie AI",
       timeOut: 15000,
     });
   }
@@ -70,7 +70,7 @@
   async function createTempFile(prefix, extension) {
     const storage = getUxp().storage;
     const folder = await storage.localFileSystem.getTemporaryFolder();
-    const safePrefix = String(prefix || "vaegny").replace(/[^\w-]+/g, "-");
+    const safePrefix = String(prefix || "laziie").replace(/[^\w-]+/g, "-");
     const name = `${safePrefix}-${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 7)}.${extension || "png"}`;
@@ -185,16 +185,16 @@
     const doc = ensureDocument();
     const documentId = doc.id;
     const documentName = doc.name;
-    const file = await createTempFile("vaegny-current", "png");
+    const file = await createTempFile("laziie-current", "png");
 
-    await executeModal("Vaegny AI: 获取当前文档", async () => {
+    await executeModal("Laziie AI: 获取当前文档", async () => {
       const active = ensureDocument();
       if (active.id !== documentId) {
         throw new Error("活动文档已发生变化，请重新添加参考图");
       }
       let duplicate = null;
       try {
-        duplicate = await active.duplicate("Vaegny AI Current Document");
+        duplicate = await active.duplicate("Laziie AI Current Document");
         await clearDocumentSelection(duplicate);
         await saveDocumentAsPng(duplicate, file);
       } finally {
@@ -235,8 +235,8 @@
       throw new Error("选区超出画布或尺寸无效");
     }
 
-    const selectionChannelName = `Vaegny Temp Selection ${Date.now()}`;
-    await executeModal("Vaegny AI: 保存选区形状", async () => {
+    const selectionChannelName = `Laziie Temp Selection ${Date.now()}`;
+    await executeModal("Laziie AI: 保存选区形状", async () => {
       const active = ensureDocument();
       if (active.id !== documentId) {
         throw new Error("活动文档已发生变化，请重新获取选区");
@@ -247,16 +247,16 @@
       await active.selection.save(selectionChannelName);
     });
 
-    const file = await createTempFile("vaegny-selection", "png");
+    const file = await createTempFile("laziie-selection", "png");
     try {
-      await executeModal("Vaegny AI: 获取选区", async () => {
+      await executeModal("Laziie AI: 获取选区", async () => {
         const active = ensureDocument();
         if (active.id !== documentId) {
           throw new Error("活动文档已发生变化，请重新获取选区");
         }
         let duplicate = null;
         try {
-          duplicate = await active.duplicate("Vaegny AI Selection");
+          duplicate = await active.duplicate("Laziie AI Selection");
           await clearDocumentSelection(duplicate);
           await duplicate.crop(clippedBounds, 0);
           await saveDocumentAsPng(duplicate, file);
@@ -295,10 +295,10 @@
     const union = unionBounds(selectedLayers);
     const documentId = original.id;
     const documentName = original.name;
-    const file = await createTempFile("vaegny-layers", "png");
+    const file = await createTempFile("laziie-layers", "png");
     const layerNames = selectedLayers.map((layer) => layer.name);
 
-    await executeModal("Vaegny AI: 获取选中图层", async () => {
+    await executeModal("Laziie AI: 获取选中图层", async () => {
       const active = ensureDocument();
       if (active.id !== documentId) {
         throw new Error("活动文档已发生变化，请重新获取图层");
@@ -307,7 +307,7 @@
       let duplicate = null;
       try {
         applySelectedVisibility(active.layers, selectedIds, false);
-        duplicate = await active.duplicate("Vaegny AI Layers");
+        duplicate = await active.duplicate("Laziie AI Layers");
         await clearDocumentSelection(duplicate);
         if (union && union.right > union.left && union.bottom > union.top) {
           const clipped = utils.clampSelectionBounds(
@@ -581,7 +581,7 @@
     const settings = options || {};
     const targetDocumentId = settings.targetDocumentId;
     const file = await createTempFile(
-      "vaegny-result",
+      "laziie-result",
       image.mimeType === "image/jpeg" ? "jpg" : "png",
     );
     await writeFileBase64(file, image.base64);
@@ -596,7 +596,7 @@
       height: 0,
     };
 
-    await executeModal("Vaegny AI: 置入生成结果", async () => {
+    await executeModal("Laziie AI: 置入生成结果", async () => {
       const { app, action } = getPhotoshop();
       let document = null;
       if (targetDocumentId) {
@@ -632,7 +632,7 @@
 
       const layer = findNewLayer(document, beforeIds);
       if (!layer) throw new Error("生成结果已导入，但无法找到新图层");
-      layer.name = `Vaegny · ${utils.formatTime(Date.now())}`;
+      layer.name = `Laziie · ${utils.formatTime(Date.now())}`;
       const placedSize = layerBoundsInfo(layer);
       if (
         settings.fromSelection &&
@@ -680,6 +680,34 @@
     return result;
   }
 
+  async function revealImage(base64, mimeType, name) {
+    const extension = String(mimeType || "").includes("jpeg") ? "jpg" : "png";
+    const safeName = String(name || `laziie-${Date.now()}.${extension}`)
+      .replace(/[^\w.-]+/g, "-")
+      .slice(-120);
+    if (typeof require !== "function") {
+      const link = document.createElement("a");
+      link.href = `data:${mimeType || "image/png"};base64,${base64}`;
+      link.download = safeName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return true;
+    }
+    const storage = getUxp().storage;
+    const folder = await storage.localFileSystem.getTemporaryFolder();
+    const file = await folder.createFile(safeName, { overwrite: true });
+    await writeFileBase64(file, base64);
+    const shell = getUxp().shell;
+    if (shell && typeof shell.showItemInFolder === "function") {
+      await shell.showItemInFolder(file.nativePath);
+    } else if (shell && typeof shell.openPath === "function") {
+      await shell.openPath(file.nativePath);
+    }
+    await logger.info("已在资源管理器中打开结果图片", { name: safeName });
+    return true;
+  }
+
   async function getDocumentContext() {
     const { app } = getPhotoshop();
     const document = app.activeDocument;
@@ -690,7 +718,7 @@
         selectedLayers: [],
       };
     }
-    return executeModal("Vaegny AI: 读取文档状态", async () => {
+    return executeModal("Laziie AI: 读取文档状态", async () => {
       const active = app.activeDocument;
       const selection = active.selection?.bounds || null;
       return {
@@ -714,6 +742,7 @@
   root.photoshop = {
     getPhotoshop,
     captureSource,
+    revealImage,
     pickLocalImages,
     placeImage,
     getDocumentContext,

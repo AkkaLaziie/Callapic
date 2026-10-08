@@ -40,6 +40,11 @@
     logExpanded: false,
     logHeight: 190,
     draggedSourceId: "",
+    generationMode: "single",
+    expandedSessionId: "",
+    undoState: null,
+    contextPreviewTimer: null,
+    previewState: null,
   };
 
   function $(id) {
@@ -98,8 +103,14 @@
       "progressTitle",
       "progressDetail",
       "progressBar",
-      "newSessionButton",
-      "continueSessionToggle",
+      "sessionModeButton",
+      "sessionModeLabel",
+      "contextHint",
+      "contextHintButton",
+      "contextHintTarget",
+      "contextPreviewTrigger",
+      "contextPreviewPopover",
+      "contextPreviewImage",
       "generateButton",
       "historyNewSessionButton",
       "historyClearButton",
@@ -128,6 +139,18 @@
       "copyLogsButton",
       "clearLogsButton",
       "logList",
+      "undoRegion",
+      "previewModal",
+      "previewTitle",
+      "previewCurrentFigure",
+      "previewCurrentImage",
+      "previewCurrentCaption",
+      "previewPreviousFigure",
+      "previewPreviousImage",
+      "previewPreviousCaption",
+      "previewCompareButton",
+      "previewCloseButton",
+      "previewHint",
       "toastRegion",
     ].forEach((id) => {
       dom[id] = $(id);
@@ -318,7 +341,7 @@
     dom.sourceButtons.forEach((button) => {
       button.disabled = state.busy;
     });
-    if (dom.newSessionButton) dom.newSessionButton.disabled = state.busy;
+    if (dom.sessionModeButton) dom.sessionModeButton.disabled = state.busy;
     if (dom.historyNewSessionButton) {
       dom.historyNewSessionButton.disabled = state.busy;
     }
@@ -761,7 +784,17 @@
       const source = state.sources[index];
       if (source) {
         const item = document.createElement("article");
-        item.className = "source-slot is-filled";
+        const sourceState =
+          source.state === "context" || source.state === "request"
+            ? source.state
+            : "none";
+        const managed =
+          currentSessionMode() === "multi" && Boolean(sessions.getActive());
+        item.className = `source-slot is-filled${
+          sourceState === "context" ? " is-context" : ""
+        }${managed && sourceState !== "none" ? " is-managed" : ""}${
+          sourceState === "request" ? " is-request" : ""
+        }`;
         item.dataset.sourceId = source.id;
         item.draggable = true;
         item.title = "拖拽可调整顺序";
@@ -789,6 +822,32 @@
 
         item.appendChild(thumb);
         item.appendChild(badge);
+        if (sourceState === "context") {
+          const veil = document.createElement("span");
+          veil.className = "source-context-veil";
+          const linkBadge = document.createElement("span");
+          linkBadge.className = "source-context-badge";
+          linkBadge.title = "沿用上下文";
+          linkBadge.innerHTML = LINK_ICON;
+          item.appendChild(veil);
+          item.appendChild(linkBadge);
+        }
+        if (managed && sourceState !== "none") {
+          const stateButton = document.createElement("button");
+          stateButton.type = "button";
+          stateButton.className = "source-state-button";
+          stateButton.textContent =
+            sourceState === "context" ? "重传" : "取消";
+          stateButton.title =
+            sourceState === "context"
+              ? "本轮重新发送该图"
+              : "本轮不发送，沿用上下文";
+          stateButton.addEventListener("click", (event) => {
+            event.stopPropagation();
+            toggleSourceState(source.id);
+          });
+          item.appendChild(stateButton);
+        }
         item.appendChild(remove);
         dom.sourceList.appendChild(item);
       } else {
@@ -1078,157 +1137,653 @@
     }
   }
 
-  function createSampleSessionCard() {
-    const item = document.createElement("article");
-    item.className = "session-item session-sample-item";
+  const TRASH_ICON =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const BRANCH_ICON =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="6.5" cy="6" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="17.5" cy="6" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="18" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 8.2v2.3a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V8.2M12 12.5v3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  const CONTINUE_ICON =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const LINK_ICON =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.54 3.54 0 0 0-5-5l-1 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 10.5a3.5 3.5 0 0 0-5 0L6.5 13a3.54 3.54 0 0 0 5 5l1-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
-    const head = document.createElement("button");
-    head.type = "button";
-    head.className = "session-item-head session-sample-toggle";
-    head.setAttribute("aria-expanded", "false");
+  const SESSION_MODE_LABELS = { single: "单次指令", multi: "多轮迭代" };
+
+  function currentSessionMode() {
+    return state.generationMode === "multi" ? "multi" : "single";
+  }
+
+  function modeLabel(modeId) {
+    const mode = constants.MODES.find((item) => item.id === modeId);
+    return (mode && mode.label) || modeId || "自由生成";
+  }
+
+  function settingsSummary(snapshot) {
+    const settings = snapshot || {};
+    const parts = [];
+    parts.push(settings.aspectRatio || "auto");
+    parts.push(settings.imageSize || "1K");
+    parts.push(settings.thinkingLevel || "high");
+    parts.push(
+      (settings.thinkingSummaries || "none") === "auto"
+        ? "思考展示"
+        : "思考关闭",
+    );
+    if (settings.seed) parts.push(`种子 ${settings.seed}`);
+    if (settings.googleSearch) parts.push("联网");
+    if (settings.store === false) parts.push("不保存");
+    return parts.join(" · ");
+  }
+
+  async function buildSourceRefs(ids) {
+    const wanted = Array.isArray(ids) ? ids : [];
+    const refs = [];
+    for (const source of state.sources) {
+      if (!wanted.includes(source.id)) continue;
+      let thumbnail = source.thumbnail || "";
+      if (!thumbnail && source.base64) {
+        thumbnail = await utils.createThumbnail(
+          source.base64,
+          source.mimeType,
+          140,
+          0.7,
+        );
+      }
+      refs.push({
+        id: source.id,
+        slotName: source.slotName || "",
+        kind: source.kind || "file",
+        label: source.label || "",
+        documentName: source.documentName || "",
+        width: source.width || 0,
+        height: source.height || 0,
+        thumbnail,
+      });
+    }
+    return refs;
+  }
+
+  function markLocalContext(contextIds) {
+    const ids = Array.isArray(contextIds) ? contextIds : [];
+    const markContext = currentSessionMode() === "multi";
+    state.sources.forEach((source) => {
+      source.state =
+        markContext && ids.includes(source.id) ? "context" : "none";
+    });
+  }
+
+  function toggleSourceState(sourceId) {
+    const source = state.sources.find((item) => item.id === sourceId);
+    if (!source) return;
+    source.state = source.state === "context" ? "request" : "context";
+    renderSources();
+  }
+
+  function updateModeButton() {
+    if (!dom.sessionModeButton) return;
+    const mode = currentSessionMode();
+    const label = SESSION_MODE_LABELS[mode] || SESSION_MODE_LABELS.single;
+    if (dom.sessionModeLabel) dom.sessionModeLabel.textContent = label;
+    dom.sessionModeButton.setAttribute("aria-label", `会话模式：${label}`);
+    dom.sessionModeButton.classList.toggle("is-multi", mode === "multi");
+  }
+
+  function updateContextHint() {
+    if (!dom.contextHint) return;
+    const mode = currentSessionMode();
+    const session = sessions.getActive();
+    const showHint = mode === "multi" && Boolean(session);
+    dom.contextHint.hidden = !showHint;
+    if (!showHint) {
+      hideContextPreview();
+      return;
+    }
+    const turnLabel = session.turns.length
+      ? `第 ${session.turns.length} 轮`
+      : "尚未生成";
+    if (dom.contextHintTarget) {
+      dom.contextHintTarget.textContent = `${session.title} · ${turnLabel}`;
+    }
+    if (dom.contextPreviewTrigger) {
+      const thumbnail = sessions.getLastThumbnail(session);
+      dom.contextPreviewTrigger.disabled = !thumbnail;
+      dom.contextPreviewTrigger.title = thumbnail
+        ? "查看上一轮结果"
+        : "暂无可预览结果";
+    }
+  }
+
+  function showContextPreview() {
+    if (!dom.contextPreviewPopover || !dom.contextPreviewImage) return;
+    const session = sessions.getActive();
+    const thumbnail = sessions.getLastThumbnail(session);
+    if (!thumbnail) return;
+    dom.contextPreviewImage.src = thumbnail;
+    dom.contextPreviewPopover.hidden = false;
+    const anchor = dom.contextPreviewTrigger.getBoundingClientRect();
+    const openDown = anchor.top < 160;
+    dom.contextPreviewPopover.classList.toggle("is-below", openDown);
+  }
+
+  function hideContextPreview() {
+    if (state.contextPreviewTimer) {
+      clearTimeout(state.contextPreviewTimer);
+      state.contextPreviewTimer = null;
+    }
+    if (dom.contextPreviewPopover) dom.contextPreviewPopover.hidden = true;
+  }
+
+  function applySettingsSnapshot(snapshot) {
+    const settings = snapshot || {};
+    if (settings.aspectRatio) setAspectRatio(settings.aspectRatio);
+    if (settings.imageSize) {
+      state.settings.imageSize = settings.imageSize;
+      setSegmentValue(dom.imageSizeGroup, settings.imageSize);
+    }
+    if (settings.thinkingLevel) {
+      state.settings.thinkingLevel = settings.thinkingLevel;
+      setSegmentValue(dom.thinkingLevelGroup, settings.thinkingLevel);
+    }
+    if (settings.thinkingSummaries) {
+      state.settings.thinkingSummaries = settings.thinkingSummaries;
+      setSegmentValue(
+        dom.thinkingSummariesGroup,
+        settings.thinkingSummaries,
+      );
+    }
+    if (typeof settings.seed !== "undefined") {
+      dom.seedInput.value = settings.seed;
+    }
+    if (typeof settings.maxOutputTokens !== "undefined") {
+      dom.maxOutputTokensInput.value = settings.maxOutputTokens;
+    }
+    if (typeof settings.stopSequences !== "undefined") {
+      dom.stopSequencesInput.value = settings.stopSequences;
+    }
+    if (typeof settings.googleSearch === "boolean") {
+      dom.googleSearchToggle.checked = settings.googleSearch;
+    }
+    if (typeof settings.store === "boolean") {
+      dom.storeToggle.checked = settings.store;
+    }
+    if (typeof settings.autoPlace === "boolean") {
+      dom.autoPlaceToggle.checked = settings.autoPlace;
+    }
+  }
+
+  function syncActiveSessionContext() {
+    const session = sessions.getActive();
+    const contextIds =
+      currentSessionMode() === "multi" && session
+        ? sessions.getEffectiveContextSourceIds(session)
+        : [];
+    markLocalContext(contextIds);
+    updateModeButton();
+    updateContextHint();
+    renderSources();
+  }
+
+  function loadSessionIntoGenerate(session) {
+    if (!session) return;
+    sessions.setActive(session.id);
+    applySettingsSnapshot(sessions.getLastSettingsSnapshot(session));
+    syncActiveSessionContext();
+  }
+
+  function cancelUndo() {
+    if (state.undoState && state.undoState.timer) {
+      clearTimeout(state.undoState.timer);
+    }
+    state.undoState = null;
+    if (dom.undoRegion) dom.undoRegion.innerHTML = "";
+  }
+
+  function showUndoToast(session, index) {
+    cancelUndo();
+    if (!dom.undoRegion) return;
+    const toast = document.createElement("div");
+    toast.className = "undo-toast";
+    const message = document.createElement("span");
+    message.className = "undo-message";
+    message.textContent = `已删除「${session.title}」`;
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "undo-action";
+    action.textContent = "撤销";
+    action.addEventListener("click", () => {
+      const pending = state.undoState;
+      cancelUndo();
+      if (!pending) return;
+      sessions.restore(pending.session, pending.index);
+      renderSessions();
+      logger.info(`已撤销删除：${pending.session.title}`);
+      showToast("已恢复会话", "success");
+    });
+    const track = document.createElement("span");
+    track.className = "undo-track";
+    const bar = document.createElement("span");
+    bar.className = "undo-bar";
+    track.appendChild(bar);
+    toast.appendChild(message);
+    toast.appendChild(action);
+    toast.appendChild(track);
+    dom.undoRegion.appendChild(toast);
+    const timer = setTimeout(() => cancelUndo(), 8000);
+    state.undoState = { session, index, timer };
+  }
+
+  function sessionMetaLine(session) {
+    const parts = [`${session.turns.length} 轮`];
+    if (session.parentSessionId) parts.push("分支");
+    parts.push(utils.formatTime(session.updatedAt, true));
+    return parts.join(" · ");
+  }
+
+  function buildTurnThumb(turn, extraClass) {
+    const wrap = document.createElement("button");
+    wrap.type = "button";
+    wrap.className = `session-turn-thumb${extraClass ? ` ${extraClass}` : ""}`;
+    wrap.dataset.previewTurn = turn.id;
+    const source = turn.image || turn.thumbnail || "";
+    if (source) {
+      const image = document.createElement("img");
+      image.src = source;
+      image.alt = utils.truncate(turn.prompt, 40) || "历史结果";
+      wrap.appendChild(image);
+    } else {
+      wrap.classList.add("is-empty");
+      wrap.textContent = "无图";
+    }
+    return wrap;
+  }
+
+  function buildTimeline(session) {
+    const timeline = document.createElement("div");
+    timeline.className = "session-timeline";
+    const displayTurns = sessions.getDisplayTurns(session);
+    if (!displayTurns.length) {
+      const empty = document.createElement("div");
+      empty.className = "session-turn-empty";
+      empty.textContent = "暂无轮次";
+      timeline.appendChild(empty);
+      return timeline;
+    }
+    const ownTurns = session.turns;
+    const lastOwnId = ownTurns.length ? ownTurns[ownTurns.length - 1].id : "";
+    displayTurns.forEach((entry) => {
+      const turn = entry.turn;
+      const row = document.createElement("div");
+      row.className = "session-turn-row";
+      row.classList.toggle("is-inherited", entry.inherited);
+      row.dataset.turnId = turn.id;
+
+      const thumb = buildTurnThumb(turn, entry.inherited ? "is-inherited" : "");
+      thumb.dataset.previewSession = session.id;
+      row.appendChild(thumb);
+
+      const content = document.createElement("div");
+      content.className = "session-turn-content";
+      const prompt = document.createElement("p");
+      prompt.className = "session-turn-prompt";
+      prompt.textContent = turn.prompt || "（无提示词）";
+      const metaRow = document.createElement("div");
+      metaRow.className = "session-turn-meta";
+      const modeMeta = document.createElement("span");
+      modeMeta.textContent = modeLabel(turn.mode);
+      const summary = document.createElement("span");
+      summary.textContent = settingsSummary(turn.settingsSnapshot);
+      const refs = document.createElement("span");
+      const refCount = (turn.sourceRefs || []).length;
+      refs.textContent = refCount ? `参考图 ${refCount}` : "无参考图";
+      metaRow.appendChild(modeMeta);
+      metaRow.appendChild(summary);
+      metaRow.appendChild(refs);
+      content.appendChild(prompt);
+      content.appendChild(metaRow);
+      if (entry.inherited) {
+        const tag = document.createElement("span");
+        tag.className = "session-turn-inherited-tag";
+        tag.textContent = `继承自「${entry.sessionTitle}」`;
+        content.appendChild(tag);
+      }
+      row.appendChild(content);
+
+      if (!entry.inherited && turn.id === lastOwnId) {
+        const continueButton = document.createElement("button");
+        continueButton.type = "button";
+        continueButton.className = "session-turn-action is-continue";
+        continueButton.dataset.continueSession = session.id;
+        continueButton.title = "继续当前会话";
+        continueButton.innerHTML = CONTINUE_ICON;
+        row.appendChild(continueButton);
+      } else if (!entry.inherited) {
+        const branchButton = document.createElement("button");
+        branchButton.type = "button";
+        branchButton.className = "session-turn-action is-branch";
+        branchButton.dataset.branchSession = session.id;
+        branchButton.dataset.branchTurn = turn.id;
+        const canBranch = Boolean(turn.interactionId);
+        branchButton.disabled = !canBranch;
+        branchButton.innerHTML = BRANCH_ICON;
+        branchButton.title = canBranch
+          ? "从此处创建分支"
+          : "该轮没有 interactionId，无法创建服务端分支";
+        row.appendChild(branchButton);
+      }
+      timeline.appendChild(row);
+    });
+    return timeline;
+  }
+
+  function renderSessionCard(session, activeSession) {
+    const expanded = state.expandedSessionId === session.id;
+    const item = document.createElement("article");
+    item.className = "session-item";
+    item.dataset.sessionId = session.id;
+    item.classList.toggle(
+      "is-active",
+      Boolean(activeSession && activeSession.id === session.id),
+    );
+    item.classList.toggle("is-expanded", expanded);
+    item.classList.toggle("is-branch", Boolean(session.parentSessionId));
+
+    const head = document.createElement("div");
+    head.className = "session-item-head";
+    head.dataset.toggleSession = session.id;
+    head.setAttribute("role", "button");
+    head.tabIndex = 0;
     const copy = document.createElement("div");
     const title = document.createElement("strong");
-    title.textContent = "多轮会话样例";
+    title.textContent = session.title || "未命名会话";
     const meta = document.createElement("small");
-    meta.textContent = "5 个结果 · A / B / B2 / C / C2";
+    meta.textContent = sessionMetaLine(session);
     copy.appendChild(title);
     copy.appendChild(meta);
-
-    const badge = document.createElement("span");
-    badge.className = "session-sample-badge";
-    badge.textContent = "样例";
+    const actions = document.createElement("div");
+    actions.className = "session-item-head-actions";
+    if (session.parentSessionId) {
+      const tag = document.createElement("span");
+      tag.className = "session-branch-tag";
+      tag.textContent = "分支";
+      actions.appendChild(tag);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "icon-button danger";
+    remove.title = "删除会话";
+    remove.dataset.deleteSession = session.id;
+    remove.innerHTML = TRASH_ICON;
+    actions.appendChild(remove);
     head.appendChild(copy);
-    head.appendChild(badge);
+    head.appendChild(actions);
     item.appendChild(head);
 
-    const sampleItems = [
-      ["A", "doc/a.jpg", "原始轮次"],
-      ["B", "doc/b.jpg", "从 A 继续"],
-      ["C", "doc/c.jpg", "从 A 分叉"],
-      ["B2", "doc/b2.jpg", "从 B 继续"],
-      ["C2", "doc/c2.jpg", "从 C 继续"],
-    ];
+    const outerThumb = document.createElement("div");
+    outerThumb.className = "session-thumb-outer";
+    const outerTurns = sessions.getDisplayTurns(session).slice(-8);
+    if (outerTurns.length) {
+      outerTurns.forEach((entry) => {
+        const cell = document.createElement("span");
+        cell.className = "session-outer-thumb";
+        const source = entry.turn.thumbnail || entry.turn.image || "";
+        if (source) {
+          const image = document.createElement("img");
+          image.src = source;
+          image.alt = "会话结果缩略图";
+          cell.appendChild(image);
+        } else {
+          cell.classList.add("is-empty");
+          cell.textContent = "文";
+        }
+        outerThumb.appendChild(cell);
+      });
+    } else {
+      outerThumb.classList.add("is-empty");
+      outerThumb.textContent = "暂无结果";
+    }
+    item.appendChild(outerThumb);
 
-    const preview = document.createElement("div");
-    preview.className = "session-turn-list sample-preview";
-    const detail = document.createElement("div");
-    detail.className = "sample-session-detail";
-    detail.hidden = true;
+    if (expanded) {
+      item.appendChild(buildTimeline(session));
+    }
 
-    sampleItems.forEach(([key, src, caption]) => {
-      const turn = document.createElement("figure");
-      turn.className = "session-turn sample-turn";
-      turn.title = `${key} · ${caption}`;
-      const image = document.createElement("img");
-      image.src = src;
-      image.alt = `${key} · ${caption}`;
-      const label = document.createElement("figcaption");
-      label.textContent = key;
-      turn.appendChild(image);
-      turn.appendChild(label);
-      preview.appendChild(turn);
+    const continueButton = document.createElement("button");
+    continueButton.type = "button";
+    continueButton.className = "session-continue-button";
+    continueButton.dataset.continueSession = session.id;
+    continueButton.title = "继续当前会话";
+    continueButton.innerHTML = `${CONTINUE_ICON}<span>继续</span>`;
+    item.appendChild(continueButton);
 
-      const detailRow = document.createElement("div");
-      detailRow.className = "sample-detail-row";
-      const detailImage = image.cloneNode(true);
-      const detailCopy = document.createElement("div");
-      const detailKey = document.createElement("strong");
-      detailKey.textContent = key;
-      const detailCaption = document.createElement("span");
-      detailCaption.textContent = caption;
-      detailCopy.appendChild(detailKey);
-      detailCopy.appendChild(detailCaption);
-      detailRow.appendChild(detailImage);
-      detailRow.appendChild(detailCopy);
-      detail.appendChild(detailRow);
-    });
-
-    head.addEventListener("click", () => {
-      const expanded = detail.hidden;
-      detail.hidden = !expanded;
-      head.setAttribute("aria-expanded", expanded ? "true" : "false");
-      item.classList.toggle("is-expanded", expanded);
-    });
-    item.appendChild(preview);
-    item.appendChild(detail);
     return item;
   }
 
-
   function renderSessions() {
+    if (!dom.sessionList) return;
     const all = sessions.getAll();
-    const current = sessions.getCurrent();
-    dom.currentSessionLabel.textContent = current
-      ? `${current.title} · ${current.turns.length} 轮`
-      : "没有活动会话";
+    const active = sessions.getActive();
+    if (dom.currentSessionLabel) {
+      dom.currentSessionLabel.textContent = active
+        ? `${active.title} · ${active.turns.length} 轮`
+        : "没有活动会话";
+    }
+    if (
+      state.expandedSessionId &&
+      !all.some((session) => session.id === state.expandedSessionId)
+    ) {
+      state.expandedSessionId = "";
+    }
     dom.sessionList.innerHTML = "";
-    dom.sessionList.appendChild(createSampleSessionCard());
     if (!all.length) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
       empty.textContent = "暂无会话";
       dom.sessionList.appendChild(empty);
+    } else {
+      all.forEach((session) => {
+        dom.sessionList.appendChild(renderSessionCard(session, active));
+      });
+    }
+    updateContextHint();
+  }
+
+  function continueSession(sessionId) {
+    const session = sessions.getById(sessionId);
+    if (!session) return;
+      loadSessionIntoGenerate(session);
+      renderSessions();
+      switchView("generate");
+    logger.info(`继续会话：${session.title}`);
+    showToast(`已切换到「${session.title}」`, "success");
+  }
+
+  function branchFromTurn(sessionId, turnId) {
+    const session = sessions.getById(sessionId);
+    if (!session) return;
+    const turn = session.turns.find((item) => item.id === turnId);
+    if (!turn) return;
+    if (!turn.interactionId) {
+      showToast("该轮次没有 interactionId，无法创建分支", "error");
       return;
     }
-
-    all.forEach((session) => {
-      const item = document.createElement("article");
-      item.className = `session-item${
-        current && current.id === session.id ? " is-active" : ""
-      }`;
-      item.dataset.sessionId = session.id;
-
-      const head = document.createElement("div");
-      head.className = "session-item-head";
-      const copy = document.createElement("div");
-      const title = document.createElement("strong");
-      title.textContent = session.title || "未命名会话";
-      const meta = document.createElement("small");
-      meta.textContent = `${session.turns.length} 轮 · ${utils.formatTime(
-        session.updatedAt,
-        true,
-      )}`;
-      copy.appendChild(title);
-      copy.appendChild(meta);
-
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "icon-button danger";
-      remove.title = "删除会话";
-      remove.dataset.deleteSession = session.id;
-      remove.innerHTML =
-        '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      head.appendChild(copy);
-      head.appendChild(remove);
-      item.appendChild(head);
-
-      const turnList = document.createElement("div");
-      turnList.className = "session-turn-list";
-      if (!session.turns.length) {
-        const empty = document.createElement("div");
-        empty.className = "session-turn-empty";
-        empty.textContent = "空";
-        turnList.appendChild(empty);
-      } else {
-        session.turns.slice(-12).forEach((turn) => {
-          const turnElement = document.createElement("div");
-          turnElement.className = "session-turn";
-          turnElement.title = utils.truncate(turn.prompt, 120);
-          if (turn.thumbnail) {
-            const image = document.createElement("img");
-            image.src = turn.thumbnail;
-            image.alt = "历史结果";
-            turnElement.appendChild(image);
-          } else {
-            turnElement.className += " session-turn-empty";
-            turnElement.textContent = "文本";
-          }
-          turnList.appendChild(turnElement);
-        });
-      }
-      item.appendChild(turnList);
-      dom.sessionList.appendChild(item);
+    const branch = sessions.create({
+      parentSessionId: session.id,
+      branchFromTurnId: turn.id,
+      branchFromInteractionId: turn.interactionId,
+      lastInteractionId: turn.interactionId,
     });
+      loadSessionIntoGenerate(branch);
+      renderSessions();
+      switchView("generate");
+    logger.info(`已创建分支：${branch.title}`, {
+      parentSessionId: session.id,
+      branchFromTurnId: turn.id,
+      branchFromInteractionId: turn.interactionId,
+    });
+    showToast(`已从该轮创建分支「${branch.title}」`, "success");
+  }
+
+  function offerBranchFallback(branchSession) {
+    const point = sessions.getBranchPoint(branchSession);
+    openConfirm({
+      title: "无法创建服务端分支",
+      message:
+        "分支点的上下文可能已失效、接口未保存上下文，或服务端保存已关闭。是否以该轮的参数新建一个普通会话，重新开始生成？",
+      confirmLabel: "新建会话",
+      cancelLabel: "取消",
+      onConfirm: () => {
+        const fallback = sessions.create({
+          title: point ? `${point.parent.title} - 重开` : "",
+        });
+        applySettingsSnapshot(
+          point && point.turn ? point.turn.settingsSnapshot : null,
+        );
+        markLocalContext([]);
+        syncActiveSessionContext();
+        renderSessions();
+        logger.info("已回退为新建会话（非服务端分支）", {
+          branchSessionId: branchSession.id,
+          fallbackSessionId: fallback.id,
+        });
+        showToast("已新建会话，请重新上传需要保留的参考图", "success");
+      },
+    });
+  }
+
+  function toggleGenerationMode() {
+    const next = currentSessionMode() === "multi" ? "single" : "multi";
+    state.generationMode = next;
+    sessions.setMode(next);
+    if (next === "multi") {
+      const session = sessions.getActive();
+      if (session) {
+        applySettingsSnapshot(sessions.getLastSettingsSnapshot(session));
+      }
+    }
+    syncActiveSessionContext();
+    renderSessions();
+    logger.info(`会话模式切换为：${SESSION_MODE_LABELS[next]}`);
+  }
+
+  function toggleSessionCard(sessionId) {
+    if (state.expandedSessionId === sessionId) {
+      state.expandedSessionId = "";
+      renderSessions();
+      return;
+    }
+    state.expandedSessionId = sessionId;
+    renderSessions();
+    requestAnimationFrame(() => {
+      const card = dom.sessionList.querySelector(`[data-session-id="${sessionId}"]`);
+      if (card && typeof card.scrollIntoView === "function") {
+        card.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  function deleteSessionWithUndo(sessionId) {
+    const result = sessions.delete(sessionId);
+    if (!result) return;
+    if (state.expandedSessionId === sessionId) state.expandedSessionId = "";
+    renderSessions();
+    showUndoToast(result.session, result.index);
+    logger.info(`会话已删除：${result.session.title}`);
+    showToast("会话已删除", "success");
+  }
+
+  function previewTurnImage(turn) {
+    return turn.image || turn.thumbnail || "";
+  }
+
+  function openTurnPreview(sessionId, turnId) {
+    const session = sessions.getById(sessionId);
+    if (!session) return;
+    const display = sessions.getDisplayTurns(session);
+    const index = display.findIndex((entry) => entry.turn.id === turnId);
+    if (index < 0) return;
+    const entry = display[index];
+    const previous = index > 0 ? display[index - 1] : null;
+    state.previewState = {
+      sessionId,
+      turnId,
+      previousTurnId: previous ? previous.turn.id : "",
+    };
+    const turn = entry.turn;
+    if (dom.previewTitle) {
+      dom.previewTitle.textContent = `${session.title} · 第 ${index + 1} 轮`;
+    }
+    if (dom.previewCurrentImage) {
+      dom.previewCurrentImage.src = previewTurnImage(turn);
+    }
+    if (dom.previewCurrentCaption) {
+      dom.previewCurrentCaption.textContent = `${turn.width || "-"}×${
+        turn.height || "-"
+      } · ${modeLabel(turn.mode)}`;
+    }
+    const hasPrevious = Boolean(previous && previewTurnImage(previous.turn));
+    if (dom.previewCompareButton) {
+      dom.previewCompareButton.hidden = !hasPrevious;
+      dom.previewCompareButton.textContent = "对比上一轮";
+      dom.previewCompareButton.classList.remove("is-active");
+    }
+    if (dom.previewPreviousFigure) dom.previewPreviousFigure.hidden = true;
+    if (dom.previewPreviousImage) dom.previewPreviousImage.src = "";
+    if (dom.previewPreviousCaption) dom.previewPreviousCaption.textContent = "";
+    if (dom.previewModal) dom.previewModal.hidden = false;
+  }
+
+  function togglePreviewCompare() {
+    const preview = state.previewState;
+    if (!preview || !preview.previousTurnId) return;
+    const session = sessions.getById(preview.sessionId);
+    if (!session) return;
+    const entry = sessions
+      .getDisplayTurns(session)
+      .find((item) => item.turn.id === preview.previousTurnId);
+    if (!entry) return;
+    const showing = dom.previewPreviousFigure && !dom.previewPreviousFigure.hidden;
+    if (showing) {
+      dom.previewPreviousFigure.hidden = true;
+      dom.previewCompareButton.classList.remove("is-active");
+      return;
+    }
+    if (dom.previewPreviousImage) {
+      dom.previewPreviousImage.src = previewTurnImage(entry.turn);
+    }
+    if (dom.previewPreviousCaption) {
+      dom.previewPreviousCaption.textContent = `${entry.turn.width || "-"}×${
+        entry.turn.height || "-"
+      } · 上一轮`;
+    }
+    if (dom.previewPreviousFigure) dom.previewPreviousFigure.hidden = false;
+    dom.previewCompareButton.classList.add("is-active");
+  }
+
+  function closePreview() {
+    if (dom.previewModal) dom.previewModal.hidden = true;
+    state.previewState = null;
+  }
+
+  async function revealPreviewImage() {
+    const preview = state.previewState;
+    if (!preview) return;
+    const session = sessions.getById(preview.sessionId);
+    if (!session) return;
+    const entry = sessions
+      .getDisplayTurns(session)
+      .find((item) => item.turn.id === preview.turnId);
+    if (!entry) return;
+    const dataUrl = previewTurnImage(entry.turn);
+    if (!dataUrl) {
+      showToast("该轮次没有可打开的图片", "error");
+      return;
+    }
+    const parsed = utils.stripDataUrlPrefix(dataUrl);
+    const revealed = await photoshopBridge.revealImage(
+      parsed.base64,
+      parsed.mimeType || entry.turn.mimeType || "image/png",
+      `laziie-${entry.turn.id}.png`,
+    );
+    if (revealed) showToast("已在文件资源管理器中打开", "success");
   }
 
   function switchView(viewName) {
@@ -1270,8 +1825,7 @@
     state.sourceLoading = kind;
     setBusy(true);
     renderSources();
-    await logger.info(`开始获取参考图：${sourceKindLabel(kind)}`);
-    setLogExpanded(true);
+      await logger.info(`开始获取参考图：${sourceKindLabel(kind)}`);
 
     try {
       let added = [];
@@ -1312,10 +1866,9 @@
       });
       showToast(utils.normalizeError(error), "error");
     } finally {
-      state.sourceLoading = "";
-      setBusy(false);
-      renderSources();
-      setLogExpanded(true);
+        state.sourceLoading = "";
+        setBusy(false);
+        renderSources();
     }
   }
 
@@ -1370,10 +1923,12 @@
 
   function createSession() {
     sessions.create();
+    state.expandedSessionId = "";
     state.targetDocumentId = null;
     state.selectionBounds = null;
     state.selectionDocumentId = null;
-    dom.continueSessionToggle.checked = true;
+    markLocalContext([]);
+    syncActiveSessionContext();
     renderSessions();
     showToast("已创建新会话", "success");
   }
@@ -1389,10 +1944,13 @@
       confirmLabel: "清空",
       onConfirm: () => {
         sessions.clear();
+        cancelUndo();
+        state.expandedSessionId = "";
         state.targetDocumentId = null;
         state.selectionBounds = null;
         state.selectionDocumentId = null;
-        dom.continueSessionToggle.checked = true;
+        markLocalContext([]);
+        syncActiveSessionContext();
         renderSessions();
         logger.info("会话历史已清空");
         showToast("会话历史已清空", "success");
@@ -1400,10 +1958,9 @@
     });
   }
 
-  function getSourcesForTurn(session, previousInteractionId) {
-    if (!previousInteractionId) return state.sources.slice();
-    const sent = new Set(session?.sentSourceIds || []);
-    return state.sources.filter((source) => !sent.has(source.id));
+  function getRequestSources() {
+    if (currentSessionMode() === "single") return state.sources.slice();
+    return state.sources.filter((source) => source.state !== "context");
   }
 
   async function saveGenerationDefaults(settingsForRequest) {
@@ -1434,18 +1991,14 @@
       return;
     }
 
-    const continueCurrent = dom.continueSessionToggle.checked;
-    let activeSession = sessions.getCurrent();
-    if (!continueCurrent || !activeSession) {
+    const baseMode = currentSessionMode();
+    let activeSession = baseMode === "multi" ? sessions.getActive() : null;
+    if (!activeSession) {
       activeSession = sessions.create();
     }
-    const previousInteractionId = continueCurrent
-      ? activeSession.lastInteractionId || ""
-      : "";
-    const sourcesForTurn = getSourcesForTurn(
-      activeSession,
-      previousInteractionId,
-    );
+    const previousInteractionId =
+      baseMode === "multi" ? activeSession.lastInteractionId || "" : "";
+    const sourcesForTurn = getRequestSources();
     const selectionSources = state.sources.filter(
       (source) => source.kind === "selection" && source.selectionBounds,
     );
@@ -1458,9 +2011,8 @@
       documentContext?.documentId ||
       null;
 
-    state.generating = true;
-    setBusy(true);
-    setLogExpanded(true);
+      state.generating = true;
+      setBusy(true);
     startProgress(
       "正在生成",
       previousInteractionId ? "正在继续当前会话" : "正在上传参考图并请求模型",
@@ -1543,24 +2095,51 @@
         }
       }
 
+      const requestIds = sourcesForTurn.map((source) => source.id);
+      const previousContextIds =
+        sessions.getEffectiveContextSourceIds(activeSession);
+      const contextIds = Array.from(
+        new Set([...previousContextIds, ...requestIds]),
+      );
+      const sourceRefs = await buildSourceRefs(
+        Array.from(new Set([...contextIds, ...requestIds])),
+      );
+      const settingsSnapshot = {
+        model: settingsForRequest.model,
+        aspectRatio: settingsForRequest.aspectRatio,
+        imageSize: settingsForRequest.imageSize,
+        thinkingLevel: settingsForRequest.thinkingLevel,
+        thinkingSummaries: settingsForRequest.thinkingSummaries,
+        seed: settingsForRequest.seed,
+        maxOutputTokens: settingsForRequest.maxOutputTokens,
+        stopSequences: settingsForRequest.stopSequences,
+        googleSearch: settingsForRequest.googleSearch,
+        store: settingsForRequest.store,
+        autoPlace: settingsForRequest.autoPlace,
+      };
       await sessions.addTurn(activeSession.id, {
         prompt,
         mode: mode.id,
         interactionId: result.interactionId,
+        parentInteractionId: previousInteractionId,
+        settingsSnapshot,
+        sourceRefs,
+        requestSourceIds: requestIds,
+        contextSourceIds: contextIds,
         image: result.image,
         thoughtSummaries: result.thoughtSummaries,
         usage: result.usage,
-        placed: placement?.placed,
-        maskApplied: placement?.maskApplied,
-        maskReason: placement?.maskReason,
+        placement: {
+          placed: Boolean(placement?.placed),
+          layerId: placement?.layerId || null,
+          maskApplied: Boolean(placement?.maskApplied),
+          maskReason: placement?.maskReason || "",
+        },
       });
-      activeSession.sentSourceIds = Array.from(
-        new Set([
-          ...(activeSession.sentSourceIds || []),
-          ...sourcesForTurn.map((source) => source.id),
-        ]),
-      );
-      sessions.persist();
+      if (currentSessionMode() === "multi") {
+        markLocalContext(contextIds);
+      }
+      renderSources();
 
       finishProgress();
       dom.promptInput.value = "";
@@ -1581,10 +2160,17 @@
         message: utils.normalizeError(error),
       });
       showToast(utils.normalizeError(error), "error");
+      if (
+        baseMode === "multi" &&
+        sessions.isBranch(activeSession) &&
+        !activeSession.turns.length &&
+        previousInteractionId
+      ) {
+        offerBranchFallback(activeSession);
+      }
     } finally {
-      state.generating = false;
-      setBusy(false);
-      setLogExpanded(true);
+        state.generating = false;
+        setBusy(false);
     }
   }
 
@@ -1610,8 +2196,7 @@
         maxRetries: settings.retryCount,
         retryDelayMs: settings.retryDelayMs,
       });
-      showToast("设置已保存", "success");
-      setLogExpanded(true);
+        showToast("设置已保存", "success");
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
     }
@@ -1796,13 +2381,39 @@
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       if (dom.confirmModal && !dom.confirmModal.hidden) resolveConfirm(false);
+      else if (dom.previewModal && !dom.previewModal.hidden) closePreview();
       else if (dom.presetModal && !dom.presetModal.hidden) closePresetModal();
     });
 
     dom.generateButton.addEventListener("click", handleGenerate);
-    dom.newSessionButton.addEventListener("click", createSession);
     dom.historyNewSessionButton.addEventListener("click", createSession);
     dom.historyClearButton.addEventListener("click", clearSessionHistory);
+    dom.sessionModeButton.addEventListener("click", toggleGenerationMode);
+    dom.contextHintButton.addEventListener("click", () => {
+      const session = sessions.getActive();
+      switchView("sessions");
+      if (session) {
+        state.expandedSessionId = session.id;
+        renderSessions();
+      }
+    });
+    dom.contextPreviewTrigger.addEventListener("mouseenter", () => {
+      hideContextPreview();
+      state.contextPreviewTimer = setTimeout(showContextPreview, 1000);
+    });
+    dom.contextPreviewTrigger.addEventListener("mouseleave", hideContextPreview);
+    dom.previewCloseButton.addEventListener("click", closePreview);
+    dom.previewModal.addEventListener("click", (event) => {
+      if (event.target === dom.previewModal) closePreview();
+    });
+    dom.previewCompareButton.addEventListener("click", togglePreviewCompare);
+    [dom.previewCurrentImage, dom.previewPreviousImage].forEach((image) => {
+      if (!image) return;
+      image.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        revealPreviewImage();
+      });
+    });
     dom.copyResultButton.addEventListener("click", copyResultImage);
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
@@ -1821,16 +2432,47 @@
     dom.sessionList.addEventListener("click", (event) => {
       const deleteButton = event.target.closest("[data-delete-session]");
       if (deleteButton) {
-        sessions.delete(deleteButton.dataset.deleteSession);
-        renderSessions();
-        showToast("会话已删除");
+        event.stopPropagation();
+        deleteSessionWithUndo(deleteButton.dataset.deleteSession);
         return;
       }
-      const item = event.target.closest("[data-session-id]");
-      if (item) {
-        sessions.setCurrent(item.dataset.sessionId);
-        renderSessions();
+      const continueButton = event.target.closest("[data-continue-session]");
+      if (continueButton) {
+        event.stopPropagation();
+        continueSession(continueButton.dataset.continueSession);
+        return;
       }
+      const branchButton = event.target.closest("[data-branch-turn]");
+      if (branchButton) {
+        event.stopPropagation();
+        if (branchButton.disabled) return;
+        branchFromTurn(
+          branchButton.dataset.branchSession,
+          branchButton.dataset.branchTurn,
+        );
+        return;
+      }
+      const previewThumb = event.target.closest("[data-preview-turn]");
+      if (previewThumb) {
+        event.stopPropagation();
+        const card = previewThumb.closest("[data-session-id]");
+        openTurnPreview(
+          previewThumb.dataset.previewSession ||
+            (card ? card.dataset.sessionId : ""),
+          previewThumb.dataset.previewTurn,
+        );
+        return;
+      }
+      const head = event.target.closest("[data-toggle-session]");
+      if (head) toggleSessionCard(head.dataset.toggleSession);
+    });
+
+    dom.sessionList.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const head = event.target.closest("[data-toggle-session]");
+      if (!head) return;
+      event.preventDefault();
+      toggleSessionCard(head.dataset.toggleSession);
     });
 
     dom.toggleLogButton.addEventListener("click", () => {
@@ -1901,8 +2543,18 @@
 
     renderSettingsForm();
     applySettingsToGenerate();
-    renderSources();
+    state.generationMode = sessions.getMode();
+    if (state.generationMode === "multi") {
+      const activeSession = sessions.getActive();
+      if (activeSession) {
+        applySettingsSnapshot(
+          sessions.getLastSettingsSnapshot(activeSession),
+        );
+      }
+    }
+    updateModeButton();
     renderSessions();
+    syncActiveSessionContext();
     setLogExpanded(false);
     renderLogs();
     updatePromptCounter();

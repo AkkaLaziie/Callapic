@@ -2189,3 +2189,737 @@ svg {
     padding-top: 0;
   }
 }
+
+/* ---------- Session mode dock ---------- */
+.session-mode-wrap {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.session-mode-button {
+  flex: 0 0 auto;
+  width: 84px;
+  min-height: 34px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  color: var(--text-bright);
+  background: var(--bg-soft);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.session-mode-button:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.session-mode-button.is-multi {
+  border-color: var(--accent-line);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.context-hint {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.context-hint-text {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.context-hint-prefix {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.context-hint-target {
+  overflow: hidden;
+  color: var(--text-soft);
+  text-overflow: ellipsis;
+}
+
+.context-hint-text:hover .context-hint-target {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.context-preview-trigger {
+  flex: 0 0 auto;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  background: transparent;
+}
+
+.context-preview-trigger .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.context-preview-trigger:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--bg-soft-hover);
+}
+
+.context-preview-trigger:disabled {
+  opacity: 0.35;
+}
+
+.context-preview-popover {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 8px);
+  left: 0;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+
+.context-preview-popover.is-below {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+.context-preview-popover img {
+  display: block;
+  max-width: 120px;
+  max-height: 120px;
+  border-radius: 4px;
+}
+
+.action-bar-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* ---------- Reference context states ---------- */
+.source-context-veil {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: rgba(120, 133, 145, 0.26);
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(232, 238, 243, 0.16) 0,
+    rgba(232, 238, 243, 0.16) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+  transition: background-color 140ms ease;
+}
+
+.source-slot.is-context .source-badge {
+  z-index: 2;
+}
+
+.source-context-badge {
+  position: absolute;
+  z-index: 2;
+  right: 3px;
+  bottom: 3px;
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: #e6ebef;
+  background: rgba(43, 50, 56, 0.92);
+}
+
+.source-context-badge .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.source-state-button {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  height: 46%;
+  min-height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: #14181b;
+  background: rgba(214, 219, 223, 0.94);
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateY(100%);
+  transition: transform 140ms ease, opacity 140ms ease;
+  pointer-events: none;
+}
+
+.source-slot.is-managed:hover .source-state-button,
+.source-slot.is-managed:focus-within .source-state-button {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.source-slot.is-managed:hover .source-context-veil {
+  background-color: rgba(58, 68, 76, 0.52);
+}
+
+/* ---------- Session history ---------- */
+.session-item {
+  position: relative;
+}
+
+.session-item-head {
+  cursor: pointer;
+}
+
+.session-item-head:hover strong {
+  color: var(--text-bright);
+}
+
+.session-item-head-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.session-branch-tag {
+  padding: 2px 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 9px;
+}
+
+.session-thumb-outer {
+  width: 100%;
+  max-width: 180px;
+  aspect-ratio: 1 / 1;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--bg-soft);
+}
+
+.session-thumb-outer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.session-thumb-outer.is-empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.session-item.is-expanded .session-thumb-outer {
+  display: none;
+}
+
+.session-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.session-turn-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-soft);
+}
+
+.session-turn-row.is-inherited {
+  opacity: 0.72;
+}
+
+.session-turn-thumb {
+  flex: 0 0 auto;
+  display: flex;
+  width: 64px;
+  max-height: 64px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg);
+}
+
+.session-turn-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 64px;
+  object-fit: contain;
+}
+
+.session-turn-thumb.is-empty {
+  width: 64px;
+  height: 40px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.session-turn-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.session-turn-prompt {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 10px;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.session-turn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.session-turn-inherited-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--bg-soft-hover);
+  font-size: 9px;
+}
+
+.session-turn-action {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--bg-elevated);
+}
+
+.session-turn-action .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.session-turn-action:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.session-turn-action:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.session-continue-button {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--bg-elevated);
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.session-continue-button .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.session-item:hover .session-continue-button,
+.session-item:focus-within .session-continue-button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.session-item.is-expanded .session-continue-button {
+  display: none;
+}
+
+/* ---------- Undo toast ---------- */
+.undo-region {
+  position: fixed;
+  z-index: 90;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.undo-toast {
+  position: relative;
+  display: flex;
+  min-width: 220px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 11px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  color: var(--text);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+.undo-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo-action {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.undo-action:hover {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.undo-track {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--line);
+}
+
+.undo-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: undo-countdown 8s linear forwards;
+}
+
+@keyframes undo-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------- Turn preview modal ---------- */
+.preview-card {
+  width: min(92vw, 720px);
+  max-height: 88vh;
+}
+
+.preview-body {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+}
+
+.preview-figure {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.preview-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--bg);
+}
+
+.preview-figure figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.preview-previous {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.preview-hint {
+  margin: 0;
+  padding: 8px 14px 12px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.secondary-button.compact.is-active {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+/* Keep the round hint readable in a narrow dock by letting the bar wrap. */
+.action-bar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.session-mode-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.context-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.context-hint-text {
+  max-width: 100%;
+}
+
+/* ---------- Refinements round 2 ---------- */
+/* Session mode reads as a status line rather than a boxed button. */
+.session-mode-button {
+  display: inline-flex;
+  width: 84px;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-soft);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.session-mode-button:hover:not(:disabled) {
+  border: 0;
+  color: var(--text-bright);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.session-mode-button.is-multi {
+  border: 0;
+  color: var(--accent);
+  background: transparent;
+}
+
+.session-mode-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 0 0 0 3px rgba(141, 151, 159, 0.13);
+}
+
+.session-mode-button.is-multi .session-mode-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.session-mode-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Deeper, cooler mask for references that live in the server context. */
+.source-context-veil {
+  background-color: rgba(74, 84, 94, 0.52);
+}
+
+.source-slot.is-managed:hover .source-context-veil {
+  background-color: rgba(38, 46, 54, 0.72);
+}
+
+/* Queued-to-resend keeps the plain look, only the button shows up. */
+.source-slot.is-request {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-soft);
+}
+
+/* The dock stays on one line; Generate compresses before the hint does. */
+.action-bar {
+  flex-wrap: nowrap;
+}
+
+.action-bar-main {
+  flex: 0 8 auto;
+  min-width: 46px;
+}
+
+.generate-button {
+  width: auto;
+  min-width: 52px;
+  max-width: 96px;
+  flex: 0 1 auto;
+}
+
+/* Collapsed cards use a row of small 1:1 squares, as in the previous version. */
+.session-thumb-outer {
+  display: flex;
+  width: auto;
+  max-width: none;
+  aspect-ratio: auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.session-outer-thumb {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-soft);
+}
+
+.session-outer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.session-outer-thumb.is-empty {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.session-thumb-outer.is-empty {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* Expanded turn thumbnails are larger and keep the result's own ratio. */
+.session-turn-thumb {
+  width: auto;
+  max-width: 46%;
+  height: 72px;
+  max-height: 72px;
+}
+
+.session-turn-thumb img {
+  width: auto;
+  height: 72px;
+  max-height: 72px;
+  object-fit: contain;
+}
+
+.session-turn-thumb.is-empty {
+  width: 48px;
+  height: 48px;
+}
+
+/* Let the round hint shrink to an ellipsis instead of pushing Generate out. */
+.session-mode-wrap {
+  overflow: hidden;
+}
+
+.context-hint {
+  overflow: hidden;
+}
+
+.context-hint-text {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.context-hint-target {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.generate-button {
+  min-width: 46px;
+}

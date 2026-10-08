@@ -1,8 +1,8 @@
 {
-  "name": "vaegny-ai-uxp",
-  "version": "0.1.0",
+  "name": "laziie-ai-uxp",
+  "version": "0.1.2",
   "private": true,
-  "description": "Vaegny AI Photoshop UXP plugin for Gemini image generation and editing.",
+  "description": "Laziie AI Photoshop UXP plugin for Gemini image generation and editing.",
   "scripts": {
     "validate": "node scripts/validate.mjs"
   },

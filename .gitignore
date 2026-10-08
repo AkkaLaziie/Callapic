@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .chrome-preview/
+.vscode/
 *.zip
 *.log
 .env

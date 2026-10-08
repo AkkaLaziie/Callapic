@@ -52,8 +52,8 @@ if (manifest) {
   if (manifest.manifestVersion !== 5) {
     fail("manifest.json 必须使用 manifestVersion 5");
   }
-  if (manifest.name !== "Vaegny AI") {
-    fail("manifest.json 的插件名必须为 Vaegny AI");
+  if (manifest.name !== "Laziie AI") {
+    fail("manifest.json 的插件名必须为 Laziie AI");
   }
   if (manifest.main !== "index.html") {
     fail("manifest.json 的 main 必须指向 index.html");
@@ -105,10 +105,10 @@ jsFiles.forEach((relativePath) => {
 });
 
 if (errors.length) {
-  console.error("Vaegny AI validation failed:");
+  console.error("Laziie AI validation failed:");
   errors.forEach((message) => console.error(`- ${message}`));
   process.exit(1);
 }
 
-console.log("Vaegny AI validation passed.");
+console.log("Laziie AI validation passed.");
 console.log(`Checked ${requiredFiles.length} required files.`);

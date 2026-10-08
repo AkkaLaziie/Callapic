@@ -1,8 +1,8 @@
 {
   "manifestVersion": 5,
-  "id": "com.local.banana-studio",
-  "name": "Vaegny AI",
-  "version": "0.1.0",
+  "id": "com.local.laziie-studio",
+  "name": "Laziie AI",
+  "version": "0.1.2",
   "main": "index.html",
   "host": {
     "app": "PS",
@@ -14,9 +14,9 @@
   "entrypoints": [
     {
       "type": "panel",
-      "id": "bananaStudioPanel",
+      "id": "laziieStudioPanel",
       "label": {
-        "default": "Vaegny AI"
+        "default": "Laziie AI"
       },
       "minimumSize": {
         "width": 320,

@@ -145,17 +145,23 @@
     }),
   );
 
+  const SESSION_MODES = [
+    { id: "single", label: "单次指令" },
+    { id: "multi", label: "多轮迭代" },
+  ];
+
   const STORAGE_KEYS = {
-    settings: "banana-studio.settings.v1",
-    sessions: "banana-studio.sessions.v1",
-    logs: "banana-studio.logs.v1",
-    secureApiKey: "banana-studio.gemini-api-key",
-    presets: "banana-studio.presets.v1",
+    settings: "laziie-studio.settings.v1",
+    sessions: "laziie-studio.sessions.v1",
+    sessionState: "laziie-studio.session-state.v1",
+    logs: "laziie-studio.logs.v1",
+    secureApiKey: "laziie-studio.gemini-api-key",
+    presets: "laziie-studio.presets.v1",
   };
 
   root.constants = {
-    APP_NAME: "Vaegny AI",
-    VERSION: "0.1.0",
+    APP_NAME: "Laziie AI",
+    VERSION: "0.1.2",
     DEFAULT_SETTINGS,
     PROTOCOLS,
     ASPECT_RATIO_ROWS,
@@ -166,12 +172,14 @@
     MODES,
     PRESET_PROMPTS,
     INITIAL_PRESETS,
+    SESSION_MODES,
     STORAGE_KEYS,
     DEFAULT_GEMINI_ENDPOINT:
       "https://generativelanguage.googleapis.com/v1beta/interactions",
     GEMINI_MODEL: "gemini-3.1-flash-image",
     GPT_IMAGE_PLACEHOLDER: "gpt-image-2.5-sunburst",
     MAX_SOURCES: 5,
+    MAX_SESSIONS: 30,
     MAX_PRESETS: 10,
     RETRY_COUNT: 5,
     RETRY_DELAY_MS: 15000,

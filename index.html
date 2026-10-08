@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vaegny AI</title>
+    <title>Laziie AI</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar">
-        <div class="sidebar-brand" title="Vaegny AI">
-          <span class="brand-mark">V</span>
-          <strong>Vaegny AI</strong>
+        <div class="sidebar-brand" title="Laziie AI">
+          <span class="brand-mark">L</span>
+          <strong>Laziie AI</strong>
         </div>
         <nav class="side-nav" role="tablist" aria-label="主视图">
           <button class="nav-button is-active" type="button" data-view="generate" role="tab" aria-selected="true">
@@ -28,7 +28,7 @@
           </button>
         </nav>
         <div class="sidebar-version" aria-label="当前版本">
-          <span id="appVersion">v0.1.0</span>
+          <span id="appVersion">v0.1.2</span>
         </div>
       </aside>
 
@@ -332,20 +332,29 @@
         </main>
 
         <div class="action-bar" id="generateActionBar">
-          <div class="session-switch">
-            <button class="text-button" type="button" id="newSessionButton">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-              新会话
+          <div class="session-mode-wrap">
+            <button class="session-mode-button" type="button" id="sessionModeButton" aria-label="会话模式：单次指令">
+              <span class="session-mode-dot" aria-hidden="true"></span>
+              <span class="session-mode-label" id="sessionModeLabel">单次指令</span>
             </button>
-            <label class="compact-switch">
-              <input id="continueSessionToggle" type="checkbox" checked />
-              <span>继续当前会话</span>
-            </label>
+            <div class="context-hint" id="contextHint" hidden>
+              <button class="context-hint-text" type="button" id="contextHintButton">
+                <span class="context-hint-prefix">当前位于：</span><span class="context-hint-target" id="contextHintTarget"></span>
+              </button>
+              <button class="context-preview-trigger" type="button" id="contextPreviewTrigger" title="查看上一轮结果" aria-label="查看上一轮结果">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="1.5" stroke="currentColor" stroke-width="1.4"/><path d="m5.5 16.5 4.2-3.9 3 2.8 2.6-2.3 3.2 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="context-preview-popover" id="contextPreviewPopover" hidden>
+                <img id="contextPreviewImage" alt="上一轮结果" />
+              </div>
+            </div>
           </div>
-          <button class="primary-button generate-button" type="button" id="generateButton">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" stroke="currentColor" stroke-width="1.6"/></svg>
-            生成
-          </button>
+          <div class="action-bar-main">
+            <button class="primary-button generate-button" type="button" id="generateButton">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" stroke="currentColor" stroke-width="1.6"/></svg>
+              生成
+            </button>
+          </div>
         </div>
 
         <section class="log-dock" id="logDock" style="--log-height: 190px">
@@ -399,6 +408,33 @@
             <button class="secondary-button" type="button" id="confirmNoButton">否</button>
             <button class="primary-button" type="button" id="confirmYesButton">是</button>
           </div>
+        </section>
+      </div>
+
+      <div class="undo-region" id="undoRegion"></div>
+
+      <div class="modal-backdrop" id="previewModal" hidden>
+        <section class="modal-card preview-card" role="dialog" aria-modal="true" aria-label="结果预览">
+          <header class="modal-head">
+            <h2 class="modal-title" id="previewTitle">预览</h2>
+            <div class="modal-head-actions">
+              <button class="secondary-button compact" type="button" id="previewCompareButton" hidden>对比上一轮</button>
+              <button class="modal-close" type="button" id="previewCloseButton" title="关闭" aria-label="关闭">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </header>
+          <div class="modal-body preview-body" id="previewBody">
+            <figure class="preview-figure" id="previewCurrentFigure">
+              <img id="previewCurrentImage" alt="当前轮次结果" />
+              <figcaption id="previewCurrentCaption"></figcaption>
+            </figure>
+            <figure class="preview-figure preview-previous" id="previewPreviousFigure" hidden>
+              <img id="previewPreviousImage" alt="上一轮结果" />
+              <figcaption id="previewPreviousCaption"></figcaption>
+            </figure>
+          </div>
+          <p class="preview-hint" id="previewHint">右键图片可在文件资源管理器中打开</p>
         </section>
       </div>
 
