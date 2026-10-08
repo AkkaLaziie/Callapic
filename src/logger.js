@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const root = (window.Banana = window.Banana || {});
+  const root = (window.Laziie = window.Laziie || {});
   const constants = root.constants;
   const utils = root.utils;
   const MAX_MEMORY_ENTRIES = 500;

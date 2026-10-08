@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const root = (window.Banana = window.Banana || {});
+  const root = (window.Laziie = window.Laziie || {});
   const constants = root.constants;
   const utils = root.utils;
 
@@ -264,6 +264,16 @@
       return this.getActive() || this.create();
     }
 
+    rename(sessionId, title) {
+      const session = this.getById(sessionId);
+      const next = text(title).trim();
+      if (!session || !next) return null;
+      session.title = next.slice(0, 40);
+      session.updatedAt = Date.now();
+      this.persist();
+      return session;
+    }
+
     isBranch(session) {
       return Boolean(session && session.parentSessionId);
     }
@@ -294,7 +304,7 @@
         thumbnail,
         image: payload.image?.base64
           ? `data:${payload.image.mimeType || "image/png"};base64,${payload.image.base64}`
-          : "",
+          : text(payload.imageUrl),
         mimeType: payload.image?.mimeType,
         width: payload.image?.width,
         height: payload.image?.height,

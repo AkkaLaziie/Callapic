@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const root = (window.Banana = window.Banana || {});
+  const root = (window.Laziie = window.Laziie || {});
   const utils = root.utils;
   const logger = root.logger;
 

@@ -2923,3 +2923,245 @@ svg {
 .generate-button {
   min-width: 46px;
 }
+
+/* ---------- Refinements round 3 ---------- */
+/* Mode control: centred status text with a small "模式" caption. */
+.session-mode-button {
+  width: 96px;
+  justify-content: center;
+  gap: 5px;
+}
+
+.session-mode-label {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* Generate keeps its 84px base and yields width first when squeezed. */
+.generate-button {
+  width: 84px;
+  min-width: 46px;
+  max-width: 84px;
+  flex: 0 1 84px;
+}
+
+/* The previous-turn icon hugs the hint text instead of floating right. */
+.context-hint {
+  flex: 0 1 auto;
+}
+
+.context-hint-text {
+  flex: 0 1 auto;
+}
+
+.view-heading-actions {
+  gap: 6px;
+}
+
+.sample-data-button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+/* Tighter history cards. */
+.session-item {
+  padding: 8px;
+}
+
+.session-item strong {
+  font-size: 10.5px;
+}
+
+.session-item small {
+  font-size: 8.5px;
+}
+
+.session-branch-tag {
+  padding: 1px 5px;
+  font-size: 8.5px;
+}
+
+.session-thumb-outer {
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.session-outer-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 5px;
+}
+
+.session-timeline {
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 6px;
+}
+
+.session-turn-row {
+  gap: 7px;
+  padding: 5px;
+}
+
+.session-turn-thumb {
+  height: 60px;
+  max-height: 60px;
+}
+
+.session-turn-thumb img {
+  height: 60px;
+  max-height: 60px;
+}
+
+.session-turn-prompt {
+  font-size: 9.5px;
+  -webkit-line-clamp: 2;
+}
+
+.session-turn-meta {
+  gap: 3px 7px;
+  margin-top: 3px;
+  font-size: 8.5px;
+}
+
+.session-turn-action {
+  width: 22px;
+  height: 22px;
+}
+
+.session-turn-action .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.session-turn-inherited-tag {
+  margin-top: 3px;
+  padding: 1px 5px;
+  font-size: 8.5px;
+}
+
+/* ---------- Refinements round 4 ---------- */
+.session-mode-button {
+  width: 84px;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 3px;
+}
+
+/* Card title doubles as the rename trigger. */
+.session-title {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.session-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-title-pencil {
+  display: none;
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.session-title-pencil .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.session-title:hover {
+  color: var(--text-bright);
+}
+
+.session-title:hover .session-title-pencil {
+  display: inline-flex;
+}
+
+.session-title-input {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 5px;
+  border: 1px solid var(--accent-line);
+  border-radius: 4px;
+  color: var(--text-bright);
+  background: var(--bg-input);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+/* Turn actions and the continue pill match the delete button's height. */
+.session-turn-action {
+  width: 29px;
+  height: 29px;
+}
+
+.session-turn-action .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.session-continue-button {
+  min-height: 29px;
+  padding: 0 10px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.session-continue-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Undo toast tinted with the delete/danger colour. */
+.undo-toast {
+  min-width: 250px;
+  padding: 12px 12px 15px;
+  border: 1px solid rgba(255, 111, 114, 0.55);
+  border-radius: 10px;
+  background: rgba(255, 111, 114, 0.13);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.35),
+    0 0 14px rgba(255, 111, 114, 0.22);
+}
+
+.undo-message {
+  color: var(--text-bright);
+}
+
+.undo-action {
+  min-height: 28px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: #14181b;
+  background: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.undo-action:hover {
+  color: #14181b;
+  background: #f1f1f1;
+}
+
+.undo-track {
+  height: 2px;
+  background: rgba(255, 111, 114, 0.28);
+}
+
+.undo-bar {
+  background: #ff4d52;
+}

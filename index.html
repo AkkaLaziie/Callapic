@@ -236,6 +236,7 @@
                 <p id="currentSessionLabel">没有活动会话</p>
               </div>
               <div class="view-heading-actions">
+                <button class="secondary-button compact sample-data-button" type="button" id="insertSampleButton" title="插入 UI 调试样例（不接后端）">样例</button>
                 <button class="icon-button" type="button" id="historyNewSessionButton" title="新建会话">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                 </button>
@@ -341,7 +342,7 @@
               <button class="context-hint-text" type="button" id="contextHintButton">
                 <span class="context-hint-prefix">当前位于：</span><span class="context-hint-target" id="contextHintTarget"></span>
               </button>
-              <button class="context-preview-trigger" type="button" id="contextPreviewTrigger" title="查看上一轮结果" aria-label="查看上一轮结果">
+              <button class="context-preview-trigger" type="button" id="contextPreviewTrigger" aria-label="查看上一轮结果">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="1.5" stroke="currentColor" stroke-width="1.4"/><path d="m5.5 16.5 4.2-3.9 3 2.8 2.6-2.3 3.2 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
               <div class="context-preview-popover" id="contextPreviewPopover" hidden>

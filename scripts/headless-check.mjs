@@ -39,10 +39,10 @@ const BROWSER_TEST = String.raw`
   };
 
   for (let i = 0; i < 80; i += 1) {
-    if (window.Banana && $("sessionModeButton") && $("appVersion")) break;
+    if (window.Laziie && $("sessionModeButton") && $("appVersion")) break;
     await wait(100);
   }
-  record("panel booted", Boolean(window.Banana && $("sessionModeButton")));
+  record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
     "version is v0.1.2",
     $("appVersion").textContent.trim() === "v0.1.2",
@@ -50,7 +50,7 @@ const BROWSER_TEST = String.raw`
   );
 
   localStorage.clear();
-  const B = window.Banana;
+  const B = window.Laziie;
   record(
     "constants version matches file",
     B.constants.VERSION === "0.1.2",
@@ -61,10 +61,20 @@ const BROWSER_TEST = String.raw`
     Boolean(B.constants.STORAGE_KEYS.sessionState),
   );
   B.sessions.clear();
-  const modeLabelNow = () => $("sessionModeButton").textContent.trim();
+  const modeLabelNow = () =>
+    $("sessionModeLabel") ? $("sessionModeLabel").textContent.trim() : "";
+  record(
+    "mode label carries the 模式 suffix",
+    modeLabelNow().endsWith("模式"),
+    modeLabelNow(),
+  );
+  record(
+    "mode content centred",
+    getComputedStyle($("sessionModeButton")).justifyContent === "center",
+  );
   record(
     "mode button shows a known label",
-    modeLabelNow() === "单次指令" || modeLabelNow() === "多轮迭代",
+    modeLabelNow() === "单次指令模式" || modeLabelNow() === "多轮迭代模式",
     modeLabelNow(),
   );
   const firstLabel = modeLabelNow();
@@ -76,16 +86,25 @@ const BROWSER_TEST = String.raw`
     firstLabel + " -> " + modeLabelNow(),
   );
 
-  if (modeLabelNow() !== "单次指令") {
+  if (modeLabelNow() !== "单次指令模式") {
     click($("sessionModeButton"));
     await wait(30);
   }
-  record("reached single mode", modeLabelNow() === "单次指令", modeLabelNow());
+  record(
+    "reached single mode",
+    modeLabelNow() === "单次指令模式",
+    modeLabelNow(),
+  );
+  record(
+    "generate keeps an 84px base",
+    Math.round($("generateButton").getBoundingClientRect().width) === 84,
+    "width=" + Math.round($("generateButton").getBoundingClientRect().width),
+  );
   record("single mode hides context hint", $("contextHint").hidden === true);
 
   click($("sessionModeButton"));
   await wait(30);
-  record("reached multi mode", modeLabelNow() === "多轮迭代", modeLabelNow());
+  record("reached multi mode", modeLabelNow() === "多轮迭代模式", modeLabelNow());
 
   B.sessions.create();
   await wait(30);
@@ -292,6 +311,10 @@ const BROWSER_TEST = String.raw`
     "context preview popover hides",
     $("contextPreviewPopover").hidden === true,
   );
+  record(
+    "preview trigger has no text tooltip",
+    !$("contextPreviewTrigger").getAttribute("title"),
+  );
   const branchButton = expanded
     ? expanded.querySelector(".session-turn-action.is-branch")
     : null;
@@ -398,6 +421,194 @@ const BROWSER_TEST = String.raw`
     B.sessions.getMode() === "single" || B.sessions.getMode() === "multi",
     B.sessions.getMode(),
   );
+
+  // In-plugin UI sample (no backend).
+  navTo("sessions");
+  await wait(50);
+  click($("insertSampleButton"));
+  await wait(500);
+  const sampleSessions = B.sessions
+    .getAll()
+    .filter((session) => session.title.startsWith("样例 · "));
+  record(
+    "sample inserts two sessions",
+    sampleSessions.length === 2,
+    "count=" + sampleSessions.length,
+  );
+  const sampleMain = sampleSessions.find((session) => session.turns.length === 3);
+  const sampleBranch = sampleSessions.find((session) => session.parentSessionId);
+  record(
+    "sample main holds A / B / B2",
+    Boolean(sampleMain),
+    sampleMain ? "turns=" + sampleMain.turns.length : "missing",
+  );
+  record(
+    "sample branch links to main",
+    Boolean(
+      sampleBranch && sampleMain && sampleBranch.parentSessionId === sampleMain.id,
+    ),
+  );
+  record(
+    "sample branch forks from turn A",
+    Boolean(
+      sampleBranch &&
+        sampleMain &&
+        sampleBranch.branchFromTurnId === sampleMain.turns[0].id,
+    ),
+  );
+  record(
+    "sample branch holds C / C2",
+    Boolean(sampleBranch && sampleBranch.turns.length === 2),
+  );
+  record(
+    "sample branch inherits only A",
+    Boolean(
+      sampleBranch && B.sessions.getInheritedTurns(sampleBranch).length === 1,
+    ),
+  );
+  const sampleTurns = sampleSessions.reduce(
+    (list, session) => list.concat(session.turns),
+    [],
+  );
+  record("sample has five turns", sampleTurns.length === 5, "turns=" + sampleTurns.length);
+  record(
+    "sample turns use 512 and minimal",
+    sampleTurns.every(
+      (turn) =>
+        turn.settingsSnapshot.imageSize === "512" &&
+        turn.settingsSnapshot.thinkingLevel === "minimal",
+    ),
+  );
+  record(
+    "sample turns reuse the doc images",
+    sampleTurns.every((turn) => turn.thumbnail.startsWith("doc/")),
+  );
+  navTo("generate");
+  await wait(80);
+  const sampleSlots = Array.from(
+    document.querySelectorAll(".source-slot.is-filled"),
+  );
+  record(
+    "sample refs fill the A / B / C slots",
+    sampleSlots.length === 3,
+    "slots=" + sampleSlots.length,
+  );
+  record(
+    "sample refs use the context state",
+    sampleSlots.length === 3 &&
+      sampleSlots.every(
+        (slot) =>
+          slot.classList.contains("is-context") &&
+          Boolean(slot.querySelector(".source-context-veil")) &&
+          Boolean(slot.querySelector(".source-state-button")) &&
+          slot
+            .querySelector(".source-state-button")
+            .textContent.trim() === "重传",
+      ),
+  );
+
+  // Card selection, rename and control sizing.
+  navTo("sessions");
+  await wait(80);
+  const collapsedCard = document.querySelector(".session-item:not(.is-expanded)");
+  const blankArea = document.querySelector(
+    ".session-item:not(.is-expanded) .session-thumb-outer",
+  );
+  click(blankArea);
+  await wait(80);
+  record(
+    "clicking the card body selects it",
+    Boolean(
+      B.sessions.getActive() &&
+        collapsedCard &&
+        collapsedCard.dataset.sessionId === B.sessions.getActive().id,
+    ),
+  );
+  const turnAction = document.querySelector(".session-turn-action");
+  record(
+    "turn action matches the delete button height",
+    Boolean(turnAction) &&
+      Math.round(turnAction.getBoundingClientRect().height) === 29,
+    turnAction ? Math.round(turnAction.getBoundingClientRect().height) : 0,
+  );
+  const freshCollapsed = document.querySelector(".session-item:not(.is-expanded)");
+  const continuePill = freshCollapsed
+    ? freshCollapsed.querySelector(".session-continue-button")
+    : null;
+  record(
+    "continue button matches the delete button height",
+    Boolean(continuePill) &&
+      Math.round(continuePill.getBoundingClientRect().height) === 29,
+    continuePill ? Math.round(continuePill.getBoundingClientRect().height) : 0,
+  );
+
+  const renameTrigger = document.querySelector("[data-rename-session]");
+  record("title exposes a rename trigger", Boolean(renameTrigger));
+  click(renameTrigger);
+  await wait(80);
+  const renameInput = document.querySelector(".session-title-input");
+  record("rename input opens on title click", Boolean(renameInput));
+  if (renameInput) {
+    renameInput.value = "重命名测试";
+    renameInput.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+  }
+  await wait(120);
+  record(
+    "enter commits the new title",
+    B.sessions.getAll().some((session) => session.title === "重命名测试"),
+  );
+  record(
+    "rename input closes after commit",
+    !document.querySelector(".session-title-input"),
+  );
+
+  click(document.querySelector("[data-delete-session]"));
+  await wait(80);
+  const undoToastBox = document.querySelector(".undo-toast");
+  const undoToastStyle = undoToastBox
+    ? getComputedStyle(undoToastBox)
+    : null;
+  record(
+    "undo toast uses the danger tint",
+    Boolean(undoToastStyle) &&
+      undoToastStyle.borderTopColor.indexOf("255, 111, 114") >= 0,
+    undoToastStyle
+      ? undoToastStyle.borderTopColor +
+        " bg=" +
+        undoToastStyle.backgroundColor +
+        " fg=" +
+        undoToastStyle.color +
+        " radius=" +
+        undoToastStyle.borderTopLeftRadius
+      : "",
+  );
+  const undoActionStyle = document.querySelector(".undo-action")
+    ? getComputedStyle(document.querySelector(".undo-action"))
+    : null;
+  record(
+    "undo button is white with rounded corners",
+    Boolean(undoActionStyle) &&
+      undoActionStyle.backgroundColor === "rgb(255, 255, 255)" &&
+      parseFloat(undoActionStyle.borderTopLeftRadius) >= 6,
+    undoActionStyle
+      ? undoActionStyle.backgroundColor +
+        " r=" +
+        undoActionStyle.borderTopLeftRadius
+      : "",
+  );
+  const undoBarStyle = document.querySelector(".undo-bar")
+    ? getComputedStyle(document.querySelector(".undo-bar"))
+    : null;
+  record(
+    "countdown line is bright red",
+    Boolean(undoBarStyle) &&
+      undoBarStyle.backgroundColor === "rgb(255, 77, 82)",
+    undoBarStyle ? undoBarStyle.backgroundColor : "",
+  );
+  click(document.querySelector(".undo-action"));
+  await wait(80);
   return results;
 })()
 `;
@@ -496,7 +707,7 @@ async function main() {
     await send("Page.navigate", { url: PAGE_URL });
     for (let attempt = 0; attempt < 120; attempt += 1) {
       const probe = await send("Runtime.evaluate", {
-        expression: "Boolean(window.Banana && window.Banana.constants)",
+        expression: "Boolean(window.Laziie && window.Laziie.constants)",
         returnByValue: true,
       });
       if (probe.result && probe.result.value) break;
@@ -596,54 +807,54 @@ async function main() {
         const $ = (id) => document.getElementById(id);
         document.querySelector('[data-view=\"generate\"]').click();
         await new Promise((r) => setTimeout(r, 120));
-        if ($('sessionModeButton').textContent.trim() !== '多轮迭代') {
+        if ($('sessionModeLabel').textContent.trim() !== '多轮迭代模式') {
           $('sessionModeButton').click();
           await new Promise((r) => setTimeout(r, 120));
         }
         return true;
       })()`;
-      const seedSample = `(async () => {
-        const B = window.Banana;
-        B.sessions.clear();
-        const session = B.sessions.create({ title: "样例 · A/B/B2/C/C2" });
-        const files = ["doc/a.jpg", "doc/b.jpg", "doc/b2.jpg", "doc/c.jpg", "doc/c2.jpg"];
-        for (let index = 0; index < files.length; index += 1) {
-          await B.sessions.addTurn(session.id, {
-            prompt: "轮次 " + (index + 1) + " 示例提示词",
-            mode: index === 0 ? "free" : "inpaint",
-            interactionId: "sample-" + (index + 1),
-            thumbnail: files[index],
-            width: 512,
-            height: 341,
-            settingsSnapshot: {
-              aspectRatio: "3:2",
-              imageSize: "1K",
-              thinkingLevel: "high",
-              thinkingSummaries: "none",
-            },
-            sourceRefs: [],
-            requestSourceIds: [],
-            contextSourceIds: [],
-            placement: { placed: false, maskApplied: false },
-          });
-        }
+      const insertSample = `(async () => {
         document.querySelector('[data-view=\"sessions\"]').click();
+        await new Promise((r) => setTimeout(r, 150));
+        document.getElementById("insertSampleButton").click();
+        await new Promise((r) => setTimeout(r, 500));
+        document.querySelectorAll('.session-item.is-expanded [data-toggle-session]').forEach((el) => el.click());
         await new Promise((r) => setTimeout(r, 200));
         return true;
       })()`;
-      const expandSample = `(async () => {
-        const toggle = document.querySelector('[data-toggle-session]');
-        if (toggle && !document.querySelector('.session-item.is-expanded')) {
-          toggle.click();
-        }
-        await new Promise((r) => setTimeout(r, 200));
+      const expandMainSample = `(async () => {
+        const toggle = document.querySelector('.session-item:not(.is-branch) [data-toggle-session]');
+        if (toggle) toggle.click();
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      const expandBranchSample = `(async () => {
+        const toggle = document.querySelector('.session-item.is-branch [data-toggle-session]');
+        if (toggle) toggle.click();
+        await new Promise((r) => setTimeout(r, 220));
         return true;
       })()`;
       await shot("generate-460", 460, 900, goGenerate);
       await shot("generate-360", 360, 820, null);
-      await shot("sample-collapsed-460", 460, 820, seedSample);
-      await shot("sample-expanded-460", 460, 900, expandSample);
-      await shot("sample-expanded-360", 360, 820, null);
+      await shot("sample-collapsed-460", 460, 900, insertSample);
+      await shot("sample-main-460", 460, 900, expandMainSample);
+      await shot("sample-branch-460", 460, 900, expandBranchSample);
+      await shot("sample-branch-360", 360, 900, null);
+      const showSampleRefs = `(async () => {
+        document.querySelector('[data-view=\"generate\"]').click();
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      const showUndo = `(async () => {
+        document.querySelector('[data-view=\"sessions\"]').click();
+        await new Promise((r) => setTimeout(r, 180));
+        const del = document.querySelector('[data-delete-session]');
+        if (del) del.click();
+        await new Promise((r) => setTimeout(r, 250));
+        return true;
+      })()`;
+      await shot("generate-sample-460", 460, 820, showSampleRefs);
+      await shot("undo-toast-460", 460, 420, showUndo);
     }
 
     socket.close();

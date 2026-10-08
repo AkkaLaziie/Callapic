@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const root = window.Banana;
+  const root = window.Laziie;
   const constants = root.constants;
   const utils = root.utils;
   const logger = root.logger;
@@ -113,6 +113,7 @@
       "contextPreviewImage",
       "generateButton",
       "historyNewSessionButton",
+      "insertSampleButton",
       "historyClearButton",
       "currentSessionLabel",
       "sessionList",
@@ -788,8 +789,7 @@
           source.state === "context" || source.state === "request"
             ? source.state
             : "none";
-        const managed =
-          currentSessionMode() === "multi" && Boolean(sessions.getActive());
+        const managed = sourceState !== "none";
         item.className = `source-slot is-filled${
           sourceState === "context" ? " is-context" : ""
         }${managed && sourceState !== "none" ? " is-managed" : ""}${
@@ -807,7 +807,9 @@
         thumb.className = "source-thumb";
         const image = document.createElement("img");
         image.alt = source.slotName || `参考图 ${index + 1}`;
-        image.src = `data:${source.mimeType || "image/png"};base64,${source.base64}`;
+        image.src = source.url
+          ? source.url
+          : `data:${source.mimeType || "image/png"};base64,${source.base64}`;
         thumb.appendChild(image);
 
         const remove = document.createElement("button");
@@ -1140,7 +1142,9 @@
   const TRASH_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const BRANCH_ICON =
-    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="6.5" cy="6" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="17.5" cy="6" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="18" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 8.2v2.3a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V8.2M12 12.5v3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h5.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8.5 12 16 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M11.5 4.5H16V9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 14 15.5 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M15.5 15v4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const PENCIL_ICON =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 20 1-4 11-11a2.1 2.1 0 0 1 3 3L8 19l-4 1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   const CONTINUE_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const LINK_ICON =
@@ -1222,7 +1226,9 @@
     if (!dom.sessionModeButton) return;
     const mode = currentSessionMode();
     const label = SESSION_MODE_LABELS[mode] || SESSION_MODE_LABELS.single;
-    if (dom.sessionModeLabel) dom.sessionModeLabel.textContent = label;
+    if (dom.sessionModeLabel) {
+      dom.sessionModeLabel.textContent = `${label}模式`;
+    }
     dom.sessionModeButton.setAttribute("aria-label", `会话模式：${label}`);
     dom.sessionModeButton.classList.toggle("is-multi", mode === "multi");
   }
@@ -1246,9 +1252,6 @@
     if (dom.contextPreviewTrigger) {
       const thumbnail = sessions.getLastThumbnail(session);
       dom.contextPreviewTrigger.disabled = !thumbnail;
-      dom.contextPreviewTrigger.title = thumbnail
-        ? "查看上一轮结果"
-        : "暂无可预览结果";
     }
   }
 
@@ -1492,8 +1495,19 @@
     head.setAttribute("role", "button");
     head.tabIndex = 0;
     const copy = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = session.title || "未命名会话";
+    const title = document.createElement("button");
+    title.type = "button";
+    title.className = "session-title";
+    title.dataset.renameSession = session.id;
+    const titleText = document.createElement("span");
+    titleText.className = "session-title-text";
+    titleText.textContent = session.title || "未命名会话";
+    const titlePencil = document.createElement("span");
+    titlePencil.className = "session-title-pencil";
+    titlePencil.setAttribute("aria-hidden", "true");
+    titlePencil.innerHTML = PENCIL_ICON;
+    title.appendChild(titleText);
+    title.appendChild(titlePencil);
     const meta = document.createElement("small");
     meta.textContent = sessionMetaLine(session);
     copy.appendChild(title);
@@ -1622,6 +1636,134 @@
     showToast(`已从该轮创建分支「${branch.title}」`, "success");
   }
 
+  const SAMPLE_SESSION_PREFIX = "样例 · ";
+
+  const SAMPLE_TURNS = [
+    {
+      key: "A",
+      prompt: "样例 A：原始轮次",
+      mode: "free",
+      file: "doc/a.jpg",
+      interactionId: "sample-interaction-a",
+    },
+    {
+      key: "B",
+      prompt: "样例 B：从 A 继续",
+      mode: "inpaint",
+      file: "doc/b.jpg",
+      interactionId: "sample-interaction-b",
+    },
+    {
+      key: "B2",
+      prompt: "样例 B2：从 B 继续",
+      mode: "inpaint",
+      file: "doc/b2.jpg",
+      interactionId: "sample-interaction-b2",
+    },
+    {
+      key: "C",
+      prompt: "样例 C：再次从 A 分叉",
+      mode: "inpaint",
+      file: "doc/c.jpg",
+      interactionId: "sample-interaction-c",
+    },
+    {
+      key: "C2",
+      prompt: "样例 C2：从 C 继续",
+      mode: "inpaint",
+      file: "doc/c2.jpg",
+      interactionId: "sample-interaction-c2",
+    },
+  ];
+
+  function sampleTurnPayload(spec) {
+    return {
+      prompt: spec.prompt,
+      mode: spec.mode,
+      interactionId: spec.interactionId,
+      thumbnail: spec.file,
+      imageUrl: spec.file,
+      width: 512,
+      height: 512,
+      settingsSnapshot: {
+        model: state.settings.model,
+        aspectRatio: "1:1",
+        imageSize: "512",
+        thinkingLevel: "minimal",
+        thinkingSummaries: "none",
+        seed: "",
+        maxOutputTokens: "",
+        stopSequences: "",
+        googleSearch: false,
+        store: true,
+        autoPlace: false,
+      },
+      sourceRefs: [],
+      requestSourceIds: [],
+      contextSourceIds: [],
+      placement: { placed: false, maskApplied: false },
+    };
+  }
+
+  function loadSampleSources() {
+    const files = ["doc/a.jpg", "doc/b.jpg", "doc/c.jpg"];
+    const keys = ["A", "B", "C"];
+    state.sources = files.map((file, index) => ({
+      id: utils.uid("source"),
+      kind: "file",
+      label: `样例 ${keys[index]}`,
+      slotName: `参考图 ${index + 1}`,
+      mimeType: "image/jpeg",
+      url: file,
+      base64: "",
+      width: 512,
+      height: 512,
+      createdAt: Date.now(),
+      state: "context",
+    }));
+    state.selectionBounds = null;
+    state.selectionDocumentId = null;
+    renderSources();
+  }
+
+  async function insertSampleData() {
+    sessions
+      .getAll()
+      .filter((session) => session.title.startsWith(SAMPLE_SESSION_PREFIX))
+      .forEach((session) => sessions.delete(session.id));
+
+    const main = sessions.create({
+      title: `${SAMPLE_SESSION_PREFIX}A → B → B2`,
+    });
+    const turnA = await sessions.addTurn(
+      main.id,
+      sampleTurnPayload(SAMPLE_TURNS[0]),
+    );
+    await sessions.addTurn(main.id, sampleTurnPayload(SAMPLE_TURNS[1]));
+    await sessions.addTurn(main.id, sampleTurnPayload(SAMPLE_TURNS[2]));
+
+    const branch = sessions.create({
+      title: `${SAMPLE_SESSION_PREFIX}A → C → C2`,
+      parentSessionId: main.id,
+      branchFromTurnId: turnA.id,
+      branchFromInteractionId: turnA.interactionId,
+      lastInteractionId: turnA.interactionId,
+    });
+    await sessions.addTurn(branch.id, sampleTurnPayload(SAMPLE_TURNS[3]));
+    await sessions.addTurn(branch.id, sampleTurnPayload(SAMPLE_TURNS[4]));
+
+    sessions.setActive(main.id);
+    syncActiveSessionContext();
+    loadSampleSources();
+    state.expandedSessionId = main.id;
+    renderSessions();
+    logger.info("已插入 UI 调试样例", {
+      mainSessionId: main.id,
+      branchSessionId: branch.id,
+    });
+    showToast("已插入 UI 调试样例（未接后端）", "success");
+  }
+
   function offerBranchFallback(branchSession) {
     const point = sessions.getBranchPoint(branchSession);
     openConfirm({
@@ -1664,7 +1806,47 @@
     logger.info(`会话模式切换为：${SESSION_MODE_LABELS[next]}`);
   }
 
+  function selectSession(sessionId) {
+    const session = sessions.setActive(sessionId);
+    if (session) renderSessions();
+  }
+
+  function startRenameSession(sessionId, trigger) {
+    const session = sessions.getById(sessionId);
+    if (!session) return;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "session-title-input";
+    input.value = session.title;
+    input.maxLength = 40;
+    let settled = false;
+    const commit = (save) => {
+      if (settled) return;
+      settled = true;
+      if (save) {
+        const next = input.value.trim();
+        if (next && next !== session.title) {
+          sessions.rename(session.id, next);
+          logger.info(`会话已重命名：${next}`);
+          return;
+        }
+      }
+      renderSessions();
+    };
+    input.addEventListener("click", (event) => event.stopPropagation());
+    input.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Enter") commit(true);
+      else if (event.key === "Escape") commit(false);
+    });
+    input.addEventListener("blur", () => commit(true));
+    trigger.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+
   function toggleSessionCard(sessionId) {
+    sessions.setActive(sessionId);
     if (state.expandedSessionId === sessionId) {
       state.expandedSessionId = "";
       renderSessions();
@@ -1775,6 +1957,10 @@
     const dataUrl = previewTurnImage(entry.turn);
     if (!dataUrl) {
       showToast("该轮次没有可打开的图片", "error");
+      return;
+    }
+    if (!dataUrl.startsWith("data:")) {
+      showToast("样例图片是插件内置文件，无法在资源管理器里打开", "error");
       return;
     }
     const parsed = utils.stripDataUrlPrefix(dataUrl);
@@ -1959,8 +2145,9 @@
   }
 
   function getRequestSources() {
-    if (currentSessionMode() === "single") return state.sources.slice();
-    return state.sources.filter((source) => source.state !== "context");
+    const usable = state.sources.filter((source) => source.base64);
+    if (currentSessionMode() === "single") return usable;
+    return usable.filter((source) => source.state !== "context");
   }
 
   async function saveGenerationDefaults(settingsForRequest) {
@@ -2387,6 +2574,7 @@
 
     dom.generateButton.addEventListener("click", handleGenerate);
     dom.historyNewSessionButton.addEventListener("click", createSession);
+    dom.insertSampleButton.addEventListener("click", insertSampleData);
     dom.historyClearButton.addEventListener("click", clearSessionHistory);
     dom.sessionModeButton.addEventListener("click", toggleGenerationMode);
     dom.contextHintButton.addEventListener("click", () => {
@@ -2436,6 +2624,15 @@
         deleteSessionWithUndo(deleteButton.dataset.deleteSession);
         return;
       }
+      const renameTrigger = event.target.closest("[data-rename-session]");
+      if (renameTrigger) {
+        event.stopPropagation();
+        startRenameSession(
+          renameTrigger.dataset.renameSession,
+          renameTrigger,
+        );
+        return;
+      }
       const continueButton = event.target.closest("[data-continue-session]");
       if (continueButton) {
         event.stopPropagation();
@@ -2464,7 +2661,12 @@
         return;
       }
       const head = event.target.closest("[data-toggle-session]");
-      if (head) toggleSessionCard(head.dataset.toggleSession);
+      if (head) {
+        toggleSessionCard(head.dataset.toggleSession);
+        return;
+      }
+      const card = event.target.closest("[data-session-id]");
+      if (card) selectSession(card.dataset.sessionId);
     });
 
     dom.sessionList.addEventListener("keydown", (event) => {

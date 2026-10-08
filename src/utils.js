@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const root = (window.Banana = window.Banana || {});
+  const root = (window.Laziie = window.Laziie || {});
 
   function uid(prefix) {
     const time = Date.now().toString(36);
