@@ -992,6 +992,7 @@
       dom.settingDefaultSummary,
       settings.thinkingSummaries || "none",
     );
+    updateApiKeyToggle();
   }
 
   function applySettingsToGenerate() {
@@ -2400,13 +2401,18 @@
     }
   }
 
+  function updateApiKeyToggle() {
+    const hidden = dom.settingApiKey.type === "password";
+    dom.toggleApiKey.innerHTML = hidden ? EYE_OPEN_ICON : EYE_OFF_ICON;
+    const label = hidden ? "显示 API Key" : "隐藏 API Key";
+    dom.toggleApiKey.title = label;
+    dom.toggleApiKey.setAttribute("aria-label", label);
+  }
+
   function toggleApiKeyVisibility() {
     const hidden = dom.settingApiKey.type === "password";
     dom.settingApiKey.type = hidden ? "text" : "password";
-    dom.toggleApiKey.innerHTML = hidden ? EYE_OFF_ICON : EYE_OPEN_ICON;
-    const label = hidden ? "隐藏 API Key" : "显示 API Key";
-    dom.toggleApiKey.title = label;
-    dom.toggleApiKey.setAttribute("aria-label", label);
+    updateApiKeyToggle();
   }
 
   async function copyLogs() {

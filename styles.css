@@ -1059,17 +1059,43 @@ svg {
   padding-left: 9px;
 }
 
-.secondary-button.compact.api-key-toggle {
-  width: 40px;
-  min-width: 40px;
-  height: 34px;
-  padding-right: 0;
-  padding-left: 0;
+/* Reveal toggle sits inside the API Key field instead of beside it. */
+.input-with-button {
+  position: relative;
+  display: block;
+}
+
+.input-with-button input {
+  width: 100%;
+  padding-right: 36px;
+}
+
+.api-key-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  background: transparent;
+  transform: translateY(-50%);
+}
+
+.api-key-toggle:hover {
+  color: var(--text-bright);
+  background: transparent;
 }
 
 .api-key-toggle .icon {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
 .switch-row {
@@ -2827,7 +2853,7 @@ svg {
 
 .action-bar-main {
   flex: 0 8 auto;
-  min-width: 46px;
+  min-width: 55px;
 }
 
 .generate-button {
@@ -2901,17 +2927,19 @@ svg {
   height: 48px;
 }
 
-/* Let the round hint shrink to an ellipsis instead of pushing Generate out. */
+/* Let the round hint shrink to an ellipsis instead of pushing Generate out.
+   The containers stay unclipped so the hover preview can escape upward. */
 .session-mode-wrap {
-  overflow: hidden;
+  min-width: 0;
 }
 
 .context-hint {
-  overflow: hidden;
+  min-width: 0;
 }
 
 .context-hint-text {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -2921,7 +2949,7 @@ svg {
 }
 
 .generate-button {
-  min-width: 46px;
+  min-width: 55px;
 }
 
 /* ---------- Refinements round 3 ---------- */
@@ -2940,7 +2968,7 @@ svg {
 /* Generate keeps its 84px base and yields width first when squeezed. */
 .generate-button {
   width: 84px;
-  min-width: 46px;
+  min-width: 55px;
   max-width: 84px;
   flex: 0 1 84px;
 }
@@ -3043,7 +3071,9 @@ svg {
 
 /* ---------- Refinements round 4 ---------- */
 .session-mode-button {
-  width: 84px;
+  width: 95px;
+  min-height: 30px;
+  height: 30px;
   justify-content: center;
   gap: 4px;
   padding: 0 3px;
@@ -3131,7 +3161,7 @@ svg {
   padding: 12px 12px 15px;
   border: 1px solid rgba(255, 111, 114, 0.55);
   border-radius: 10px;
-  background: rgba(255, 111, 114, 0.13);
+  background: rgb(52, 35, 37);
   box-shadow:
     0 8px 20px rgba(0, 0, 0, 0.35),
     0 0 14px rgba(255, 111, 114, 0.22);

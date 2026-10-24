@@ -100,6 +100,17 @@ const BROWSER_TEST = String.raw`
     Math.round($("generateButton").getBoundingClientRect().width) === 84,
     "width=" + Math.round($("generateButton").getBoundingClientRect().width),
   );
+  record(
+    "generate min width is 55px",
+    getComputedStyle($("generateButton")).minWidth === "55px",
+    getComputedStyle($("generateButton")).minWidth,
+  );
+  const modeRect = $("sessionModeButton").getBoundingClientRect();
+  record(
+    "mode button is 95 x 30",
+    Math.round(modeRect.width) === 95 && Math.round(modeRect.height) === 30,
+    Math.round(modeRect.width) + "x" + Math.round(modeRect.height),
+  );
   record("single mode hides context hint", $("contextHint").hidden === true);
 
   click($("sessionModeButton"));
@@ -507,6 +518,38 @@ const BROWSER_TEST = String.raw`
       ),
   );
 
+  const sampleTrigger = $("contextPreviewTrigger");
+  sampleTrigger.dispatchEvent(new Event("mouseenter"));
+  await wait(1150);
+  const samplePop = $("contextPreviewPopover");
+  const samplePopRect = samplePop.getBoundingClientRect();
+  const hintRect = $("contextHint").getBoundingClientRect();
+  const underCursor = document.elementFromPoint(
+    samplePopRect.left + samplePopRect.width / 2,
+    samplePopRect.top + samplePopRect.height / 2,
+  );
+  record("sample preview opens", samplePop.hidden === false);
+  record(
+    "sample preview image loads",
+    $("contextPreviewImage").naturalWidth > 0,
+    "naturalWidth=" + $("contextPreviewImage").naturalWidth,
+  );
+  record(
+    "sample preview opens above the dock",
+    samplePopRect.bottom <= hintRect.top + 1,
+    "popBottom=" + Math.round(samplePopRect.bottom) + " hintTop=" + Math.round(hintRect.top),
+  );
+  record(
+    "sample preview is not clipped",
+    Boolean(underCursor && (underCursor === samplePop || samplePop.contains(underCursor))),
+  );
+  sampleTrigger.dispatchEvent(new Event("mouseleave"));
+  await wait(40);
+  record(
+    "sample preview hides on leave",
+    $("contextPreviewPopover").hidden === true,
+  );
+
   // Card selection, rename and control sizing.
   navTo("sessions");
   await wait(80);
@@ -573,7 +616,8 @@ const BROWSER_TEST = String.raw`
   record(
     "undo toast uses the danger tint",
     Boolean(undoToastStyle) &&
-      undoToastStyle.borderTopColor.indexOf("255, 111, 114") >= 0,
+      undoToastStyle.borderTopColor.indexOf("255, 111, 114") >= 0 &&
+      undoToastStyle.backgroundColor === "rgb(52, 35, 37)",
     undoToastStyle
       ? undoToastStyle.borderTopColor +
         " bg=" +
@@ -609,6 +653,48 @@ const BROWSER_TEST = String.raw`
   );
   click(document.querySelector(".undo-action"));
   await wait(80);
+
+  // API key reveal control lives inside the field and swaps its icon.
+  navTo("settings");
+  await wait(120);
+  const apiInput = $("settingApiKey");
+  const apiToggle = $("toggleApiKey");
+  const apiInputRect = apiInput.getBoundingClientRect();
+  const apiToggleRect = apiToggle.getBoundingClientRect();
+  const apiToggleStyle = getComputedStyle(apiToggle);
+  record(
+    "api key toggle sits inside the input",
+    apiToggleRect.left > apiInputRect.left &&
+      apiToggleRect.right <= apiInputRect.right + 1 &&
+      apiToggleRect.top >= apiInputRect.top - 1 &&
+      apiToggleRect.bottom <= apiInputRect.bottom + 1,
+    Math.round(apiToggleRect.left) + "-" + Math.round(apiToggleRect.right),
+  );
+  record(
+    "api key toggle has no border or background",
+    apiToggleStyle.borderTopWidth === "0px" &&
+      apiToggleStyle.backgroundColor === "rgba(0, 0, 0, 0)",
+    apiToggleStyle.borderTopWidth + " / " + apiToggleStyle.backgroundColor,
+  );
+  const hiddenIcon = apiToggle.innerHTML;
+  record("api key hidden shows the open eye", hiddenIcon.includes("M2.8 12"));
+  click(apiToggle);
+  await wait(60);
+  record(
+    "api key visible shows the crossed eye",
+    apiInput.type === "text" && apiToggle.innerHTML.includes("M4 4l16 16"),
+  );
+  record(
+    "api key toggle label follows the state",
+    apiToggle.getAttribute("aria-label") === "隐藏 API Key",
+    apiToggle.getAttribute("aria-label"),
+  );
+  click(apiToggle);
+  await wait(60);
+  record(
+    "api key hides again",
+    apiInput.type === "password" && apiToggle.innerHTML === hiddenIcon,
+  );
   return results;
 })()
 `;
@@ -855,6 +941,21 @@ async function main() {
       })()`;
       await shot("generate-sample-460", 460, 820, showSampleRefs);
       await shot("undo-toast-460", 460, 420, showUndo);
+      const showPreview = `(async () => {
+        document.querySelector('[data-view=\"generate\"]').click();
+        await new Promise((r) => setTimeout(r, 200));
+        const trigger = document.getElementById("contextPreviewTrigger");
+        trigger.dispatchEvent(new Event("mouseenter"));
+        await new Promise((r) => setTimeout(r, 1200));
+        return true;
+      })()`;
+      const showSettings = `(async () => {
+        document.querySelector('[data-view=\"settings\"]').click();
+        await new Promise((r) => setTimeout(r, 250));
+        return true;
+      })()`;
+      await shot("preview-open-460", 460, 720, showPreview);
+      await shot("settings-api-key-460", 460, 620, showSettings);
     }
 
     socket.close();
