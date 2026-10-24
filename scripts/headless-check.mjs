@@ -543,6 +543,22 @@ const BROWSER_TEST = String.raw`
     "sample preview is not clipped",
     Boolean(underCursor && (underCursor === samplePop || samplePop.contains(underCursor))),
   );
+  const iconBox = sampleTrigger.getBoundingClientRect();
+  const iconCenterX = iconBox.left + iconBox.width / 2;
+  record(
+    "sample preview is positioned over the icon",
+    samplePopRect.left <= iconCenterX &&
+      samplePopRect.right >= iconCenterX &&
+      samplePopRect.right <= window.innerWidth - 6,
+    "iconX=" +
+      Math.round(iconCenterX) +
+      " pop=" +
+      Math.round(samplePopRect.left) +
+      "-" +
+      Math.round(samplePopRect.right) +
+      " page=" +
+      window.innerWidth,
+  );
   sampleTrigger.dispatchEvent(new Event("mouseleave"));
   await wait(40);
   record(
@@ -632,9 +648,9 @@ const BROWSER_TEST = String.raw`
     ? getComputedStyle(document.querySelector(".undo-action"))
     : null;
   record(
-    "undo button is white with rounded corners",
+    "undo button is light grey with rounded corners",
     Boolean(undoActionStyle) &&
-      undoActionStyle.backgroundColor === "rgb(255, 255, 255)" &&
+      undoActionStyle.backgroundColor === "rgb(208, 208, 208)" &&
       parseFloat(undoActionStyle.borderTopLeftRadius) >= 6,
     undoActionStyle
       ? undoActionStyle.backgroundColor +
@@ -677,12 +693,17 @@ const BROWSER_TEST = String.raw`
     apiToggleStyle.borderTopWidth + " / " + apiToggleStyle.backgroundColor,
   );
   const hiddenIcon = apiToggle.innerHTML;
-  record("api key hidden shows the open eye", hiddenIcon.includes("M2.8 12"));
+  record(
+    "api key hidden shows the closed eye",
+    hiddenIcon.includes("assets/eye-hide.png"),
+    hiddenIcon,
+  );
   click(apiToggle);
   await wait(60);
   record(
-    "api key visible shows the crossed eye",
-    apiInput.type === "text" && apiToggle.innerHTML.includes("M4 4l16 16"),
+    "api key visible shows the open eye",
+    apiInput.type === "text" && apiToggle.innerHTML.includes("assets/eye.png"),
+    apiToggle.innerHTML,
   );
   record(
     "api key toggle label follows the state",
@@ -695,6 +716,46 @@ const BROWSER_TEST = String.raw`
     "api key hides again",
     apiInput.type === "password" && apiToggle.innerHTML === hiddenIcon,
   );
+
+  // Destructive confirms use the dark-red treatment.
+  navTo("generate");
+  await wait(80);
+  click($("managePresetsButton"));
+  await wait(120);
+  const presetDelete = document.querySelector(
+    '[data-preset-action="delete"]',
+  );
+  click(presetDelete);
+  await wait(120);
+  const deleteConfirm = $("confirmYesButton");
+  const deleteConfirmStyle = getComputedStyle(deleteConfirm);
+  record(
+    "preset delete confirm is destructive",
+    $("confirmModal").hidden === false &&
+      deleteConfirm.classList.contains("is-danger") &&
+      deleteConfirmStyle.backgroundColor === "rgb(125, 42, 46)" &&
+      deleteConfirmStyle.color === "rgb(255, 255, 255)",
+    deleteConfirmStyle.backgroundColor + " / " + deleteConfirmStyle.color,
+  );
+  click($("confirmNoButton"));
+  await wait(80);
+  click($("closePresetModalButton"));
+  await wait(80);
+
+  navTo("sessions");
+  await wait(80);
+  click($("historyClearButton"));
+  await wait(120);
+  const clearConfirm = $("confirmYesButton");
+  record(
+    "history clear confirm is destructive",
+    $("confirmModal").hidden === false &&
+      clearConfirm.classList.contains("is-danger") &&
+      clearConfirm.textContent.trim() === "清空",
+    clearConfirm.textContent.trim(),
+  );
+  click($("confirmNoButton"));
+  await wait(80);
   return results;
 })()
 `;
@@ -956,6 +1017,36 @@ async function main() {
       })()`;
       await shot("preview-open-460", 460, 720, showPreview);
       await shot("settings-api-key-460", 460, 620, showSettings);
+      const showDangerConfirm = `(async () => {
+        document.querySelector('[data-view=\"generate\"]').click();
+        await new Promise((r) => setTimeout(r, 120));
+        document.getElementById("managePresetsButton").click();
+        await new Promise((r) => setTimeout(r, 150));
+        const del = document.querySelector('[data-preset-action=\"delete\"]');
+        if (del) del.click();
+        await new Promise((r) => setTimeout(r, 200));
+        return true;
+      })()`;
+      await shot("confirm-delete-460", 460, 520, showDangerConfirm);
+      const showSettingsVisible = `(async () => {
+        if (!document.getElementById("confirmModal").hidden) {
+          document.getElementById("confirmNoButton").click();
+          await new Promise((r) => setTimeout(r, 120));
+        }
+        if (!document.getElementById("presetModal").hidden) {
+          document.getElementById("closePresetModalButton").click();
+          await new Promise((r) => setTimeout(r, 120));
+        }
+        document.querySelector('[data-view=\"settings\"]').click();
+        await new Promise((r) => setTimeout(r, 200));
+        const toggle = document.getElementById("toggleApiKey");
+        if (document.getElementById("settingApiKey").type === "password") {
+          toggle.click();
+        }
+        await new Promise((r) => setTimeout(r, 200));
+        return true;
+      })()`;
+      await shot("settings-api-key-visible-460", 460, 360, showSettingsVisible);
     }
 
     socket.close();

@@ -1098,6 +1098,19 @@ svg {
   height: 16px;
 }
 
+.api-key-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  opacity: 0.82;
+  filter: invert(1);
+}
+
+.api-key-toggle:hover .api-key-icon {
+  opacity: 1;
+}
+
 .switch-row {
   display: flex;
   min-width: 0;
@@ -3177,14 +3190,25 @@ svg {
   border: 0;
   border-radius: 8px;
   color: #14181b;
-  background: #ffffff;
+  background: #d0d0d0;
   font-size: 11px;
   font-weight: 700;
 }
 
 .undo-action:hover {
   color: #14181b;
-  background: #f1f1f1;
+  background: #c3c3c3;
+}
+
+/* Destructive confirm actions share one dark-red treatment. */
+.confirm-actions .primary-button.is-danger {
+  border: 1px solid rgba(255, 111, 114, 0.45);
+  color: #ffffff;
+  background: #7d2a2e;
+}
+
+.confirm-actions .primary-button.is-danger:hover {
+  background: #93343a;
 }
 
 .undo-track {

@@ -19,9 +19,9 @@
   let activeCustomSelect = null;
 
   const EYE_OPEN_ICON =
-    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.8 12s3.3-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.3 5.5-9.2 5.5S2.8 12 2.8 12Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" stroke="currentColor" stroke-width="1.6"/></svg>';
+    '<img class="api-key-icon" src="assets/eye.png" alt="" draggable="false" />';
   const EYE_OFF_ICON =
-    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4l16 16M9.2 6.9A9.8 9.8 0 0 1 12 6.5c5.9 0 9.2 5.5 9.2 5.5a15.7 15.7 0 0 1-3.4 3.9M14.7 18.2A9.8 9.8 0 0 1 12 17.5c-5.9 0-9.2-5.5-9.2-5.5a15.5 15.5 0 0 1 3.3-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 9.5a3.5 3.5 0 0 0 5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    '<img class="api-key-icon" src="assets/eye-hide.png" alt="" draggable="false" />';
 
   const state = {
     settings: Object.assign({}, constants.DEFAULT_SETTINGS),
@@ -654,6 +654,7 @@
       title: "删除预设",
       message: `确定删除预设「${preset.name}」吗？此操作不可恢复。`,
       confirmLabel: "删除",
+      danger: true,
       onConfirm: () => {
         presets.remove(id);
         showToast("预设已删除", "success");
@@ -698,6 +699,7 @@
     dom.confirmCheckRow.hidden = !options.showDontAsk;
     dom.confirmDontAskInput.checked = false;
     dom.confirmYesButton.textContent = options.confirmLabel || "是";
+    dom.confirmYesButton.classList.toggle("is-danger", Boolean(options.danger));
     dom.confirmNoButton.textContent = options.cancelLabel || "否";
     confirmHandler =
       typeof options.onConfirm === "function" ? options.onConfirm : null;
@@ -1266,6 +1268,25 @@
     const anchor = dom.contextPreviewTrigger.getBoundingClientRect();
     const openDown = anchor.top < 160;
     dom.contextPreviewPopover.classList.toggle("is-below", openDown);
+    positionContextPreview();
+  }
+
+  function positionContextPreview() {
+    const popover = dom.contextPreviewPopover;
+    const trigger = dom.contextPreviewTrigger;
+    if (!popover || !trigger || popover.hidden) return;
+    const hintRect = dom.contextHint.getBoundingClientRect();
+    const iconRect = trigger.getBoundingClientRect();
+    const popWidth = popover.getBoundingClientRect().width || 128;
+    const margin = 8;
+    const narrow = window.innerWidth <= 420;
+    let left = narrow
+      ? window.innerWidth - margin - popWidth
+      : iconRect.left + iconRect.width / 2 - popWidth / 2;
+    const maxLeft = window.innerWidth - margin - popWidth;
+    left = Math.min(Math.max(left, margin), Math.max(margin, maxLeft));
+    popover.style.left = `${Math.round(left - hintRect.left)}px`;
+    popover.style.right = "auto";
   }
 
   function hideContextPreview() {
@@ -1985,6 +2006,7 @@
       },
     );
     dom.generateActionBar.hidden = viewName !== "generate";
+    if (viewName !== "generate") hideContextPreview();
     dom.mainContent.scrollTop = 0;
     if (viewName === "sessions") renderSessions();
     if (viewName === "settings") renderSettingsForm();
@@ -2129,6 +2151,7 @@
       title: "清空历史",
       message: "确定清空全部会话历史吗？此操作不可恢复。",
       confirmLabel: "清空",
+      danger: true,
       onConfirm: () => {
         sessions.clear();
         cancelUndo();
@@ -2403,7 +2426,7 @@
 
   function updateApiKeyToggle() {
     const hidden = dom.settingApiKey.type === "password";
-    dom.toggleApiKey.innerHTML = hidden ? EYE_OPEN_ICON : EYE_OFF_ICON;
+    dom.toggleApiKey.innerHTML = hidden ? EYE_OFF_ICON : EYE_OPEN_ICON;
     const label = hidden ? "显示 API Key" : "隐藏 API Key";
     dom.toggleApiKey.title = label;
     dom.toggleApiKey.setAttribute("aria-label", label);
@@ -2596,6 +2619,7 @@
       state.contextPreviewTimer = setTimeout(showContextPreview, 1000);
     });
     dom.contextPreviewTrigger.addEventListener("mouseleave", hideContextPreview);
+    dom.contextPreviewImage.addEventListener("load", positionContextPreview);
     dom.previewCloseButton.addEventListener("click", closePreview);
     dom.previewModal.addEventListener("click", (event) => {
       if (event.target === dom.previewModal) closePreview();
@@ -2706,6 +2730,7 @@
     window.addEventListener("resize", () => {
       updateSourceGridLayout();
       requestAnimationFrame(refreshAspectLayout);
+      positionContextPreview();
     });
   }
 

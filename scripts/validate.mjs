@@ -36,6 +36,8 @@ const requiredFiles = [
   "src/sessions.js",
   "src/presets.js",
   "src/app.js",
+  "assets/eye.png",
+  "assets/eye-hide.png",
   "scripts/validate.mjs",
 ];
 
