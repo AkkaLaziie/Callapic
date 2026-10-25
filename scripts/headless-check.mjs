@@ -263,7 +263,7 @@ const BROWSER_TEST = String.raw`
   record(
     "log drag handle hover uses cyan",
     Boolean(logHoverRule) &&
-      logHoverRule.style.background.includes("101, 200, 232"),
+      logHoverRule.style.background.includes("127, 222, 255"),
     logHoverRule ? logHoverRule.style.background : "missing",
   );
   record(
@@ -620,7 +620,21 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "pin icon has a larger cap and shorter needle",
-    Boolean(pinSvg && pinSvg.querySelector('path[d="M12 12.5v5.5"]')),
+    Boolean(pinSvg && pinSvg.querySelector('path[d="M12 14v5.5"]')),
+  );
+  let pinMinY = Infinity;
+  let pinMaxY = -Infinity;
+  if (pinSvg) {
+    Array.from(pinSvg.querySelectorAll("path")).forEach((path) => {
+      const box = path.getBBox();
+      pinMinY = Math.min(pinMinY, box.y);
+      pinMaxY = Math.max(pinMaxY, box.y + box.height);
+    });
+  }
+  record(
+    "pin glyph is vertically centered",
+    Math.abs((pinMinY + pinMaxY) / 2 - 12) < 0.6,
+    "center=" + ((pinMinY + pinMaxY) / 2).toFixed(2),
   );
   record(
     "pinning keeps the session order",

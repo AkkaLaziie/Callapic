@@ -1672,7 +1672,7 @@ svg {
 
 .log-resize-handle:hover,
 .log-dock.is-resizing .log-resize-handle {
-  background: rgba(101, 200, 232, 0.43);
+  background: rgba(127, 222, 255, 0.33);
 }
 
 .log-bar {

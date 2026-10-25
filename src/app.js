@@ -1362,7 +1362,7 @@
   const TRASH_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const PIN_ICON =
-    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3h8l-1.2 7.4 2.2 2.1H7l2.2-2.1L8 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 12.5v5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 4.5h8l-1.2 7.4 2.2 2.1H7l2.2-2.1L8 4.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 14v5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const BRANCH_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h5.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8.5 12 16 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M11.5 4.5H16V9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 14 15.5 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M15.5 15v4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const PENCIL_ICON =
