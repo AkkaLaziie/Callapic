@@ -307,13 +307,13 @@
                   </div>
                 </div>
               </section>
-            </div>
 
-            <div class="settings-footer">
-              <button class="danger-button" type="button" id="deleteModelButton">删除模型</button>
-              <div class="settings-footer-actions">
-                <button class="secondary-button" type="button" id="validateSettingsButton">验证配置</button>
-                <button class="primary-button" type="button" id="saveSettingsButton">保存</button>
+              <div class="settings-footer">
+                <button class="danger-button" type="button" id="deleteModelButton">删除模型</button>
+                <div class="settings-footer-actions">
+                  <button class="secondary-button" type="button" id="validateSettingsButton">验证配置</button>
+                  <button class="primary-button" type="button" id="saveSettingsButton">保存</button>
+                </div>
               </div>
             </div>
           </section>
@@ -408,21 +408,31 @@
             </button>
           </header>
           <div class="modal-body model-modal-body">
-            <label class="field">
-              <span>模型名称</span>
-              <input id="newModelName" type="text" maxlength="24" placeholder="例如 Nano Banana 3" />
-            </label>
+            <div class="model-modal-name-row">
+              <label class="field">
+                <span>模型名称</span>
+                <input id="newModelName" type="text" maxlength="24" placeholder="例如 Nano Banana 3" />
+              </label>
+              <label class="model-theme-picker" title="主题色" aria-label="主题色">
+                <input id="newModelTheme" type="color" value="#98b9fa" />
+                <span class="model-theme-preview" id="newModelThemePreview" aria-hidden="true"></span>
+              </label>
+            </div>
             <label class="field">
               <span>模型 ID</span>
               <input id="newModelId" type="text" placeholder="填写接口使用的模型 ID" />
             </label>
             <label class="field">
-              <span>主题色</span>
-              <input id="newModelTheme" type="color" value="#98b9fa" />
-            </label>
-            <label class="field">
               <span>协议</span>
               <select id="newModelProtocol"></select>
+            </label>
+            <label class="field">
+              <span>接口地址</span>
+              <input id="newModelEndpoint" type="url" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>API Key</span>
+              <input id="newModelApiKey" type="password" autocomplete="off" />
             </label>
             <div class="model-modal-actions">
               <button class="secondary-button" type="button" id="cancelModelButton">取消</button>

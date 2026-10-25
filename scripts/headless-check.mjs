@@ -135,6 +135,7 @@ const BROWSER_TEST = String.raw`
     document.querySelectorAll("#view-generate .parameter-label"),
   ).find((node) => node.textContent.trim() === "思考等级");
   record("thinking label renamed", Boolean(thinkingLabel));
+  record("auto place defaults on", $("autoPlaceToggle").checked);
   const modelCard = (id) =>
     document.querySelector('#modelGrid [data-model="' + id + '"]');
   let bananaOption = modelCard("banana");
@@ -241,6 +242,16 @@ const BROWSER_TEST = String.raw`
     "model hover keeps a 1px border",
     Boolean(hoverRule) && !hoverRule.style.boxShadow.includes("1px"),
     hoverRule ? hoverRule.style.boxShadow : "missing",
+  );
+  const selectedHoverRule = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .find(
+      (rule) => rule.selectorText === ".model-option.is-selected:hover",
+    );
+  record(
+    "selected hover keeps the accent border",
+    Boolean(selectedHoverRule) &&
+      selectedHoverRule.style.borderColor === "var(--model-accent)",
   );
   record(
     "prompt limit is 1000",
@@ -899,11 +910,29 @@ const BROWSER_TEST = String.raw`
       !$("settingCustomHeaders"),
   );
   record(
-    "settings footer is sticky",
-    getComputedStyle(document.querySelector(".settings-footer")).position ===
-      "sticky",
+    "settings actions sit at the end of the tab content",
+    Boolean(document.querySelector(".settings-body .settings-footer")) &&
+      getComputedStyle(document.querySelector(".settings-footer")).position !==
+        "sticky",
+  );
+  record(
+    "model settings grid has 20px bottom spacing",
+    getComputedStyle(
+      document.querySelector(".settings-body > .settings-grid"),
+    ).marginBottom === "20px",
+  );
+  record(
+    "advanced settings heading is a small title",
+    parseFloat(
+      getComputedStyle(document.querySelector(".settings-advanced h3"))
+        .fontSize,
+    ) >= 13,
   );
 
+  record(
+    "generation model is separate from the settings tab",
+    modelCard("banana").classList.contains("is-selected"),
+  );
   click(document.querySelector('[data-model-tab="banana21"]'));
   await wait(120);
   record(
@@ -913,6 +942,11 @@ const BROWSER_TEST = String.raw`
       .classList.contains("is-active") &&
       $("settingModelId").value === "gemini-nano-banana-2.1",
     $("settingModelId").value,
+  );
+  record(
+    "settings tab switch leaves the generation model alone",
+    modelCard("banana").classList.contains("is-selected") &&
+      !modelCard("banana21").classList.contains("is-selected"),
   );
   record(
     "2.1 tab hides the 512 default",
@@ -954,6 +988,33 @@ const BROWSER_TEST = String.raw`
   click($("addModelButton"));
   await wait(100);
   record("add model modal opens", $("modelModal").hidden === false);
+  record(
+    "add modal defaults to Gemini",
+    $("newModelEndpoint").value.includes("generativelanguage") &&
+      $("newModelApiKey").placeholder === "AQ.xxxxxxxx",
+    $("newModelEndpoint").value + "/" + $("newModelApiKey").placeholder,
+  );
+  $("newModelProtocol").value = "openai";
+  $("newModelProtocol").dispatchEvent(new Event("change"));
+  await wait(40);
+  record(
+    "modal protocol switch updates endpoint and key hint",
+    $("newModelEndpoint").value ===
+      "https://api.openai.com/v1/images/generations" &&
+      $("newModelApiKey").placeholder === "sk-xxxxxxxx",
+    $("newModelEndpoint").value + "/" + $("newModelApiKey").placeholder,
+  );
+  $("newModelProtocol").value = "gemini";
+  $("newModelProtocol").dispatchEvent(new Event("change"));
+  await wait(40);
+  $("newModelTheme").value = "#123456";
+  $("newModelTheme").dispatchEvent(new Event("input"));
+  await wait(40);
+  record(
+    "modal theme swatch preview updates",
+    getComputedStyle($("newModelThemePreview")).backgroundColor ===
+      "rgb(18, 52, 86)",
+  );
   $("newModelName").value = "测试模型";
   $("newModelId").value = "gemini-test-model";
   click($("createModelButton"));
@@ -964,6 +1025,15 @@ const BROWSER_TEST = String.raw`
       modelsBefore + 1 &&
       $("settingModelId").value === "gemini-test-model",
     $("settingModelId").value,
+  );
+  record(
+    "created model keeps the modal endpoint and theme",
+    B.models.getSettingsActive().endpoint.includes("generativelanguage") &&
+      B.models.getSettingsActive().theme === "#123456",
+  );
+  record(
+    "adding a model leaves the generation model alone",
+    modelCard("banana").classList.contains("is-selected"),
   );
   click($("deleteModelButton"));
   await wait(100);
@@ -1009,6 +1079,20 @@ const BROWSER_TEST = String.raw`
     "settings nav uses the six-tooth gear",
     Boolean(gearPath && gearPath.getAttribute("d").includes("20.93 9.77")),
   );
+
+  navTo("generate");
+  await wait(120);
+  click(modelCard("banana21"));
+  await wait(120);
+  record(
+    "generate card switch leaves the settings tab alone",
+    document
+      .querySelector('[data-model-tab="banana"]')
+      .classList.contains("is-active") &&
+      modelCard("banana21").classList.contains("is-selected"),
+  );
+  click(modelCard("banana"));
+  await wait(100);
 
   // Destructive confirms use the dark-red treatment.
   navTo("generate");

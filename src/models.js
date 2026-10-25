@@ -74,16 +74,21 @@
       if (parsed && Array.isArray(parsed.models) && parsed.models.length) {
         this.models = parsed.models.map(normalizeModel);
         this.activeId = text(parsed.activeId);
+        this.settingsActiveId = text(parsed.settingsActiveId);
         this.fresh = false;
       } else {
         this.models = constants.DEFAULT_MODELS.map((model) =>
           normalizeModel(JSON.parse(JSON.stringify(model))),
         );
         this.activeId = this.models[0].id;
+        this.settingsActiveId = this.models[0].id;
         this.fresh = true;
       }
       if (!this.getById(this.activeId)) {
         this.activeId = this.models[0]?.id || "";
+      }
+      if (!this.getById(this.settingsActiveId)) {
+        this.settingsActiveId = this.activeId || this.models[0]?.id || "";
       }
       this.listeners = new Set();
     }
@@ -109,6 +114,7 @@
           constants.STORAGE_KEYS.models,
           JSON.stringify({
             activeId: this.activeId,
+            settingsActiveId: this.settingsActiveId,
             models: this.models.map((model) => {
               const copy = Object.assign({}, model);
               delete copy.apiKey;
@@ -134,10 +140,24 @@
       return this.getById(this.activeId) || this.models[0] || null;
     }
 
+    getSettingsActive() {
+      return (
+        this.getById(this.settingsActiveId) || this.getActive() || null
+      );
+    }
+
     setActive(modelId) {
       const model = this.getById(modelId);
       if (!model) return null;
       this.activeId = model.id;
+      this.persist();
+      return model;
+    }
+
+    setSettingsActive(modelId) {
+      const model = this.getById(modelId);
+      if (!model) return null;
+      this.settingsActiveId = model.id;
       this.persist();
       return model;
     }
@@ -174,7 +194,8 @@
         icon: name.slice(0, 6),
         theme,
         protocol,
-        endpoint: protocolDefaultEndpoint(protocol),
+        endpoint:
+          text(config.endpoint) || protocolDefaultEndpoint(protocol),
         modelId,
         defaults: {
           aspectRatio: "auto",
@@ -184,9 +205,10 @@
         },
         sizes: ["512", "1K", "2K", "4K"],
         thinkingLevels: ["minimal", "medium", "high"],
+        apiKey: text(config.apiKey),
       });
       this.models.push(model);
-      this.activeId = model.id;
+      this.settingsActiveId = model.id;
       this.persist();
       return model;
     }
@@ -198,6 +220,9 @@
       const [removed] = this.models.splice(index, 1);
       if (this.activeId === modelId) {
         this.activeId = this.models[0].id;
+      }
+      if (this.settingsActiveId === modelId) {
+        this.settingsActiveId = this.models[0].id;
       }
       this.persist();
       return removed;

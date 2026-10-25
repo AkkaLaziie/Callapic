@@ -14,6 +14,7 @@
     retryDelayMs: 15000,
     store: true,
     autoPlace: true,
+    autoPlaceVersion: 1,
     googleSearch: false,
     customDomains: "",
     maxOutputTokens: "",
@@ -26,6 +27,7 @@
       label: "Gemini",
       authHeader: "x-goog-api-key",
       authPrefix: "",
+      apiKeyPlaceholder: "AQ.xxxxxxxx",
       defaultEndpoint:
         "https://generativelanguage.googleapis.com/v1beta/interactions",
       description: "自动使用 x-goog-api-key 请求头",
@@ -35,6 +37,7 @@
       label: "OpenAI",
       authHeader: "Authorization",
       authPrefix: "Bearer ",
+      apiKeyPlaceholder: "sk-xxxxxxxx",
       defaultEndpoint: "https://api.openai.com/v1/images/generations",
       description: "OpenAI 协议占位，暂未接入后端",
     },

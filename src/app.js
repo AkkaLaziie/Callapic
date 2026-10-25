@@ -136,7 +136,10 @@
       "newModelName",
       "newModelId",
       "newModelTheme",
+      "newModelThemePreview",
       "newModelProtocol",
+      "newModelEndpoint",
+      "newModelApiKey",
       "createModelButton",
       "cancelModelButton",
       "closeModelModalButton",
@@ -1082,7 +1085,7 @@
 
   function renderModelTabs() {
     if (!dom.modelTabs) return;
-    const active = models.getActive();
+    const active = models.getSettingsActive();
     dom.modelTabs.innerHTML = "";
     models.getAll().forEach((model) => {
       const selected = Boolean(active && active.id === model.id);
@@ -1095,7 +1098,7 @@
       tab.style.setProperty("--tab-accent", model.theme);
       tab.textContent = model.name;
       tab.addEventListener("click", () => {
-        selectModel(model.id, { resetDefaults: true });
+        models.setSettingsActive(model.id);
         renderSettingsForm();
       });
       dom.modelTabs.appendChild(tab);
@@ -1103,11 +1106,14 @@
   }
 
   function renderSettingsForm() {
-    const model = models.getActive();
+    const model = models.getSettingsActive();
     if (!model) return;
     setSelectValue(dom.settingProtocol, model.protocol || "gemini");
     dom.settingEndpoint.value = model.endpoint || "";
     dom.settingApiKey.value = model.apiKey || "";
+    const protocol = gemini.getProtocolDefaults(model.protocol || "gemini");
+    dom.settingApiKey.placeholder =
+      protocol.apiKeyPlaceholder || "填写 API Key";
     dom.settingModelId.value = model.modelId || "";
 
     const sizeOptions = constants.IMAGE_SIZES.filter((option) =>
@@ -1189,7 +1195,6 @@
     if (!model) return;
     models.setActive(model.id);
     renderModelCards();
-    renderModelTabs();
     applyModelConstraints(model, options);
   }
 
@@ -1520,7 +1525,6 @@
     if (matchedModel) {
       models.setActive(matchedModel.id);
       renderModelCards();
-      renderModelTabs();
     }
     if (settings.aspectRatio) setAspectRatio(settings.aspectRatio);
     if (settings.imageSize) {
@@ -2689,9 +2693,30 @@
     dom.newModelName.value = "";
     dom.newModelId.value = "";
     dom.newModelTheme.value = "#98b9fa";
+    dom.newModelThemePreview.style.background = "#98b9fa";
+    dom.newModelApiKey.value = "";
     fillSelect(dom.newModelProtocol, protocolOptions(), "gemini");
+    const protocol = gemini.getProtocolDefaults("gemini");
+    dom.newModelEndpoint.value = protocol.defaultEndpoint || "";
+    dom.newModelApiKey.placeholder =
+      protocol.apiKeyPlaceholder || "填写 API Key";
     dom.modelModal.hidden = false;
     dom.newModelName.focus();
+  }
+
+  function applyNewModelProtocolDefaults() {
+    const protocol = gemini.getProtocolDefaults(
+      dom.newModelProtocol.value || "gemini",
+    );
+    const knownEndpoints = constants.PROTOCOLS.map(
+      (item) => item.defaultEndpoint,
+    );
+    const currentEndpoint = dom.newModelEndpoint.value.trim();
+    if (!currentEndpoint || knownEndpoints.includes(currentEndpoint)) {
+      dom.newModelEndpoint.value = protocol.defaultEndpoint || "";
+    }
+    dom.newModelApiKey.placeholder =
+      protocol.apiKeyPlaceholder || "填写 API Key";
   }
 
   function closeModelModal() {
@@ -2701,6 +2726,8 @@
   async function createModelFromModal() {
     const name = dom.newModelName.value.trim();
     const modelId = dom.newModelId.value.trim();
+    const endpoint = dom.newModelEndpoint.value.trim();
+    const apiKey = dom.newModelApiKey.value;
     if (!name) {
       showToast("请填写模型名称", "error");
       dom.newModelName.focus();
@@ -2711,16 +2738,24 @@
       dom.newModelId.focus();
       return;
     }
+    if (!endpoint) {
+      showToast("请填写接口地址", "error");
+      dom.newModelEndpoint.focus();
+      return;
+    }
     const model = models.add({
       name,
       modelId,
       theme: dom.newModelTheme.value,
       protocol: dom.newModelProtocol.value,
+      endpoint,
+      apiKey,
     });
     if (!model) {
       showToast("新增模型失败", "error");
       return;
     }
+    await models.saveApiKey(model.id, apiKey);
     closeModelModal();
     renderSettingsForm();
     applySettingsToGenerate();
@@ -2732,7 +2767,7 @@
   }
 
   function deleteActiveModel() {
-    const model = models.getActive();
+    const model = models.getSettingsActive();
     if (!model) return;
     if (models.getAll().length <= 1) {
       showToast("至少保留一个模型", "error");
@@ -2971,6 +3006,13 @@
     dom.toggleApiKey.addEventListener("click", toggleApiKeyVisibility);
     dom.addModelButton.addEventListener("click", openModelModal);
     dom.deleteModelButton.addEventListener("click", deleteActiveModel);
+    dom.newModelProtocol.addEventListener(
+      "change",
+      applyNewModelProtocolDefaults,
+    );
+    dom.newModelTheme.addEventListener("input", () => {
+      dom.newModelThemePreview.style.background = dom.newModelTheme.value;
+    });
     dom.closeModelModalButton.addEventListener("click", closeModelModal);
     dom.cancelModelButton.addEventListener("click", closeModelModal);
     dom.createModelButton.addEventListener("click", createModelFromModal);
@@ -3151,6 +3193,15 @@
         state.settings.thinkingLevel =
           initialModel.defaults.thinkingLevel;
       }
+      try {
+        await SettingsStore.save(state.settings);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    if (state.settings.autoPlaceVersion !== 2) {
+      state.settings.autoPlaceVersion = 2;
+      state.settings.autoPlace = true;
       try {
         await SettingsStore.save(state.settings);
       } catch (error) {
