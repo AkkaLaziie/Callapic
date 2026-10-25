@@ -113,7 +113,6 @@
       "contextPreviewImage",
       "generateButton",
       "historyNewSessionButton",
-      "insertSampleButton",
       "historyClearButton",
       "currentSessionLabel",
       "sessionList",
@@ -1361,6 +1360,8 @@
 
   const TRASH_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const PIN_ICON =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4h6l-1.2 5.2 2.7 2.6H7.5l2.7-2.6L9 4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 12v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const BRANCH_ICON =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h5.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8.5 12 16 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M11.5 4.5H16V9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.5 14 15.5 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M15.5 15v4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const PENCIL_ICON =
@@ -1769,6 +1770,15 @@
       tag.textContent = "分支";
       actions.appendChild(tag);
     }
+    const pin = document.createElement("button");
+    pin.type = "button";
+    pin.className = `icon-button pin-button${
+      session.pinned ? " is-pinned" : ""
+    }`;
+    pin.title = session.pinned ? "取消固定" : "固定会话";
+    pin.dataset.pinSession = session.id;
+    pin.innerHTML = PIN_ICON;
+    actions.appendChild(pin);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "icon-button danger";
@@ -1883,133 +1893,6 @@
       branchFromInteractionId: turn.interactionId,
     });
     showToast(`已从该轮创建分支「${branch.title}」`, "success");
-  }
-
-  const SAMPLE_SESSION_PREFIX = "样例 · ";
-
-  const SAMPLE_TURNS = [
-    {
-      key: "A",
-      prompt: "样例 A：原始轮次",
-      mode: "free",
-      file: "doc/a.jpg",
-      interactionId: "sample-interaction-a",
-    },
-    {
-      key: "B",
-      prompt: "样例 B：从 A 继续",
-      mode: "inpaint",
-      file: "doc/b.jpg",
-      interactionId: "sample-interaction-b",
-    },
-    {
-      key: "B2",
-      prompt: "样例 B2：从 B 继续",
-      mode: "inpaint",
-      file: "doc/b2.jpg",
-      interactionId: "sample-interaction-b2",
-    },
-    {
-      key: "C",
-      prompt: "样例 C：再次从 A 分叉",
-      mode: "inpaint",
-      file: "doc/c.jpg",
-      interactionId: "sample-interaction-c",
-    },
-    {
-      key: "C2",
-      prompt: "样例 C2：从 C 继续",
-      mode: "inpaint",
-      file: "doc/c2.jpg",
-      interactionId: "sample-interaction-c2",
-    },
-  ];
-
-  function sampleTurnPayload(spec) {
-    return {
-      prompt: spec.prompt,
-      mode: spec.mode,
-      interactionId: spec.interactionId,
-      thumbnail: spec.file,
-      imageUrl: spec.file,
-      width: 512,
-      height: 512,
-      settingsSnapshot: {
-        model: state.settings.model,
-        aspectRatio: "1:1",
-        imageSize: "512",
-        thinkingLevel: "minimal",
-        thinkingSummaries: "none",
-        seed: "",
-        maxOutputTokens: "",
-        googleSearch: false,
-        store: true,
-        autoPlace: false,
-      },
-      sourceRefs: [],
-      requestSourceIds: [],
-      contextSourceIds: [],
-      placement: { placed: false, maskApplied: false },
-    };
-  }
-
-  function loadSampleSources() {
-    const files = ["doc/a.jpg", "doc/b.jpg", "doc/c.jpg"];
-    const keys = ["A", "B", "C"];
-    state.sources = files.map((file, index) => ({
-      id: utils.uid("source"),
-      kind: "file",
-      label: `样例 ${keys[index]}`,
-      slotName: `参考图 ${index + 1}`,
-      mimeType: "image/jpeg",
-      url: file,
-      base64: "",
-      width: 512,
-      height: 512,
-      createdAt: Date.now(),
-      state: "context",
-    }));
-    state.selectionBounds = null;
-    state.selectionDocumentId = null;
-    renderSources();
-  }
-
-  async function insertSampleData() {
-    sessions
-      .getAll()
-      .filter((session) => session.title.startsWith(SAMPLE_SESSION_PREFIX))
-      .forEach((session) => sessions.delete(session.id));
-
-    const main = sessions.create({
-      title: `${SAMPLE_SESSION_PREFIX}A → B → B2`,
-    });
-    const turnA = await sessions.addTurn(
-      main.id,
-      sampleTurnPayload(SAMPLE_TURNS[0]),
-    );
-    await sessions.addTurn(main.id, sampleTurnPayload(SAMPLE_TURNS[1]));
-    await sessions.addTurn(main.id, sampleTurnPayload(SAMPLE_TURNS[2]));
-
-    const branch = sessions.create({
-      title: `${SAMPLE_SESSION_PREFIX}A → C → C2`,
-      parentSessionId: main.id,
-      branchFromTurnId: turnA.id,
-      branchFromInteractionId: turnA.interactionId,
-      lastInteractionId: turnA.interactionId,
-    });
-    await sessions.addTurn(branch.id, sampleTurnPayload(SAMPLE_TURNS[3]));
-    await sessions.addTurn(branch.id, sampleTurnPayload(SAMPLE_TURNS[4]));
-
-    sessions.setActive(main.id);
-    syncActiveSessionContext();
-    loadSampleSources();
-    state.expandedSessionId = main.id;
-    renderSessions();
-    logger.info("已插入 UI 调试样例", {
-      mainSessionId: main.id,
-      branchSessionId: branch.id,
-    });
-    showToast("已插入 UI 调试样例（未接后端）", "success");
   }
 
   function offerBranchFallback(branchSession) {
@@ -2369,17 +2252,19 @@
   }
 
   function clearSessionHistory() {
-    if (!sessions.getAll().length) {
-      showToast("暂无历史会话");
+    const unpinned = sessions.getAll().filter((session) => !session.pinned);
+    if (!unpinned.length) {
+      showToast("没有可清空的会话", "error");
       return;
     }
     openConfirm({
       title: "清空历史",
-      message: "确定清空全部会话历史吗？此操作不可恢复。",
+      message:
+        "确定清空未固定的会话历史吗？已固定的会话会保留，此操作不可恢复。",
       confirmLabel: "清空",
       danger: true,
       onConfirm: () => {
-        sessions.clear();
+        const result = sessions.clearUnpinned();
         cancelUndo();
         state.expandedSessionId = "";
         state.targetDocumentId = null;
@@ -2388,8 +2273,13 @@
         markLocalContext([]);
         syncActiveSessionContext();
         renderSessions();
-        logger.info("会话历史已清空");
-        showToast("会话历史已清空", "success");
+        logger.info("已清空未固定的会话", result);
+        showToast(
+          result.kept
+            ? `已清空 ${result.removed} 个会话，保留 ${result.kept} 个固定会话`
+            : "会话历史已清空",
+          "success",
+        );
       },
     });
   }
@@ -2673,18 +2563,46 @@
     }
   }
 
-  function handleValidateSettings() {
+  async function handleValidateSettings() {
+    let settings;
     try {
-      const settings = readSettingsForm();
+      settings = readSettingsForm();
       if (!settings.modelId) {
         throw new Error("模型 ID 不能为空");
       }
       gemini.validateSettings(
         Object.assign({}, settings, { model: settings.modelId }),
       );
-      showToast("配置字段有效", "success");
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
+      return;
+    }
+    if (settings.protocol !== "gemini") {
+      showToast("OpenAI 协议暂未接入后端", "error");
+      return;
+    }
+    const button = dom.validateSettingsButton;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "测试中…";
+    try {
+      const result = await gemini.testConnection(
+        Object.assign({}, settings, { model: settings.modelId }),
+      );
+      await logger.info("配置测试请求成功", {
+        model: settings.modelId,
+        status: result.status,
+        ms: result.ms,
+      });
+      showToast(`连接成功（${result.ms} ms）`, "success");
+    } catch (error) {
+      await logger.error("配置测试请求失败", {
+        message: utils.normalizeError(error),
+      });
+      showToast(utils.normalizeError(error), "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
     }
   }
 
@@ -2971,7 +2889,6 @@
 
     dom.generateButton.addEventListener("click", handleGenerate);
     dom.historyNewSessionButton.addEventListener("click", createSession);
-    dom.insertSampleButton.addEventListener("click", insertSampleData);
     dom.historyClearButton.addEventListener("click", clearSessionHistory);
     dom.sessionModeButton.addEventListener("click", toggleGenerationMode);
     dom.contextHintButton.addEventListener("click", () => {
@@ -3034,6 +2951,21 @@
     });
 
     dom.sessionList.addEventListener("click", (event) => {
+      const pinButton = event.target.closest("[data-pin-session]");
+      if (pinButton) {
+        event.stopPropagation();
+        const session = sessions.togglePinned(pinButton.dataset.pinSession);
+        renderSessions();
+        if (session) {
+          logger.info(
+            session.pinned
+              ? `已固定会话：${session.title}`
+              : `已取消固定：${session.title}`,
+          );
+          showToast(session.pinned ? "已固定会话" : "已取消固定", "success");
+        }
+        return;
+      }
       const deleteButton = event.target.closest("[data-delete-session]");
       if (deleteButton) {
         event.stopPropagation();

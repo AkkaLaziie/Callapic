@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.1.4",
-    $("appVersion").textContent.trim() === "v0.1.4",
+    "version is v0.1.5",
+    $("appVersion").textContent.trim() === "v0.1.5",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.1.4",
+    B.constants.VERSION === "0.1.5",
     B.constants.VERSION,
   );
   record(
@@ -585,6 +585,58 @@ const BROWSER_TEST = String.raw`
   );
   record("undo toast cleared after undo", !document.querySelector(".undo-toast"));
 
+  navTo("sessions");
+  await wait(100);
+  const orderBeforePin = B.sessions.getAll().map((session) => session.id);
+  const pinButton = document.querySelector("[data-pin-session]");
+  const pinnedId = pinButton.dataset.pinSession;
+  click(pinButton);
+  await wait(120);
+  record(
+    "pin toggles the session",
+    Boolean(B.sessions.getById(pinnedId).pinned),
+  );
+  record(
+    "pinned icon is highlighted",
+    document
+      .querySelector('[data-pin-session="' + pinnedId + '"]')
+      .classList.contains("is-pinned"),
+  );
+  record(
+    "pinning keeps the session order",
+    B.sessions.getAll().map((session) => session.id).join(",") ===
+      orderBeforePin.join(","),
+  );
+
+  const beforeClear = B.sessions.getAll().length;
+  click($("historyClearButton"));
+  await wait(140);
+  const confirmCard = document
+    .querySelector("#confirmModal .modal-card")
+    .getBoundingClientRect();
+  const expectedCenter = (window.innerWidth + 72) / 2;
+  record(
+    "confirm modal centers over the tab content",
+    Math.abs(confirmCard.left + confirmCard.width / 2 - expectedCenter) < 6,
+    Math.round(confirmCard.left + confirmCard.width / 2) +
+      " vs " +
+      Math.round(expectedCenter),
+  );
+  record(
+    "clear history warns about pinned sessions",
+    $("confirmMessage").textContent.includes("固定"),
+    $("confirmMessage").textContent,
+  );
+  click($("confirmYesButton"));
+  await wait(350);
+  record(
+    "clear history keeps pinned sessions only",
+    B.sessions.getAll().length === 1 &&
+      B.sessions.getAll()[0].pinned &&
+      beforeClear > 1,
+    "before=" + beforeClear + " after=" + B.sessions.getAll().length,
+  );
+
   if ((window.__errors || []).length) {
     record(
       "no runtime errors",
@@ -600,90 +652,30 @@ const BROWSER_TEST = String.raw`
     B.sessions.getMode(),
   );
 
-  // In-plugin UI sample (no backend).
-  navTo("sessions");
-  await wait(50);
-  click($("insertSampleButton"));
-  await wait(500);
-  const sampleSessions = B.sessions
-    .getAll()
-    .filter((session) => session.title.startsWith("样例 · "));
-  record(
-    "sample inserts two sessions",
-    sampleSessions.length === 2,
-    "count=" + sampleSessions.length,
-  );
-  const sampleMain = sampleSessions.find((session) => session.turns.length === 3);
-  const sampleBranch = sampleSessions.find((session) => session.parentSessionId);
-  record(
-    "sample main holds A / B / B2",
-    Boolean(sampleMain),
-    sampleMain ? "turns=" + sampleMain.turns.length : "missing",
-  );
-  record(
-    "sample branch links to main",
-    Boolean(
-      sampleBranch && sampleMain && sampleBranch.parentSessionId === sampleMain.id,
-    ),
-  );
-  record(
-    "sample branch forks from turn A",
-    Boolean(
-      sampleBranch &&
-        sampleMain &&
-        sampleBranch.branchFromTurnId === sampleMain.turns[0].id,
-    ),
-  );
-  record(
-    "sample branch holds C / C2",
-    Boolean(sampleBranch && sampleBranch.turns.length === 2),
-  );
-  record(
-    "sample branch inherits only A",
-    Boolean(
-      sampleBranch && B.sessions.getInheritedTurns(sampleBranch).length === 1,
-    ),
-  );
-  const sampleTurns = sampleSessions.reduce(
-    (list, session) => list.concat(session.turns),
-    [],
-  );
-  record("sample has five turns", sampleTurns.length === 5, "turns=" + sampleTurns.length);
-  record(
-    "sample turns use 512 and minimal",
-    sampleTurns.every(
-      (turn) =>
-        turn.settingsSnapshot.imageSize === "512" &&
-        turn.settingsSnapshot.thinkingLevel === "minimal",
-    ),
-  );
-  record(
-    "sample turns reuse the doc images",
-    sampleTurns.every((turn) => turn.thumbnail.startsWith("doc/")),
-  );
-  navTo("generate");
+  // Preview popover positioning on a synthetic turn.
+  const previewSession = B.sessions.create({ title: "预览测试" });
+  await B.sessions.addTurn(previewSession.id, {
+    prompt: "预览测试",
+    mode: "free",
+    interactionId: "preview-interaction",
+    thumbnail,
+    width: 1,
+    height: 1,
+    settingsSnapshot: {
+      aspectRatio: "1:1",
+      imageSize: "512",
+      thinkingLevel: "minimal",
+      thinkingSummaries: "none",
+    },
+    sourceRefs: [],
+    requestSourceIds: [],
+    contextSourceIds: [],
+    placement: { placed: false, maskApplied: false },
+  });
+  B.sessions.setActive(previewSession.id);
   await wait(80);
-  const sampleSlots = Array.from(
-    document.querySelectorAll(".source-slot.is-filled"),
-  );
-  record(
-    "sample refs fill the A / B / C slots",
-    sampleSlots.length === 3,
-    "slots=" + sampleSlots.length,
-  );
-  record(
-    "sample refs use the context state",
-    sampleSlots.length === 3 &&
-      sampleSlots.every(
-        (slot) =>
-          slot.classList.contains("is-context") &&
-          Boolean(slot.querySelector(".source-context-veil")) &&
-          Boolean(slot.querySelector(".source-state-button")) &&
-          slot
-            .querySelector(".source-state-button")
-            .textContent.trim() === "重传",
-      ),
-  );
+  navTo("generate");
+  await wait(100);
 
   const sampleTrigger = $("contextPreviewTrigger");
   sampleTrigger.dispatchEvent(new Event("mouseenter"));
@@ -695,25 +687,25 @@ const BROWSER_TEST = String.raw`
     samplePopRect.left + samplePopRect.width / 2,
     samplePopRect.top + samplePopRect.height / 2,
   );
-  record("sample preview opens", samplePop.hidden === false);
+  record("preview opens", samplePop.hidden === false);
   record(
-    "sample preview image loads",
+    "preview image loads",
     $("contextPreviewImage").naturalWidth > 0,
     "naturalWidth=" + $("contextPreviewImage").naturalWidth,
   );
   record(
-    "sample preview opens above the dock",
+    "preview opens above the dock",
     samplePopRect.bottom <= hintRect.top + 1,
     "popBottom=" + Math.round(samplePopRect.bottom) + " hintTop=" + Math.round(hintRect.top),
   );
   record(
-    "sample preview is not clipped",
+    "preview is not clipped",
     Boolean(underCursor && (underCursor === samplePop || samplePop.contains(underCursor))),
   );
   const iconBox = sampleTrigger.getBoundingClientRect();
   const iconCenterX = iconBox.left + iconBox.width / 2;
   record(
-    "sample preview is positioned over the icon",
+    "preview is positioned over the icon",
     samplePopRect.left <= iconCenterX &&
       samplePopRect.right >= iconCenterX &&
       samplePopRect.right <= window.innerWidth - 6,
@@ -729,7 +721,7 @@ const BROWSER_TEST = String.raw`
   sampleTrigger.dispatchEvent(new Event("mouseleave"));
   await wait(40);
   record(
-    "sample preview hides on leave",
+    "preview hides on leave",
     $("contextPreviewPopover").hidden === true,
   );
 
@@ -750,6 +742,20 @@ const BROWSER_TEST = String.raw`
         collapsedCard.dataset.sessionId === B.sessions.getActive().id,
     ),
   );
+  const sessionWithTurns = B.sessions
+    .getAll()
+    .find((session) => session.turns.length > 0);
+  if (
+    sessionWithTurns &&
+    !document.querySelector(".session-item.is-expanded .session-turn-row")
+  ) {
+    click(
+      document.querySelector(
+        '[data-session-id="' + sessionWithTurns.id + '"] [data-toggle-session]',
+      ),
+    );
+    await wait(100);
+  }
   const turnAction = document.querySelector(".session-turn-action");
   record(
     "turn action matches the delete button height",
@@ -955,6 +961,15 @@ const BROWSER_TEST = String.raw`
         .fontSize,
     ) >= 13,
   );
+  record(
+    "advanced settings keep 20px from the actions",
+    getComputedStyle(document.querySelector(".settings-advanced")).marginTop ===
+      "20px",
+  );
+  record(
+    "sample entry is removed",
+    !document.getElementById("insertSampleButton"),
+  );
 
   record(
     "generation model is separate from the settings tab",
@@ -1124,6 +1139,45 @@ const BROWSER_TEST = String.raw`
       !("apiKey" in savedGlobal),
     JSON.stringify(savedGlobal),
   );
+  const originalFetch = window.fetch;
+  let capturedRequest = null;
+  window.fetch = async (url, options) => {
+    capturedRequest = { url, options };
+    return new Response(
+      JSON.stringify({ id: "test-interaction", status: "completed" }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+  click($("validateSettingsButton"));
+  await wait(350);
+  const sentBody = capturedRequest
+    ? JSON.parse(capturedRequest.options.body)
+    : null;
+  record(
+    "validate sends a hi request",
+    Boolean(sentBody) &&
+      sentBody.input &&
+      sentBody.input[0] &&
+      sentBody.input[0].text === "hi",
+    sentBody ? JSON.stringify(sentBody.input) : "no request",
+  );
+  record(
+    "validate uses the configured auth header",
+    Boolean(capturedRequest) &&
+      capturedRequest.options.headers["x-goog-api-key"] === "test-key",
+  );
+  const lastToast = document.querySelector(".toast:last-child");
+  record(
+    "validate reports success",
+    Boolean(lastToast) && lastToast.textContent.includes("连接成功"),
+    lastToast ? lastToast.textContent : "no toast",
+  );
+  record(
+    "validate button returns to idle",
+    $("validateSettingsButton").textContent.trim() === "验证配置" &&
+      !$("validateSettingsButton").disabled,
+  );
+  window.fetch = originalFetch;
   const gearPath = document.querySelector('[data-view="settings"] svg path');
   record(
     "settings nav uses the six-tooth gear",
@@ -1399,38 +1453,8 @@ async function main() {
         }
         return true;
       })()`;
-      const insertSample = `(async () => {
-        document.querySelector('[data-view=\"sessions\"]').click();
-        await new Promise((r) => setTimeout(r, 150));
-        document.getElementById("insertSampleButton").click();
-        await new Promise((r) => setTimeout(r, 500));
-        document.querySelectorAll('.session-item.is-expanded [data-toggle-session]').forEach((el) => el.click());
-        await new Promise((r) => setTimeout(r, 200));
-        return true;
-      })()`;
-      const expandMainSample = `(async () => {
-        const toggle = document.querySelector('.session-item:not(.is-branch) [data-toggle-session]');
-        if (toggle) toggle.click();
-        await new Promise((r) => setTimeout(r, 220));
-        return true;
-      })()`;
-      const expandBranchSample = `(async () => {
-        const toggle = document.querySelector('.session-item.is-branch [data-toggle-session]');
-        if (toggle) toggle.click();
-        await new Promise((r) => setTimeout(r, 220));
-        return true;
-      })()`;
       await shot("generate-460", 460, 900, goGenerate);
       await shot("generate-360", 360, 820, null);
-      await shot("sample-collapsed-460", 460, 900, insertSample);
-      await shot("sample-main-460", 460, 900, expandMainSample);
-      await shot("sample-branch-460", 460, 900, expandBranchSample);
-      await shot("sample-branch-360", 360, 900, null);
-      const showSampleRefs = `(async () => {
-        document.querySelector('[data-view=\"generate\"]').click();
-        await new Promise((r) => setTimeout(r, 220));
-        return true;
-      })()`;
       const showUndo = `(async () => {
         document.querySelector('[data-view=\"sessions\"]').click();
         await new Promise((r) => setTimeout(r, 180));
@@ -1439,7 +1463,6 @@ async function main() {
         await new Promise((r) => setTimeout(r, 250));
         return true;
       })()`;
-      await shot("generate-sample-460", 460, 820, showSampleRefs);
       await shot("undo-toast-460", 460, 420, showUndo);
       const showPreview = `(async () => {
         document.querySelector('[data-view=\"generate\"]').click();
@@ -1522,6 +1545,24 @@ async function main() {
         return true;
       })()`;
       await shot("model-modal-460", 460, 520, showModelModal);
+      const showPinnedSessions = `(async () => {
+        const B = window.Laziie;
+        if (!document.getElementById("modelModal").hidden) {
+          document.getElementById("closeModelModalButton").click();
+          await new Promise((r) => setTimeout(r, 120));
+        }
+        document.querySelector('[data-view=\"sessions\"]').click();
+        await new Promise((r) => setTimeout(r, 220));
+        if (!document.querySelector('[data-pin-session]')) {
+          B.sessions.create({ title: "置顶示例" });
+          await new Promise((r) => setTimeout(r, 220));
+        }
+        const pin = document.querySelector('[data-pin-session]');
+        if (pin && !pin.classList.contains('is-pinned')) pin.click();
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      await shot("sessions-pinned-460", 460, 600, showPinnedSessions);
     }
 
     socket.close();

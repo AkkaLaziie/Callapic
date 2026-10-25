@@ -427,10 +427,32 @@
     return result;
   }
 
+  async function testConnection(settings) {
+    const resolved = validateSettings(settings || {});
+    const body = {
+      model: resolved.model,
+      input: [{ type: "text", text: "hi" }],
+      store: false,
+    };
+    const started = Date.now();
+    const response = await fetchInteractionOnce(
+      Object.assign({}, resolved, {
+        timeoutMs: Math.min(Number(resolved.timeoutMs) || 30000, 30000),
+      }),
+      body,
+    );
+    return {
+      status: response.status || "completed",
+      ms: Date.now() - started,
+      interactionId: response.id || response.interaction_id || "",
+    };
+  }
+
   root.gemini = {
     applyProtocolDefaults,
     getProtocolDefaults,
     generate,
+    testConnection,
     buildRequestBody,
     buildHeaders,
     fetchInteraction,

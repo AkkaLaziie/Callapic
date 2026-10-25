@@ -105,6 +105,7 @@
       branchFromTurnId: text(session.branchFromTurnId),
       branchFromInteractionId: text(session.branchFromInteractionId),
       branchDepth: number(session.branchDepth, 0),
+      pinned: Boolean(session.pinned),
     };
   }
 
@@ -253,6 +254,7 @@
           ? text(config.branchFromInteractionId)
           : "",
         branchDepth: parent ? parent.branchDepth + 1 : 0,
+        pinned: false,
       };
       this.sessions.unshift(session);
       this.activeSessionId = session.id;
@@ -354,6 +356,14 @@
       return session;
     }
 
+    togglePinned(sessionId) {
+      const session = this.getById(sessionId);
+      if (!session) return null;
+      session.pinned = !session.pinned;
+      this.persist();
+      return session;
+    }
+
     delete(sessionId) {
       const index = this.sessions.findIndex(
         (session) => session.id === sessionId,
@@ -384,6 +394,19 @@
       this.sessions = [];
       this.activeSessionId = "";
       this.persist();
+    }
+
+    clearUnpinned() {
+      const before = this.sessions.length;
+      this.sessions = this.sessions.filter((session) => session.pinned);
+      if (!this.getById(this.activeSessionId)) {
+        this.activeSessionId = this.sessions[0]?.id || "";
+      }
+      this.persist();
+      return {
+        removed: before - this.sessions.length,
+        kept: this.sessions.length,
+      };
     }
 
     getBranchPoint(session) {

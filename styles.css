@@ -24,6 +24,7 @@
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   --radius: 8px;
   --radius-small: 6px;
+  --sidebar-width: 72px;
 }
 
 * {
@@ -93,9 +94,9 @@ svg {
 
 .sidebar {
   display: flex;
-  flex: 0 0 72px;
-  width: 72px;
-  min-width: 72px;
+  flex: 0 0 var(--sidebar-width);
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
   min-height: 0;
   flex-direction: column;
   border-right: 1px solid var(--line);
@@ -1259,6 +1260,12 @@ svg {
   color: var(--danger);
 }
 
+.icon-button.pin-button.is-pinned {
+  border-color: var(--accent-line);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .history-clear-button {
   border-color: rgba(255, 111, 114, 0.45);
   color: #ffb4b6;
@@ -1556,43 +1563,6 @@ svg {
   font-size: 9px;
 }
 
-.session-sample-item {
-  border-color: rgba(153, 169, 251, 0.38);
-}
-
-.session-sample-badge {
-  flex: 0 0 auto;
-  padding: 3px 7px;
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  font-size: 9px;
-}
-
-.session-turn-list {
-  display: flex;
-  gap: 6px;
-  margin-top: 8px;
-  overflow-x: auto;
-}
-
-.session-turn {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 auto;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg-soft);
-}
-
-.session-turn img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .session-turn-empty {
   display: grid;
   width: 48px;
@@ -1603,85 +1573,6 @@ svg {
   border-radius: 6px;
   color: var(--muted);
   font-size: 9px;
-}
-
-.session-sample-toggle {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  text-align: left;
-}
-
-.session-sample-item .sample-preview {
-  flex-wrap: wrap;
-  overflow: visible;
-}
-
-.session-sample-item .sample-turn {
-  position: relative;
-  display: block;
-  width: 72px;
-  height: auto;
-  margin: 0;
-}
-
-.session-sample-item .sample-turn img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-}
-
-.session-sample-item .sample-turn figcaption {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  padding: 2px 5px;
-  border-radius: 999px;
-  color: var(--text-bright);
-  background: rgba(7, 9, 11, 0.72);
-  font-size: 9px;
-}
-
-.sample-session-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-
-.sample-detail-row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-
-.sample-detail-row img {
-  display: block;
-  width: 64px;
-  height: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.sample-detail-row strong,
-.sample-detail-row span {
-  display: block;
-}
-
-.sample-detail-row strong {
-  font-size: 11px;
-}
-
-.sample-detail-row span {
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 10px;
 }
 
 .empty-state {
@@ -1932,6 +1823,10 @@ svg {
 
 .modal-backdrop[hidden] {
   display: none;
+}
+
+#confirmModal {
+  padding-left: calc(14px + var(--sidebar-width));
 }
 
 .modal-card {
@@ -2678,7 +2573,7 @@ svg {
   position: fixed;
   z-index: 90;
   top: 12px;
-  left: 50%;
+  left: calc(50% + (var(--sidebar-width) / 2));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3032,12 +2927,6 @@ svg {
   gap: 6px;
 }
 
-.sample-data-button {
-  min-height: 26px;
-  padding: 0 8px;
-  font-size: 10px;
-}
-
 /* Tighter history cards. */
 .session-item {
   padding: 8px;
@@ -3282,7 +3171,7 @@ svg {
 }
 
 .settings-advanced {
-  margin-top: 4px;
+  margin-top: 20px;
   padding-top: 14px;
   border-top: 1px solid var(--line-strong);
 }
