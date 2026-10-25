@@ -915,6 +915,33 @@ const BROWSER_TEST = String.raw`
       getComputedStyle(document.querySelector(".settings-footer")).position !==
         "sticky",
   );
+  const footerEl = document.querySelector(".settings-footer");
+  const advancedEl = document.querySelector(".settings-advanced");
+  record(
+    "actions come before advanced settings",
+    Boolean(
+      footerEl &&
+        advancedEl &&
+        footerEl.compareDocumentPosition(advancedEl) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+    ),
+  );
+  record(
+    "action row has no extra divider",
+    getComputedStyle(footerEl).borderTopWidth === "0px",
+    getComputedStyle(footerEl).borderTopWidth,
+  );
+  const settingsLabels = Array.from(
+    document.querySelectorAll(
+      ".settings-body > .settings-grid .field > span:first-child",
+    ),
+  ).map((node) => node.textContent.trim());
+  record(
+    "model id precedes protocol",
+    settingsLabels.indexOf("模型 ID") >= 0 &&
+      settingsLabels.indexOf("模型 ID") < settingsLabels.indexOf("协议"),
+    settingsLabels.join(","),
+  );
   record(
     "model settings grid has 20px bottom spacing",
     getComputedStyle(
@@ -988,6 +1015,29 @@ const BROWSER_TEST = String.raw`
   click($("addModelButton"));
   await wait(100);
   record("add model modal opens", $("modelModal").hidden === false);
+  const modalLabels = Array.from(
+    document.querySelectorAll(".model-modal-body .field > span:first-child"),
+  ).map((node) => node.textContent.trim());
+  record(
+    "modal puts endpoint and key under the name",
+    modalLabels.slice(0, 3).join(",") === "模型名称,接口地址,API Key",
+    modalLabels.join(","),
+  );
+  const swatchBox = document
+    .querySelector(".model-theme-picker")
+    .getBoundingClientRect();
+  record(
+    "theme swatch is 70% of the input height",
+    Math.round(swatchBox.width) === 24 &&
+      Math.round(swatchBox.height) === 24,
+    Math.round(swatchBox.width) + "x" + Math.round(swatchBox.height),
+  );
+  const modelCloseBox = $("closeModelModalButton").getBoundingClientRect();
+  record(
+    "model modal close is 28px",
+    Math.round(modelCloseBox.width) === 28 &&
+      Math.round(modelCloseBox.height) === 28,
+  );
   record(
     "add modal defaults to Gemini",
     $("newModelEndpoint").value.includes("generativelanguage") &&

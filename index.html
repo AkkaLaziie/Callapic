@@ -257,12 +257,12 @@
                 </label>
 
                 <label class="field">
-                  <span>协议</span>
-                  <select id="settingProtocol"></select>
-                </label>
-                <label class="field">
                   <span>模型 ID</span>
                   <input id="settingModelId" type="text" />
+                </label>
+                <label class="field">
+                  <span>协议</span>
+                  <select id="settingProtocol"></select>
                 </label>
 
                 <label class="field">
@@ -282,6 +282,14 @@
                   <span>默认思考过程</span>
                   <select id="settingDefaultSummary"></select>
                 </label>
+              </div>
+
+              <div class="settings-footer">
+                <button class="danger-button" type="button" id="deleteModelButton">删除模型</button>
+                <div class="settings-footer-actions">
+                  <button class="secondary-button" type="button" id="validateSettingsButton">验证配置</button>
+                  <button class="primary-button" type="button" id="saveSettingsButton">保存</button>
+                </div>
               </div>
 
               <section class="settings-advanced">
@@ -307,14 +315,6 @@
                   </div>
                 </div>
               </section>
-
-              <div class="settings-footer">
-                <button class="danger-button" type="button" id="deleteModelButton">删除模型</button>
-                <div class="settings-footer-actions">
-                  <button class="secondary-button" type="button" id="validateSettingsButton">验证配置</button>
-                  <button class="primary-button" type="button" id="saveSettingsButton">保存</button>
-                </div>
-              </div>
             </div>
           </section>
         </main>
@@ -419,20 +419,20 @@
               </label>
             </div>
             <label class="field">
-              <span>模型 ID</span>
-              <input id="newModelId" type="text" placeholder="填写接口使用的模型 ID" />
-            </label>
-            <label class="field">
-              <span>协议</span>
-              <select id="newModelProtocol"></select>
-            </label>
-            <label class="field">
               <span>接口地址</span>
               <input id="newModelEndpoint" type="url" autocomplete="off" />
             </label>
             <label class="field">
               <span>API Key</span>
               <input id="newModelApiKey" type="password" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>模型 ID</span>
+              <input id="newModelId" type="text" placeholder="填写接口使用的模型 ID" />
+            </label>
+            <label class="field">
+              <span>协议</span>
+              <select id="newModelProtocol"></select>
             </label>
             <div class="model-modal-actions">
               <button class="secondary-button" type="button" id="cancelModelButton">取消</button>

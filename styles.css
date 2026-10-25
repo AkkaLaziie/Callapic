@@ -3299,9 +3299,6 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
 }
 
 .settings-footer-actions {
@@ -3339,9 +3336,9 @@ svg {
 .model-theme-picker {
   position: relative;
   flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 1px;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 5px;
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
@@ -3364,6 +3361,11 @@ svg {
   inset: 0;
   background: #98b9fa;
   pointer-events: none;
+}
+
+.model-modal .modal-close {
+  width: 28px;
+  height: 28px;
 }
 
 #view-settings .settings-body > .settings-grid {
