@@ -39,13 +39,20 @@ const BROWSER_TEST = String.raw`
   };
 
   for (let i = 0; i < 80; i += 1) {
-    if (window.Laziie && $("sessionModeButton") && $("appVersion")) break;
+    if (
+      window.Laziie &&
+      $("sessionModeButton") &&
+      $("appVersion") &&
+      document.querySelector("#modelGrid .model-option") &&
+      document.querySelector("#modelTabs .model-tab")
+    )
+      break;
     await wait(100);
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.1.3",
-    $("appVersion").textContent.trim() === "v0.1.3",
+    "version is v0.1.4",
+    $("appVersion").textContent.trim() === "v0.1.4",
     $("appVersion").textContent.trim(),
   );
 
@@ -53,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.1.3",
+    B.constants.VERSION === "0.1.4",
     B.constants.VERSION,
   );
   record(
@@ -128,9 +135,11 @@ const BROWSER_TEST = String.raw`
     document.querySelectorAll("#view-generate .parameter-label"),
   ).find((node) => node.textContent.trim() === "思考等级");
   record("thinking label renamed", Boolean(thinkingLabel));
-  const bananaOption = document.querySelector('[data-model="banana"]');
-  const banana21Option = document.querySelector('[data-model="banana21"]');
-  const gptOption = document.querySelector('[data-model="gpt"]');
+  const modelCard = (id) =>
+    document.querySelector('#modelGrid [data-model="' + id + '"]');
+  let bananaOption = modelCard("banana");
+  let banana21Option = modelCard("banana21");
+  const gptOption = modelCard("gpt");
   const size512 = $("imageSizeGroup").querySelector('[data-value="512"]');
   const mediumButton = $("thinkingLevelGroup").querySelector(
     '[data-value="medium"]',
@@ -143,13 +152,13 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "selected banana icon uses #d9d182",
-    getComputedStyle(bananaOption.querySelector(".banana-icon"))
+    getComputedStyle(bananaOption.querySelector(".model-icon"))
       .backgroundColor === "rgb(217, 209, 130)",
   );
   record(
-    "unselected icon is dimmer than its accent",
-    getComputedStyle(gptOption.querySelector(".gpt-icon")).backgroundColor ===
-      "rgb(47, 62, 112)" &&
+    "unselected icon is slightly darker than its accent",
+    getComputedStyle(gptOption.querySelector(".model-icon")).backgroundColor ===
+      "rgb(61, 93, 213)" &&
       getComputedStyle(gptOption)
         .getPropertyValue("--model-accent")
         .trim() === "#4467ed",
@@ -169,8 +178,14 @@ const BROWSER_TEST = String.raw`
         .querySelector('[data-value="minimal"]')
         .classList.contains("is-selected"),
   );
+  record(
+    "model tabs render",
+    document.querySelectorAll("#modelTabs .model-tab").length === 3,
+  );
   click(banana21Option);
   await wait(80);
+  banana21Option = modelCard("banana21");
+  bananaOption = modelCard("banana");
   record(
     "banana 2.1 selects with 1K",
     banana21Option.classList.contains("is-selected") &&
@@ -186,21 +201,29 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "banana 2.1 icon uses #efc155",
-    getComputedStyle(banana21Option.querySelector(".banana21-icon"))
+    getComputedStyle(banana21Option.querySelector(".model-icon"))
       .backgroundColor === "rgb(239, 193, 85)",
   );
   record(
-    "selected model border follows its accent",
-    getComputedStyle(banana21Option).borderTopColor === "rgb(239, 193, 85)",
-    getComputedStyle(banana21Option).borderTopColor,
+    "banana 2.1 icon uses 9px text",
+    getComputedStyle(banana21Option.querySelector(".model-icon")).fontSize ===
+      "9px",
+  );
+  record(
+    "selected model keeps a 1px border",
+    getComputedStyle(banana21Option).borderTopWidth === "1px" &&
+      getComputedStyle(banana21Option).borderTopColor === "rgb(239, 193, 85)" &&
+      !getComputedStyle(banana21Option).boxShadow.includes("1px"),
+    getComputedStyle(banana21Option).boxShadow,
   );
   record(
     "banana 2.1 card shows its model id",
-    document.querySelector('[data-model-id="banana21"]').textContent ===
+    banana21Option.querySelector(".model-copy small").textContent ===
       "gemini-nano-banana-2.1",
   );
   click(bananaOption);
   await wait(80);
+  bananaOption = modelCard("banana");
   record(
     "switching back restores 512 and minimal",
     !size512.hidden &&
@@ -326,7 +349,6 @@ const BROWSER_TEST = String.raw`
       thinkingSummaries: "none",
       seed: "",
       maxOutputTokens: "",
-      stopSequences: "",
       googleSearch: false,
       store: true,
       autoPlace: false,
@@ -851,15 +873,136 @@ const BROWSER_TEST = String.raw`
     apiInput.type === "password" && apiToggle.innerHTML === hiddenIcon,
   );
   record(
-    "settings carries the 2.1 model id",
-    $("settingModel21").value === "gemini-nano-banana-2.1",
-    $("settingModel21").value,
+    "settings shows only the active model id",
+    $("settingModelId").value === "gemini-3.1-flash-image" &&
+      !$("settingModel") &&
+      !$("settingModel21"),
+    $("settingModelId").value,
+  );
+  const protocolLabels = Array.from($("settingProtocol").options).map(
+    (option) => option.textContent.trim(),
   );
   record(
-    "settings thinking levels include medium",
+    "protocol options are Gemini and OpenAI",
+    protocolLabels.includes("Gemini") &&
+      protocolLabels.includes("OpenAI") &&
+      !protocolLabels.includes("Gemini 协议"),
+    protocolLabels.join(","),
+  );
+  record(
+    "advanced settings are separated",
+    Boolean(document.querySelector(".settings-advanced #settingTimeout")) &&
+      Boolean(
+        document.querySelector(".settings-advanced #settingCustomDomains"),
+      ) &&
+      !$("stopSequencesInput") &&
+      !$("settingCustomHeaders"),
+  );
+  record(
+    "settings footer is sticky",
+    getComputedStyle(document.querySelector(".settings-footer")).position ===
+      "sticky",
+  );
+
+  click(document.querySelector('[data-model-tab="banana21"]'));
+  await wait(120);
+  record(
+    "settings tab switches the active model",
+    document
+      .querySelector('[data-model-tab="banana21"]')
+      .classList.contains("is-active") &&
+      $("settingModelId").value === "gemini-nano-banana-2.1",
+    $("settingModelId").value,
+  );
+  record(
+    "2.1 tab hides the 512 default",
+    !Array.from($("settingDefaultSize").options).some(
+      (option) => option.value === "512",
+    ),
+  );
+  record(
+    "2.1 tab offers medium default",
     Array.from($("settingDefaultThinking").options).some(
       (option) => option.value === "medium",
     ),
+  );
+  click(document.querySelector('[data-model-tab="gpt"]'));
+  await wait(120);
+  record(
+    "placeholder tab can be edited",
+    $("settingModelId").value === "gpt-image-2.5-sunburst" &&
+      $("settingProtocol").value === "openai",
+    $("settingModelId").value + "/" + $("settingProtocol").value,
+  );
+  click(document.querySelector('[data-model-tab="banana"]'));
+  await wait(120);
+
+  const domainField = $("settingCustomDomains");
+  domainField.value = "api.example.com\nhttps://api2.example.com";
+  domainField.dispatchEvent(new Event("blur"));
+  await wait(60);
+  record(
+    "custom domains auto-prefix https",
+    domainField.value ===
+      "https://api.example.com\nhttps://api2.example.com",
+    domainField.value.replace(/\n/g, " | "),
+  );
+
+  const modelsBefore = document.querySelectorAll(
+    "#modelTabs .model-tab",
+  ).length;
+  click($("addModelButton"));
+  await wait(100);
+  record("add model modal opens", $("modelModal").hidden === false);
+  $("newModelName").value = "测试模型";
+  $("newModelId").value = "gemini-test-model";
+  click($("createModelButton"));
+  await wait(250);
+  record(
+    "add model creates a tab and activates it",
+    document.querySelectorAll("#modelTabs .model-tab").length ===
+      modelsBefore + 1 &&
+      $("settingModelId").value === "gemini-test-model",
+    $("settingModelId").value,
+  );
+  click($("deleteModelButton"));
+  await wait(100);
+  record(
+    "delete model asks for confirmation",
+    $("confirmModal").hidden === false &&
+      $("confirmYesButton").classList.contains("is-danger"),
+  );
+  click($("confirmYesButton"));
+  await wait(250);
+  record(
+    "delete model removes the tab",
+    document.querySelectorAll("#modelTabs .model-tab").length === modelsBefore,
+  );
+
+  $("settingApiKey").value = "test-key";
+  click($("saveSettingsButton"));
+  await wait(300);
+  const savedModel = B.models.getActive();
+  record(
+    "save persists the active model settings",
+    savedModel.modelId === "gemini-3.1-flash-image" &&
+      savedModel.apiKey === "test-key",
+    savedModel.modelId + "/" + savedModel.apiKey,
+  );
+  record(
+    "api key is stored per model",
+    localStorage.getItem("laziie-studio.api-key." + savedModel.id) ===
+      "test-key",
+  );
+  const savedGlobal = JSON.parse(
+    localStorage.getItem("laziie-studio.settings.v1") || "{}",
+  );
+  record(
+    "global advanced settings persist without secrets",
+    savedGlobal.customDomains ===
+      "https://api.example.com\nhttps://api2.example.com" &&
+      !("apiKey" in savedGlobal),
+    JSON.stringify(savedGlobal),
   );
   const gearPath = document.querySelector('[data-view="settings"] svg path');
   record(
@@ -1223,11 +1366,28 @@ async function main() {
       const showModelSettings = `(async () => {
         document.querySelector('[data-view=\"settings\"]').click();
         await new Promise((r) => setTimeout(r, 200));
-        document.querySelector('.settings-model-ids').scrollIntoView({ block: 'center' });
+        document.querySelector('.model-tabs').scrollIntoView({ block: 'start' });
         await new Promise((r) => setTimeout(r, 220));
         return true;
       })()`;
-      await shot("settings-models-460", 460, 520, showModelSettings);
+      await shot("settings-models-460", 460, 700, showModelSettings);
+      const showAdvanced = `(async () => {
+        document.querySelector('[data-view=\"settings\"]').click();
+        await new Promise((r) => setTimeout(r, 200));
+        document.querySelector('.settings-advanced').scrollIntoView({ block: 'center' });
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      await shot("settings-advanced-460", 460, 560, showAdvanced);
+      const showModelModal = `(async () => {
+        document.querySelector('[data-view=\"settings\"]').click();
+        await new Promise((r) => setTimeout(r, 180));
+        document.querySelector('.model-tabs').scrollIntoView({ block: 'start' });
+        document.getElementById("addModelButton").click();
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      await shot("model-modal-460", 460, 520, showModelModal);
     }
 
     socket.close();

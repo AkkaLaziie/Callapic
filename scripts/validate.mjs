@@ -34,6 +34,7 @@ const requiredFiles = [
   "src/gemini.js",
   "src/photoshop.js",
   "src/sessions.js",
+  "src/models.js",
   "src/presets.js",
   "src/app.js",
   "assets/eye.png",

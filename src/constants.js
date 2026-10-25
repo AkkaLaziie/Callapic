@@ -4,13 +4,6 @@
   const root = (window.Laziie = window.Laziie || {});
 
   const DEFAULT_SETTINGS = {
-    protocol: "gemini",
-    endpoint: "https://generativelanguage.googleapis.com/v1beta/interactions",
-    apiKey: "",
-    model: "gemini-3.1-flash-image",
-    model21: "gemini-nano-banana-2.1",
-    modelChoice: "banana",
-    gptModel: "gpt-image-2.5-sunburst",
     aspectRatio: "auto",
     imageSize: "512",
     thinkingLevel: "minimal",
@@ -22,19 +15,28 @@
     store: true,
     autoPlace: true,
     googleSearch: false,
-    customHeaders: "{}",
+    customDomains: "",
     maxOutputTokens: "",
     seed: "",
-    stopSequences: "",
   };
 
   const PROTOCOLS = [
     {
       id: "gemini",
-      label: "Gemini 协议",
+      label: "Gemini",
       authHeader: "x-goog-api-key",
       authPrefix: "",
+      defaultEndpoint:
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
       description: "自动使用 x-goog-api-key 请求头",
+    },
+    {
+      id: "openai",
+      label: "OpenAI",
+      authHeader: "Authorization",
+      authPrefix: "Bearer ",
+      defaultEndpoint: "https://api.openai.com/v1/images/generations",
+      description: "OpenAI 协议占位，暂未接入后端",
     },
   ];
 
@@ -81,43 +83,61 @@
     { value: "high", label: "high" },
   ];
 
-  const MODEL_CHOICES = [
+  const DEFAULT_MODELS = [
     {
       id: "banana",
       name: "Nano Banana 2",
-      modelKey: "model",
       icon: "香蕉 2",
-      iconClass: "banana-icon",
-      accent: "#d9d182",
-      defaultSize: "512",
+      theme: "#d9d182",
+      protocol: "gemini",
+      endpoint: "https://generativelanguage.googleapis.com/v1beta/interactions",
+      modelId: "gemini-3.1-flash-image",
+      defaults: {
+        aspectRatio: "auto",
+        imageSize: "512",
+        thinkingLevel: "minimal",
+        thinkingSummaries: "none",
+      },
       sizes: ["512", "1K", "2K", "4K"],
       thinkingLevels: ["minimal", "high"],
-      defaultThinking: "minimal",
+      builtin: true,
     },
     {
       id: "banana21",
       name: "Nano Banana 2.1",
-      modelKey: "model21",
       icon: "香蕉 2.1",
-      iconClass: "banana21-icon",
-      accent: "#efc155",
-      defaultSize: "1K",
+      theme: "#efc155",
+      protocol: "gemini",
+      endpoint: "https://generativelanguage.googleapis.com/v1beta/interactions",
+      modelId: "gemini-nano-banana-2.1",
+      defaults: {
+        aspectRatio: "auto",
+        imageSize: "1K",
+        thinkingLevel: "medium",
+        thinkingSummaries: "none",
+      },
       sizes: ["1K", "2K", "4K"],
       thinkingLevels: ["minimal", "medium", "high"],
-      defaultThinking: "medium",
+      builtin: true,
     },
     {
       id: "gpt",
       name: "GPT-Image",
-      modelKey: "gptModel",
       icon: "GPT",
-      iconClass: "gpt-icon",
-      accent: "#4467ed",
-      disabled: true,
-      defaultSize: "512",
+      theme: "#4467ed",
+      protocol: "openai",
+      endpoint: "https://api.openai.com/v1/images/generations",
+      modelId: "gpt-image-2.5-sunburst",
+      defaults: {
+        aspectRatio: "auto",
+        imageSize: "512",
+        thinkingLevel: "minimal",
+        thinkingSummaries: "none",
+      },
       sizes: ["512", "1K", "2K", "4K"],
       thinkingLevels: ["minimal", "high"],
-      defaultThinking: "minimal",
+      placeholder: true,
+      builtin: true,
     },
   ];
 
@@ -197,22 +217,24 @@
   const STORAGE_KEYS = {
     settings: "laziie-studio.settings.v1",
     sessions: "laziie-studio.sessions.v1",
+    models: "laziie-studio.models.v1",
     sessionState: "laziie-studio.session-state.v1",
     logs: "laziie-studio.logs.v1",
     secureApiKey: "laziie-studio.gemini-api-key",
+    apiKeyPrefix: "laziie-studio.api-key.",
     presets: "laziie-studio.presets.v1",
   };
 
   root.constants = {
     APP_NAME: "Laziie AI",
-    VERSION: "0.1.3",
+    VERSION: "0.1.4",
     DEFAULT_SETTINGS,
     PROTOCOLS,
     ASPECT_RATIO_ROWS,
     ASPECT_RATIOS,
     IMAGE_SIZES,
     THINKING_LEVELS,
-    MODEL_CHOICES,
+    DEFAULT_MODELS,
     THINKING_SUMMARIES,
     MODES,
     PRESET_PROMPTS,

@@ -7,6 +7,7 @@
   const logger = root.logger;
   const sessions = root.sessions;
   const presets = root.presets;
+  const models = root.models;
   const gemini = root.gemini;
   const photoshopBridge = root.photoshop;
   const SettingsStore = root.storage.SettingsStore;
@@ -88,7 +89,6 @@
       "thinkingSummariesGroup",
       "seedInput",
       "maxOutputTokensInput",
-      "stopSequencesInput",
       "googleSearchToggle",
       "storeToggle",
       "autoPlaceToggle",
@@ -121,15 +121,25 @@
       "settingEndpoint",
       "settingApiKey",
       "toggleApiKey",
-      "settingModel",
-      "settingModel21",
-      "settingGptModel",
+      "settingModelId",
+      "settingCustomDomains",
       "settingTimeout",
       "settingDefaultAspect",
       "settingDefaultSize",
       "settingDefaultThinking",
       "settingDefaultSummary",
-      "settingCustomHeaders",
+      "modelGrid",
+      "modelTabs",
+      "addModelButton",
+      "deleteModelButton",
+      "modelModal",
+      "newModelName",
+      "newModelId",
+      "newModelTheme",
+      "newModelProtocol",
+      "createModelButton",
+      "cancelModelButton",
+      "closeModelModalButton",
       "validateSettingsButton",
       "saveSettingsButton",
       "logDock",
@@ -164,7 +174,6 @@
       dom.addLayerSource,
       dom.addDocumentSource,
     ].filter(Boolean);
-    dom.modelOptions = Array.from(document.querySelectorAll(".model-option"));
     dom.imageSizeButtons = dom.imageSizeGroup
       ? Array.from(dom.imageSizeGroup.querySelectorAll("[data-value]"))
       : [];
@@ -194,6 +203,13 @@
       select.appendChild(element);
     });
     refreshCustomSelect(select);
+  }
+
+  function protocolOptions() {
+    return constants.PROTOCOLS.map((protocol) => ({
+      value: protocol.id,
+      label: protocol.label,
+    }));
   }
 
   function setSelectValue(select, value) {
@@ -976,100 +992,205 @@
     }
   }
 
-  function renderSettingsForm() {
-    const settings = state.settings;
-    setSelectValue(dom.settingProtocol, settings.protocol || "gemini");
-    dom.settingEndpoint.value = settings.endpoint || "";
-    dom.settingApiKey.value = settings.apiKey || "";
-    dom.settingModel.value = settings.model || "";
-    dom.settingModel21.value = settings.model21 || "";
-    dom.settingGptModel.value = settings.gptModel || "";
-    dom.settingTimeout.value = settings.timeoutMs || 180000;
-    dom.settingCustomHeaders.value = settings.customHeaders || "{}";
-    setSelectValue(dom.settingDefaultAspect, settings.aspectRatio || "auto");
-    setSelectValue(dom.settingDefaultSize, settings.imageSize || "512");
-    setSelectValue(
-      dom.settingDefaultThinking,
-      settings.thinkingLevel || "minimal",
-    );
-    setSelectValue(
-      dom.settingDefaultSummary,
-      settings.thinkingSummaries || "none",
-    );
-    updateModelCards();
-    updateApiKeyToggle();
+  function hexToRgb(hex) {
+    const value = String(hex || "#98b9fa").replace("#", "");
+    return {
+      r: parseInt(value.slice(0, 2), 16) || 152,
+      g: parseInt(value.slice(2, 4), 16) || 185,
+      b: parseInt(value.slice(4, 6), 16) || 250,
+    };
   }
 
-  function getModelDef(modelId) {
-    return (
-      constants.MODEL_CHOICES.find((item) => item.id === modelId) ||
-      constants.MODEL_CHOICES[0]
-    );
+  function darkenHex(hex, amount) {
+    const rgb = hexToRgb(hex);
+    const factor = 1 - Math.abs(amount);
+    return `#${[rgb.r, rgb.g, rgb.b]
+      .map((channel) =>
+        Math.max(0, Math.min(255, Math.round(channel * factor)))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
   }
 
-  function getSelectedModelId() {
-    const option = dom.modelOptions.find((item) =>
-      item.classList.contains("is-selected"),
-    );
-    return (option && option.dataset.model) || "banana";
+  function modelThemeVars(model) {
+    const accent = model.theme || "#98b9fa";
+    const rgb = hexToRgb(accent);
+    const light = rgb.r * 0.299 + rgb.g * 0.587 + rgb.b * 0.114 > 165;
+    return {
+      "--model-accent": accent,
+      "--model-soft": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14)`,
+      "--model-line": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`,
+      "--model-glow": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.2)`,
+      "--model-icon-off": darkenHex(accent, 0.1),
+      "--model-icon-ink": light ? "#1a1c14" : "#ffffff",
+    };
   }
 
-  function updateModelCards() {
-    constants.MODEL_CHOICES.forEach((def) => {
-      const node = document.querySelector(`[data-model-id="${def.id}"]`);
-      if (node) node.textContent = state.settings[def.modelKey] || "";
+  function renderModelCards() {
+    if (!dom.modelGrid) return;
+    dom.modelGrid.innerHTML = "";
+    const active = models.getActive();
+    models.getAll().forEach((model) => {
+      const selected = Boolean(active && active.id === model.id);
+      const option = document.createElement("label");
+      option.className = `model-option${selected ? " is-selected" : ""}${
+        model.placeholder ? " is-disabled" : ""
+      }`;
+      option.dataset.model = model.id;
+      if (model.placeholder) {
+        option.setAttribute("aria-disabled", "true");
+        option.title = "暂未接入后端";
+      }
+      const vars = modelThemeVars(model);
+      Object.keys(vars).forEach((name) => {
+        option.style.setProperty(name, vars[name]);
+      });
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "modelChoice";
+      input.value = model.id;
+      input.checked = selected;
+      input.disabled = model.placeholder;
+
+      const icon = document.createElement("span");
+      icon.className = "model-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = model.icon;
+
+      const copy = document.createElement("span");
+      copy.className = "model-copy";
+      const name = document.createElement("strong");
+      name.textContent = model.name;
+      const modelId = document.createElement("small");
+      modelId.textContent = model.modelId;
+      copy.appendChild(name);
+      copy.appendChild(modelId);
+
+      option.appendChild(input);
+      option.appendChild(icon);
+      option.appendChild(copy);
+      option.addEventListener("click", (event) => {
+        if (input.disabled) return;
+        event.preventDefault();
+        selectModel(model.id, { resetDefaults: true });
+      });
+      dom.modelGrid.appendChild(option);
     });
   }
 
-  function applyModelConstraints(def, options) {
+  function renderModelTabs() {
+    if (!dom.modelTabs) return;
+    const active = models.getActive();
+    dom.modelTabs.innerHTML = "";
+    models.getAll().forEach((model) => {
+      const selected = Boolean(active && active.id === model.id);
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = `model-tab${selected ? " is-active" : ""}`;
+      tab.dataset.modelTab = model.id;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", selected ? "true" : "false");
+      tab.style.setProperty("--tab-accent", model.theme);
+      tab.textContent = model.name;
+      tab.addEventListener("click", () => {
+        selectModel(model.id, { resetDefaults: true });
+        renderSettingsForm();
+      });
+      dom.modelTabs.appendChild(tab);
+    });
+  }
+
+  function renderSettingsForm() {
+    const model = models.getActive();
+    if (!model) return;
+    setSelectValue(dom.settingProtocol, model.protocol || "gemini");
+    dom.settingEndpoint.value = model.endpoint || "";
+    dom.settingApiKey.value = model.apiKey || "";
+    dom.settingModelId.value = model.modelId || "";
+
+    const sizeOptions = constants.IMAGE_SIZES.filter((option) =>
+      model.sizes.includes(option.value),
+    );
+    fillSelect(
+      dom.settingDefaultSize,
+      sizeOptions,
+      model.defaults.imageSize,
+    );
+    const levelOptions = constants.THINKING_LEVELS.filter((option) =>
+      model.thinkingLevels.includes(option.value),
+    );
+    fillSelect(
+      dom.settingDefaultThinking,
+      levelOptions,
+      model.defaults.thinkingLevel,
+    );
+    setSelectValue(dom.settingDefaultAspect, model.defaults.aspectRatio);
+    setSelectValue(
+      dom.settingDefaultSummary,
+      model.defaults.thinkingSummaries,
+    );
+    dom.settingTimeout.value = state.settings.timeoutMs || 180000;
+    dom.settingCustomDomains.value = state.settings.customDomains || "";
+    if (dom.deleteModelButton) {
+      dom.deleteModelButton.disabled = models.getAll().length <= 1;
+    }
+    renderModelTabs();
+    updateApiKeyToggle();
+  }
+
+  function applyModelConstraints(model, options) {
     const resetDefaults = Boolean(options && options.resetDefaults);
+    const sizes = model.sizes.length
+      ? model.sizes
+      : ["512", "1K", "2K", "4K"];
+    const levels = model.thinkingLevels.length
+      ? model.thinkingLevels
+      : ["minimal", "medium", "high"];
     Array.from(dom.imageSizeGroup.querySelectorAll("[data-value]")).forEach(
       (button) => {
-        button.hidden = !def.sizes.includes(button.dataset.value);
+        button.hidden = !sizes.includes(button.dataset.value);
       },
     );
     Array.from(dom.thinkingLevelGroup.querySelectorAll("[data-value]")).forEach(
       (button) => {
-        button.hidden = !def.thinkingLevels.includes(button.dataset.value);
+        button.hidden = !levels.includes(button.dataset.value);
       },
     );
     let size = getSegmentValue(
       dom.imageSizeGroup,
-      state.settings.imageSize || def.defaultSize,
+      state.settings.imageSize || model.defaults.imageSize,
     );
-    if (resetDefaults || !def.sizes.includes(size)) {
-      size = def.defaultSize;
+    if (resetDefaults || !sizes.includes(size)) {
+      size = sizes.includes(model.defaults.imageSize)
+        ? model.defaults.imageSize
+        : sizes.includes("1K")
+          ? "1K"
+          : sizes[0];
       setSegmentValue(dom.imageSizeGroup, size);
     }
     state.settings.imageSize = size;
     let level = getSegmentValue(
       dom.thinkingLevelGroup,
-      state.settings.thinkingLevel || def.defaultThinking,
+      state.settings.thinkingLevel || model.defaults.thinkingLevel,
     );
-    if (resetDefaults || !def.thinkingLevels.includes(level)) {
-      level = def.defaultThinking;
+    if (resetDefaults || !levels.includes(level)) {
+      level = levels.includes(model.defaults.thinkingLevel)
+        ? model.defaults.thinkingLevel
+        : levels[0];
       setSegmentValue(dom.thinkingLevelGroup, level);
     }
     state.settings.thinkingLevel = level;
   }
 
   function selectModel(modelId, options) {
-    const def = getModelDef(modelId);
-    if (def.disabled) return;
-    setModelSelection(def.id);
-    applyModelConstraints(def, options);
-  }
-
-  function setModelSelection(modelId) {
-    const def = getModelDef(modelId);
-    state.settings.modelChoice = def.id;
-    dom.modelOptions.forEach((option) => {
-      const selected = option.dataset.model === def.id;
-      option.classList.toggle("is-selected", selected);
-      const input = option.querySelector("input");
-      if (input) input.checked = selected;
-    });
-    return def;
+    const model = models.getById(modelId);
+    if (!model) return;
+    models.setActive(model.id);
+    renderModelCards();
+    renderModelTabs();
+    applyModelConstraints(model, options);
   }
 
   function applySettingsToGenerate() {
@@ -1083,26 +1204,22 @@
     );
     dom.seedInput.value = settings.seed || "";
     dom.maxOutputTokensInput.value = settings.maxOutputTokens || "";
-    dom.stopSequencesInput.value = settings.stopSequences || "";
     dom.googleSearchToggle.checked = Boolean(settings.googleSearch);
     dom.storeToggle.checked = settings.store !== false;
     dom.autoPlaceToggle.checked = settings.autoPlace !== false;
-    const choice = constants.MODEL_CHOICES.some(
-      (item) => item.id === settings.modelChoice,
-    )
-      ? settings.modelChoice
-      : "banana";
-    selectModel(choice, { resetDefaults: false });
-    updateModelCards();
+    renderModelCards();
+    const active = models.getActive();
+    if (active) applyModelConstraints(active, { resetDefaults: false });
   }
 
   function readGenerationSettings() {
-    const def = getModelDef(getSelectedModelId());
+    const model = models.getActive();
     return Object.assign({}, state.settings, {
-      modelChoice: def.id,
-      model:
-        state.settings[def.modelKey] ||
-        constants.DEFAULT_SETTINGS[def.modelKey],
+      model: model ? model.modelId : "",
+      modelRecordId: model ? model.id : "",
+      endpoint: model ? model.endpoint : "",
+      protocol: model ? model.protocol : "gemini",
+      apiKey: model ? model.apiKey : "",
       aspectRatio:
         state.settings.aspectRatio ||
         constants.DEFAULT_SETTINGS.aspectRatio,
@@ -1120,7 +1237,6 @@
       ),
       seed: dom.seedInput.value.trim(),
       maxOutputTokens: dom.maxOutputTokensInput.value.trim(),
-      stopSequences: dom.stopSequencesInput.value,
       googleSearch: dom.googleSearchToggle.checked,
       store: dom.storeToggle.checked,
       autoPlace: dom.autoPlaceToggle.checked,
@@ -1133,25 +1249,37 @@
   function readSettingsForm() {
     const protocol = dom.settingProtocol.value || "gemini";
     const protocolDefaults = gemini.getProtocolDefaults(protocol);
-    return Object.assign({}, state.settings, {
+    return {
       protocol,
       authHeader: protocolDefaults.authHeader,
       authPrefix: protocolDefaults.authPrefix || "",
       endpoint: dom.settingEndpoint.value.trim(),
       apiKey: dom.settingApiKey.value.trim(),
-      model: dom.settingModel.value.trim(),
-      model21: dom.settingModel21.value.trim(),
-      gptModel: dom.settingGptModel.value.trim(),
+      modelId: dom.settingModelId.value.trim(),
+      defaults: {
+        aspectRatio: dom.settingDefaultAspect.value,
+        imageSize: dom.settingDefaultSize.value,
+        thinkingLevel: dom.settingDefaultThinking.value,
+        thinkingSummaries: dom.settingDefaultSummary.value,
+      },
       timeoutMs: Number(dom.settingTimeout.value) || 180000,
+      customDomains: normalizeCustomDomains(dom.settingCustomDomains.value),
       retryCount: constants.RETRY_COUNT,
       retryDelayMs: constants.RETRY_DELAY_MS,
-      customHeaders: dom.settingCustomHeaders.value.trim() || "{}",
-      aspectRatio: dom.settingDefaultAspect.value,
-      imageSize: dom.settingDefaultSize.value,
-      thinkingLevel: dom.settingDefaultThinking.value,
-      thinkingSummaries: dom.settingDefaultSummary.value,
       outputMime: constants.OUTPUT_MIME,
-    });
+    };
+  }
+
+  function normalizeCustomDomains(value) {
+    return utils
+      .splitLines(value)
+      .map((line) => {
+        const domain = line.trim();
+        if (!domain) return "";
+        return /^https?:\/\//i.test(domain) ? domain : `https://${domain}`;
+      })
+      .filter(Boolean)
+      .join("\n");
   }
 
   function renderLogs(entries) {
@@ -1383,13 +1511,17 @@
 
   function applySettingsSnapshot(snapshot) {
     const settings = snapshot || {};
-    const model21Id =
-      state.settings.model21 || constants.DEFAULT_SETTINGS.model21;
-    const choice =
-      settings.modelChoice ||
-      (settings.model && settings.model === model21Id ? "banana21" : "banana");
-    const hasModel = Boolean(settings.modelChoice || settings.model);
-    const modelDef = hasModel ? setModelSelection(choice) : null;
+    const matchedModel =
+      (settings.modelRecordId &&
+        models.getById(settings.modelRecordId)) ||
+      (settings.model &&
+        models.getAll().find((model) => model.modelId === settings.model)) ||
+      null;
+    if (matchedModel) {
+      models.setActive(matchedModel.id);
+      renderModelCards();
+      renderModelTabs();
+    }
     if (settings.aspectRatio) setAspectRatio(settings.aspectRatio);
     if (settings.imageSize) {
       state.settings.imageSize = settings.imageSize;
@@ -1412,9 +1544,6 @@
     if (typeof settings.maxOutputTokens !== "undefined") {
       dom.maxOutputTokensInput.value = settings.maxOutputTokens;
     }
-    if (typeof settings.stopSequences !== "undefined") {
-      dom.stopSequencesInput.value = settings.stopSequences;
-    }
     if (typeof settings.googleSearch === "boolean") {
       dom.googleSearchToggle.checked = settings.googleSearch;
     }
@@ -1424,7 +1553,9 @@
     if (typeof settings.autoPlace === "boolean") {
       dom.autoPlaceToggle.checked = settings.autoPlace;
     }
-    if (modelDef) applyModelConstraints(modelDef, { resetDefaults: false });
+    if (matchedModel) {
+      applyModelConstraints(matchedModel, { resetDefaults: false });
+    }
   }
 
   function syncActiveSessionContext() {
@@ -1807,7 +1938,6 @@
         thinkingSummaries: "none",
         seed: "",
         maxOutputTokens: "",
-        stopSequences: "",
         googleSearch: false,
         store: true,
         autoPlace: false,
@@ -2268,7 +2398,13 @@
 
   async function saveGenerationDefaults(settingsForRequest) {
     const persisted = Object.assign({}, settingsForRequest);
-    delete persisted.model;
+    [
+      "model",
+      "modelRecordId",
+      "endpoint",
+      "protocol",
+      "apiKey",
+    ].forEach((key) => delete persisted[key]);
     state.settings = Object.assign({}, state.settings, persisted);
     await SettingsStore.save(state.settings);
   }
@@ -2283,6 +2419,15 @@
     }
 
     const settingsForRequest = readGenerationSettings();
+    const activeModel = models.getActive();
+    if (
+      !activeModel ||
+      activeModel.placeholder ||
+      activeModel.protocol !== "gemini"
+    ) {
+      showToast("该模型暂未接入后端", "error");
+      return;
+    }
     const mode = constants.MODES.find((item) => item.id === state.mode);
     if (!mode) {
       showToast("功能模式无效", "error");
@@ -2411,14 +2556,13 @@
       );
       const settingsSnapshot = {
         model: settingsForRequest.model,
-        modelChoice: settingsForRequest.modelChoice,
+        modelRecordId: settingsForRequest.modelRecordId,
         aspectRatio: settingsForRequest.aspectRatio,
         imageSize: settingsForRequest.imageSize,
         thinkingLevel: settingsForRequest.thinkingLevel,
         thinkingSummaries: settingsForRequest.thinkingSummaries,
         seed: settingsForRequest.seed,
         maxOutputTokens: settingsForRequest.maxOutputTokens,
-        stopSequences: settingsForRequest.stopSequences,
         googleSearch: settingsForRequest.googleSearch,
         store: settingsForRequest.store,
         autoPlace: settingsForRequest.autoPlace,
@@ -2484,28 +2628,42 @@
     let settings;
     try {
       settings = readSettingsForm();
-      if (!settings.model21) {
-        throw new Error("Nano Banana 2.1 模型 ID 不能为空");
+      if (!settings.modelId) {
+        throw new Error("模型 ID 不能为空");
       }
-      utils.parseCustomHeaders(settings.customHeaders);
-      gemini.validateSettings(settings);
+      gemini.validateSettings(
+        Object.assign({}, settings, { model: settings.modelId }),
+      );
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
       return;
     }
     try {
-      state.settings = settings;
+      const model = models.getActive();
+      models.update(model.id, {
+        endpoint: settings.endpoint,
+        protocol: settings.protocol,
+        modelId: settings.modelId,
+        defaults: settings.defaults,
+        apiKey: settings.apiKey,
+      });
+      await models.saveApiKey(model.id, settings.apiKey);
+      state.settings.timeoutMs = settings.timeoutMs;
+      state.settings.customDomains = settings.customDomains;
       await SettingsStore.save(state.settings);
+      dom.settingCustomDomains.value = settings.customDomains;
+      renderSettingsForm();
       applySettingsToGenerate();
       await logger.info("API 设置已保存", {
         protocol: settings.protocol,
         endpoint: settings.endpoint,
-        model: settings.model,
+        model: settings.modelId,
+        modelName: model.name,
         timeoutMs: settings.timeoutMs,
         maxRetries: settings.retryCount,
         retryDelayMs: settings.retryDelayMs,
       });
-        showToast("设置已保存", "success");
+      showToast("设置已保存", "success");
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
     }
@@ -2514,15 +2672,88 @@
   function handleValidateSettings() {
     try {
       const settings = readSettingsForm();
-      if (!settings.model21) {
-        throw new Error("Nano Banana 2.1 模型 ID 不能为空");
+      if (!settings.modelId) {
+        throw new Error("模型 ID 不能为空");
       }
-      utils.parseCustomHeaders(settings.customHeaders);
-      gemini.validateSettings(settings);
+      gemini.validateSettings(
+        Object.assign({}, settings, { model: settings.modelId }),
+      );
       showToast("配置字段有效", "success");
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
     }
+  }
+
+  function openModelModal() {
+    if (!dom.modelModal) return;
+    dom.newModelName.value = "";
+    dom.newModelId.value = "";
+    dom.newModelTheme.value = "#98b9fa";
+    fillSelect(dom.newModelProtocol, protocolOptions(), "gemini");
+    dom.modelModal.hidden = false;
+    dom.newModelName.focus();
+  }
+
+  function closeModelModal() {
+    if (dom.modelModal) dom.modelModal.hidden = true;
+  }
+
+  async function createModelFromModal() {
+    const name = dom.newModelName.value.trim();
+    const modelId = dom.newModelId.value.trim();
+    if (!name) {
+      showToast("请填写模型名称", "error");
+      dom.newModelName.focus();
+      return;
+    }
+    if (!modelId) {
+      showToast("请填写模型 ID", "error");
+      dom.newModelId.focus();
+      return;
+    }
+    const model = models.add({
+      name,
+      modelId,
+      theme: dom.newModelTheme.value,
+      protocol: dom.newModelProtocol.value,
+    });
+    if (!model) {
+      showToast("新增模型失败", "error");
+      return;
+    }
+    closeModelModal();
+    renderSettingsForm();
+    applySettingsToGenerate();
+    await logger.info(`已新增模型：${model.name}`, {
+      modelId: model.modelId,
+      protocol: model.protocol,
+    });
+    showToast(`已新增模型「${model.name}」`, "success");
+  }
+
+  function deleteActiveModel() {
+    const model = models.getActive();
+    if (!model) return;
+    if (models.getAll().length <= 1) {
+      showToast("至少保留一个模型", "error");
+      return;
+    }
+    openConfirm({
+      title: "删除模型",
+      message: `确定删除模型「${model.name}」吗？此操作不可恢复。`,
+      confirmLabel: "删除",
+      danger: true,
+      onConfirm: async () => {
+        await models.saveApiKey(model.id, "");
+        models.remove(model.id);
+        renderSettingsForm();
+        applySettingsToGenerate();
+        logger.info(`模型已删除：${model.name}`, {
+          modelId: model.modelId,
+        });
+        showToast("模型已删除", "success");
+      },
+    });
   }
 
   function updateApiKeyToggle() {
@@ -2698,6 +2929,7 @@
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       if (dom.confirmModal && !dom.confirmModal.hidden) resolveConfirm(false);
+      else if (dom.modelModal && !dom.modelModal.hidden) closeModelModal();
       else if (dom.previewModal && !dom.previewModal.hidden) closePreview();
       else if (dom.presetModal && !dom.presetModal.hidden) closePresetModal();
     });
@@ -2737,13 +2969,26 @@
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
     dom.toggleApiKey.addEventListener("click", toggleApiKeyVisibility);
-
-    dom.modelOptions.forEach((option) => {
-      option.addEventListener("click", () => {
-        const input = option.querySelector("input");
-        if (input?.disabled) return;
-        selectModel(option.dataset.model, { resetDefaults: true });
-      });
+    dom.addModelButton.addEventListener("click", openModelModal);
+    dom.deleteModelButton.addEventListener("click", deleteActiveModel);
+    dom.closeModelModalButton.addEventListener("click", closeModelModal);
+    dom.cancelModelButton.addEventListener("click", closeModelModal);
+    dom.createModelButton.addEventListener("click", createModelFromModal);
+    dom.modelModal.addEventListener("click", (event) => {
+      if (event.target === dom.modelModal) closeModelModal();
+    });
+    dom.settingCustomDomains.addEventListener("blur", () => {
+      state.settings.customDomains = normalizeCustomDomains(
+        dom.settingCustomDomains.value,
+      );
+      dom.settingCustomDomains.value = state.settings.customDomains;
+    });
+    dom.settingCustomDomains.addEventListener("input", () => {
+      state.settings.customDomains = dom.settingCustomDomains.value;
+    });
+    dom.settingTimeout.addEventListener("input", () => {
+      state.settings.timeoutMs =
+        Number(dom.settingTimeout.value) || 180000;
     });
 
     dom.sessionList.addEventListener("click", (event) => {
@@ -2839,14 +3084,9 @@
     if (dom.appVersion) {
       dom.appVersion.textContent = `v${constants.VERSION}`;
     }
-    fillSelect(
-      dom.settingProtocol,
-      constants.PROTOCOLS,
-      constants.DEFAULT_SETTINGS.protocol,
-    );
+    fillSelect(dom.settingProtocol, protocolOptions(), "gemini");
+    fillSelect(dom.newModelProtocol, protocolOptions(), "gemini");
     fillSelect(dom.settingDefaultAspect, constants.ASPECT_RATIOS, "auto");
-    fillSelect(dom.settingDefaultSize, constants.IMAGE_SIZES, "512");
-    fillSelect(dom.settingDefaultThinking, constants.THINKING_LEVELS, "minimal");
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
     enhanceCustomSelects();
     renderAspectOptions();
@@ -2869,14 +3109,48 @@
       console.error(error);
     }
     state.settings.outputMime = constants.OUTPUT_MIME;
-    state.settings.protocol = state.settings.protocol || "gemini";
     state.settings.retryCount = constants.RETRY_COUNT;
     state.settings.retryDelayMs = constants.RETRY_DELAY_MS;
+    state.settings.customDomains = state.settings.customDomains || "";
+    const legacyApiKey = state.settings.apiKey || "";
+    if (models.fresh) {
+      const applyLegacy = (id, modelId, protocol, endpoint) => {
+        const model = models.getById(id);
+        if (!model) return;
+        if (modelId) model.modelId = modelId;
+        if (protocol) model.protocol = protocol;
+        if (endpoint) model.endpoint = endpoint;
+      };
+      applyLegacy(
+        "banana",
+        state.settings.model,
+        state.settings.protocol,
+        state.settings.endpoint,
+      );
+      applyLegacy("banana21", state.settings.model21);
+      applyLegacy("gpt", state.settings.gptModel);
+      models.persist();
+    }
+    await models.loadApiKeys(legacyApiKey);
+    [
+      "model",
+      "model21",
+      "gptModel",
+      "endpoint",
+      "protocol",
+      "apiKey",
+      "customHeaders",
+      "modelChoice",
+    ].forEach((key) => delete state.settings[key]);
+    await SettingsStore.save(state.settings);
     if (state.settings.paramsVersion !== 2) {
-      const initialModel = getModelDef(state.settings.modelChoice || "banana");
+      const initialModel = models.getActive();
       state.settings.paramsVersion = 2;
-      state.settings.imageSize = initialModel.defaultSize;
-      state.settings.thinkingLevel = initialModel.defaultThinking;
+      if (initialModel) {
+        state.settings.imageSize = initialModel.defaults.imageSize;
+        state.settings.thinkingLevel =
+          initialModel.defaults.thinkingLevel;
+      }
       try {
         await SettingsStore.save(state.settings);
       } catch (error) {

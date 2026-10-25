@@ -50,10 +50,6 @@
       "Content-Type": "application/json",
       Accept: "application/json",
     };
-    Object.assign(
-      headers,
-      utils.parseCustomHeaders(resolved.customHeaders || "{}"),
-    );
     if (resolved.apiKey) {
       const headerName = String(resolved.authHeader || "").trim();
       if (headerName) {
@@ -117,11 +113,6 @@
     if (Number.isFinite(seed)) {
       generationConfig.seed = Math.round(seed);
     }
-    const stopSequences = utils.splitLines(settings.stopSequences);
-    if (stopSequences.length) {
-      generationConfig.stop_sequences = stopSequences;
-    }
-
     const body = {
       model: settings.model,
       input,
