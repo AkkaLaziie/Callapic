@@ -11,12 +11,12 @@
   --text-bright: #f6f8f9;
   --text-soft: #c9d0d5;
   --muted: #8d979f;
-  --accent: #99a9fb;
-  --accent-strong: #8295f9;
+  --accent: #98b9fa;
+  --accent-strong: #83a8f8;
   --accent-ink: #12141f;
-  --accent-soft: rgba(153, 169, 251, 0.16);
-  --accent-line: rgba(153, 169, 251, 0.45);
-  --accent-ring: rgba(153, 169, 251, 0.2);
+  --accent-soft: rgba(152, 185, 250, 0.16);
+  --accent-line: rgba(152, 185, 250, 0.45);
+  --accent-ring: rgba(152, 185, 250, 0.2);
   --cyan: #65c8e8;
   --danger: #ff6f72;
   --warning: #f2b75b;
@@ -646,6 +646,31 @@ svg {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-soft);
+  --model-accent: var(--accent);
+  --model-soft: var(--accent-soft);
+  --model-line: var(--accent-line);
+  --model-glow: var(--accent-ring);
+}
+
+.model-option[data-model="banana"] {
+  --model-accent: #d9d182;
+  --model-soft: rgba(217, 209, 130, 0.14);
+  --model-line: rgba(217, 209, 130, 0.55);
+  --model-glow: rgba(217, 209, 130, 0.2);
+}
+
+.model-option[data-model="banana21"] {
+  --model-accent: #ffcf5b;
+  --model-soft: rgba(255, 207, 91, 0.14);
+  --model-line: rgba(255, 207, 91, 0.55);
+  --model-glow: rgba(255, 207, 91, 0.2);
+}
+
+.model-option[data-model="gpt"] {
+  --model-accent: #4467ed;
+  --model-soft: rgba(68, 103, 237, 0.16);
+  --model-line: rgba(68, 103, 237, 0.55);
+  --model-glow: rgba(68, 103, 237, 0.22);
 }
 
 .model-option input {
@@ -655,8 +680,14 @@ svg {
 }
 
 .model-option.is-selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--model-accent);
+  background: var(--model-soft);
+  box-shadow: 0 0 0 1px var(--model-line), 0 0 12px var(--model-glow);
+}
+
+.model-option:hover:not(.is-disabled) {
+  border-color: var(--model-line);
+  box-shadow: 0 0 0 1px var(--model-line), 0 0 12px var(--model-glow);
 }
 
 .model-option.is-disabled {
@@ -676,13 +707,18 @@ svg {
 }
 
 .banana-icon {
-  color: var(--accent-ink);
-  background: var(--accent);
+  color: #1a1c14;
+  background: #d9d182;
+}
+
+.banana21-icon {
+  color: #201a08;
+  background: #ffcf5b;
 }
 
 .gpt-icon {
-  color: #eaf8ff;
-  background: #197b98;
+  color: #ffffff;
+  background: #4467ed;
 }
 
 .model-copy {
@@ -3204,11 +3240,21 @@ svg {
 .confirm-actions .primary-button.is-danger {
   border: 1px solid rgba(255, 111, 114, 0.45);
   color: #ffffff;
-  background: #7d2a2e;
+  background: #af3030;
 }
 
 .confirm-actions .primary-button.is-danger:hover {
-  background: #93343a;
+  background: #c23a3a;
+}
+
+.settings-model-ids {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.settings-model-ids .field:nth-child(3) {
+  grid-column: 1 / -1;
 }
 
 .undo-track {

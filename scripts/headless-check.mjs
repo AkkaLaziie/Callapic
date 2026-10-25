@@ -44,8 +44,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.1.2",
-    $("appVersion").textContent.trim() === "v0.1.2",
+    "version is v0.1.3",
+    $("appVersion").textContent.trim() === "v0.1.3",
     $("appVersion").textContent.trim(),
   );
 
@@ -53,7 +53,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.1.2",
+    B.constants.VERSION === "0.1.3",
     B.constants.VERSION,
   );
   record(
@@ -116,6 +116,81 @@ const BROWSER_TEST = String.raw`
   click($("sessionModeButton"));
   await wait(30);
   record("reached multi mode", modeLabelNow() === "多轮迭代模式", modeLabelNow());
+
+  // Theme + model options.
+  record(
+    "theme accent is #98b9fa",
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--accent")
+      .trim() === "#98b9fa",
+  );
+  const thinkingLabel = Array.from(
+    document.querySelectorAll("#view-generate .parameter-label"),
+  ).find((node) => node.textContent.trim() === "思考等级");
+  record("thinking label renamed", Boolean(thinkingLabel));
+  const bananaOption = document.querySelector('[data-model="banana"]');
+  const banana21Option = document.querySelector('[data-model="banana21"]');
+  const gptOption = document.querySelector('[data-model="gpt"]');
+  const size512 = $("imageSizeGroup").querySelector('[data-value="512"]');
+  const mediumButton = $("thinkingLevelGroup").querySelector(
+    '[data-value="medium"]',
+  );
+  record(
+    "banana keeps 512 and hides medium",
+    bananaOption.classList.contains("is-selected") &&
+      !size512.hidden &&
+      mediumButton.hidden,
+  );
+  record(
+    "banana icon uses #d9d182",
+    getComputedStyle(bananaOption.querySelector(".banana-icon"))
+      .backgroundColor === "rgb(217, 209, 130)",
+  );
+  record(
+    "gpt icon uses #4467ed",
+    getComputedStyle(gptOption.querySelector(".gpt-icon"))
+      .backgroundColor === "rgb(68, 103, 237)",
+  );
+  click(banana21Option);
+  await wait(80);
+  record(
+    "banana 2.1 selects with 1K",
+    banana21Option.classList.contains("is-selected") &&
+      size512.hidden &&
+      $("imageSizeGroup").querySelector('[data-value="1K"]').classList.contains(
+        "is-selected",
+      ),
+  );
+  record(
+    "banana 2.1 defaults to medium",
+    !mediumButton.hidden && mediumButton.classList.contains("is-selected"),
+    mediumButton.hidden + "/" + mediumButton.className,
+  );
+  record(
+    "banana 2.1 icon uses #ffcf5b",
+    getComputedStyle(banana21Option.querySelector(".banana21-icon"))
+      .backgroundColor === "rgb(255, 207, 91)",
+  );
+  record(
+    "selected model border follows its accent",
+    getComputedStyle(banana21Option).borderTopColor === "rgb(255, 207, 91)",
+    getComputedStyle(banana21Option).borderTopColor,
+  );
+  record(
+    "banana 2.1 card shows its model id",
+    document.querySelector('[data-model-id="banana21"]').textContent ===
+      "gemini-nano-banana-2.1",
+  );
+  click(bananaOption);
+  await wait(80);
+  record(
+    "switching back restores 512 and high",
+    !size512.hidden &&
+      mediumButton.hidden &&
+      $("thinkingLevelGroup")
+        .querySelector('[data-value="high"]')
+        .classList.contains("is-selected"),
+  );
 
   B.sessions.create();
   await wait(30);
@@ -716,6 +791,22 @@ const BROWSER_TEST = String.raw`
     "api key hides again",
     apiInput.type === "password" && apiToggle.innerHTML === hiddenIcon,
   );
+  record(
+    "settings carries the 2.1 model id",
+    $("settingModel21").value === "gemini-nano-banana-2.1",
+    $("settingModel21").value,
+  );
+  record(
+    "settings thinking levels include medium",
+    Array.from($("settingDefaultThinking").options).some(
+      (option) => option.value === "medium",
+    ),
+  );
+  const gearPath = document.querySelector('[data-view="settings"] svg path');
+  record(
+    "settings nav uses the six-tooth gear",
+    Boolean(gearPath && gearPath.getAttribute("d").includes("20.93 9.77")),
+  );
 
   // Destructive confirms use the dark-red treatment.
   navTo("generate");
@@ -733,7 +824,7 @@ const BROWSER_TEST = String.raw`
     "preset delete confirm is destructive",
     $("confirmModal").hidden === false &&
       deleteConfirm.classList.contains("is-danger") &&
-      deleteConfirmStyle.backgroundColor === "rgb(125, 42, 46)" &&
+      deleteConfirmStyle.backgroundColor === "rgb(175, 48, 48)" &&
       deleteConfirmStyle.color === "rgb(255, 255, 255)",
     deleteConfirmStyle.backgroundColor + " / " + deleteConfirmStyle.color,
   );
@@ -1047,6 +1138,25 @@ async function main() {
         return true;
       })()`;
       await shot("settings-api-key-visible-460", 460, 360, showSettingsVisible);
+      const showModels = `(async () => {
+        document.querySelector('[data-view=\"generate\"]').click();
+        await new Promise((r) => setTimeout(r, 160));
+        const option = document.querySelector('[data-model=\"banana21\"]');
+        if (option) option.click();
+        await new Promise((r) => setTimeout(r, 180));
+        document.querySelector('.model-grid').scrollIntoView({ block: 'center' });
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      await shot("models-460", 460, 520, showModels);
+      const showModelSettings = `(async () => {
+        document.querySelector('[data-view=\"settings\"]').click();
+        await new Promise((r) => setTimeout(r, 200));
+        document.querySelector('.settings-model-ids').scrollIntoView({ block: 'center' });
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      await shot("settings-models-460", 460, 520, showModelSettings);
     }
 
     socket.close();

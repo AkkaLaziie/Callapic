@@ -8,6 +8,8 @@
     endpoint: "https://generativelanguage.googleapis.com/v1beta/interactions",
     apiKey: "",
     model: "gemini-3.1-flash-image",
+    model21: "gemini-nano-banana-2.1",
+    modelChoice: "banana",
     gptModel: "gpt-image-2.5-sunburst",
     aspectRatio: "auto",
     imageSize: "1K",
@@ -74,7 +76,45 @@
 
   const THINKING_LEVELS = [
     { value: "minimal", label: "minimal" },
+    { value: "medium", label: "medium" },
     { value: "high", label: "high" },
+  ];
+
+  const MODEL_CHOICES = [
+    {
+      id: "banana",
+      name: "Nano Banana 2",
+      modelKey: "model",
+      icon: "B2",
+      iconClass: "banana-icon",
+      accent: "#d9d182",
+      sizes: ["512", "1K", "2K", "4K"],
+      thinkingLevels: ["minimal", "high"],
+      defaultThinking: "high",
+    },
+    {
+      id: "banana21",
+      name: "Nano Banana 2.1",
+      modelKey: "model21",
+      icon: "2.1",
+      iconClass: "banana21-icon",
+      accent: "#ffcf5b",
+      sizes: ["1K", "2K", "4K"],
+      thinkingLevels: ["minimal", "medium", "high"],
+      defaultThinking: "medium",
+    },
+    {
+      id: "gpt",
+      name: "GPT-Image",
+      modelKey: "gptModel",
+      icon: "GPT",
+      iconClass: "gpt-icon",
+      accent: "#4467ed",
+      disabled: true,
+      sizes: ["512", "1K", "2K", "4K"],
+      thinkingLevels: ["minimal", "high"],
+      defaultThinking: "high",
+    },
   ];
 
   const THINKING_SUMMARIES = [
@@ -161,13 +201,14 @@
 
   root.constants = {
     APP_NAME: "Laziie AI",
-    VERSION: "0.1.2",
+    VERSION: "0.1.3",
     DEFAULT_SETTINGS,
     PROTOCOLS,
     ASPECT_RATIO_ROWS,
     ASPECT_RATIOS,
     IMAGE_SIZES,
     THINKING_LEVELS,
+    MODEL_CHOICES,
     THINKING_SUMMARIES,
     MODES,
     PRESET_PROMPTS,

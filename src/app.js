@@ -122,6 +122,7 @@
       "settingApiKey",
       "toggleApiKey",
       "settingModel",
+      "settingModel21",
       "settingGptModel",
       "settingTimeout",
       "settingDefaultAspect",
@@ -981,6 +982,7 @@
     dom.settingEndpoint.value = settings.endpoint || "";
     dom.settingApiKey.value = settings.apiKey || "";
     dom.settingModel.value = settings.model || "";
+    dom.settingModel21.value = settings.model21 || "";
     dom.settingGptModel.value = settings.gptModel || "";
     dom.settingTimeout.value = settings.timeoutMs || 180000;
     dom.settingCustomHeaders.value = settings.customHeaders || "{}";
@@ -994,7 +996,74 @@
       dom.settingDefaultSummary,
       settings.thinkingSummaries || "none",
     );
+    updateModelCards();
     updateApiKeyToggle();
+  }
+
+  function getModelDef(modelId) {
+    return (
+      constants.MODEL_CHOICES.find((item) => item.id === modelId) ||
+      constants.MODEL_CHOICES[0]
+    );
+  }
+
+  function getSelectedModelId() {
+    const option = dom.modelOptions.find((item) =>
+      item.classList.contains("is-selected"),
+    );
+    return (option && option.dataset.model) || "banana";
+  }
+
+  function updateModelCards() {
+    constants.MODEL_CHOICES.forEach((def) => {
+      const node = document.querySelector(`[data-model-id="${def.id}"]`);
+      if (node) node.textContent = state.settings[def.modelKey] || "";
+    });
+  }
+
+  function applyModelConstraints(def, options) {
+    const resetLevel = Boolean(options && options.resetLevel);
+    Array.from(dom.imageSizeGroup.querySelectorAll("[data-value]")).forEach(
+      (button) => {
+        button.hidden = !def.sizes.includes(button.dataset.value);
+      },
+    );
+    Array.from(dom.thinkingLevelGroup.querySelectorAll("[data-value]")).forEach(
+      (button) => {
+        button.hidden = !def.thinkingLevels.includes(button.dataset.value);
+      },
+    );
+    let size = getSegmentValue(
+      dom.imageSizeGroup,
+      state.settings.imageSize || "1K",
+    );
+    if (!def.sizes.includes(size)) {
+      size = def.sizes.includes("1K") ? "1K" : def.sizes[0];
+      setSegmentValue(dom.imageSizeGroup, size);
+    }
+    state.settings.imageSize = size;
+    let level = getSegmentValue(
+      dom.thinkingLevelGroup,
+      state.settings.thinkingLevel || def.defaultThinking,
+    );
+    if (resetLevel || !def.thinkingLevels.includes(level)) {
+      level = def.defaultThinking;
+      setSegmentValue(dom.thinkingLevelGroup, level);
+    }
+    state.settings.thinkingLevel = level;
+  }
+
+  function selectModel(modelId, options) {
+    const def = getModelDef(modelId);
+    if (def.disabled) return;
+    state.settings.modelChoice = def.id;
+    dom.modelOptions.forEach((option) => {
+      const selected = option.dataset.model === def.id;
+      option.classList.toggle("is-selected", selected);
+      const input = option.querySelector("input");
+      if (input) input.checked = selected;
+    });
+    applyModelConstraints(def, options);
   }
 
   function applySettingsToGenerate() {
@@ -1012,14 +1081,22 @@
     dom.googleSearchToggle.checked = Boolean(settings.googleSearch);
     dom.storeToggle.checked = settings.store !== false;
     dom.autoPlaceToggle.checked = settings.autoPlace !== false;
-    dom.modelOptions.forEach((option) => {
-      const input = option.querySelector('input[value="banana"]');
-      option.classList.toggle("is-selected", Boolean(input));
-    });
+    const choice = constants.MODEL_CHOICES.some(
+      (item) => item.id === settings.modelChoice,
+    )
+      ? settings.modelChoice
+      : "banana";
+    selectModel(choice, { resetLevel: false });
+    updateModelCards();
   }
 
   function readGenerationSettings() {
+    const def = getModelDef(getSelectedModelId());
     return Object.assign({}, state.settings, {
+      modelChoice: def.id,
+      model:
+        state.settings[def.modelKey] ||
+        constants.DEFAULT_SETTINGS[def.modelKey],
       aspectRatio:
         state.settings.aspectRatio ||
         constants.DEFAULT_SETTINGS.aspectRatio,
@@ -1057,6 +1134,7 @@
       endpoint: dom.settingEndpoint.value.trim(),
       apiKey: dom.settingApiKey.value.trim(),
       model: dom.settingModel.value.trim(),
+      model21: dom.settingModel21.value.trim(),
       gptModel: dom.settingGptModel.value.trim(),
       timeoutMs: Number(dom.settingTimeout.value) || 180000,
       retryCount: constants.RETRY_COUNT,
@@ -2175,7 +2253,9 @@
   }
 
   async function saveGenerationDefaults(settingsForRequest) {
-    state.settings = Object.assign({}, state.settings, settingsForRequest);
+    const persisted = Object.assign({}, settingsForRequest);
+    delete persisted.model;
+    state.settings = Object.assign({}, state.settings, persisted);
     await SettingsStore.save(state.settings);
   }
 
@@ -2389,6 +2469,9 @@
     let settings;
     try {
       settings = readSettingsForm();
+      if (!settings.model21) {
+        throw new Error("Nano Banana 2.1 模型 ID 不能为空");
+      }
       utils.parseCustomHeaders(settings.customHeaders);
       gemini.validateSettings(settings);
     } catch (error) {
@@ -2416,6 +2499,9 @@
   function handleValidateSettings() {
     try {
       const settings = readSettingsForm();
+      if (!settings.model21) {
+        throw new Error("Nano Banana 2.1 模型 ID 不能为空");
+      }
       utils.parseCustomHeaders(settings.customHeaders);
       gemini.validateSettings(settings);
       showToast("配置字段有效", "success");
@@ -2641,9 +2727,7 @@
       option.addEventListener("click", () => {
         const input = option.querySelector("input");
         if (input?.disabled) return;
-        dom.modelOptions.forEach((item) =>
-          item.classList.toggle("is-selected", item === option),
-        );
+        selectModel(option.dataset.model, { resetLevel: true });
       });
     });
 
