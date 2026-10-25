@@ -145,7 +145,7 @@
     return status === 408 || status === 429 || status >= 500;
   }
 
-  async function fetchInteractionOnce(settings, body) {
+  async function fetchInteractionOnceWithStatus(settings, body) {
     const controller = new AbortController();
     const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -167,7 +167,7 @@
         throw apiError;
       }
       try {
-        return JSON.parse(text);
+        return { data: JSON.parse(text), httpStatus: response.status };
       } catch (error) {
         const parseError = new Error(
           `API 返回了非 JSON 内容：${utils.truncate(text, 500)}`,
@@ -186,6 +186,11 @@
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  async function fetchInteractionOnce(settings, body) {
+    const result = await fetchInteractionOnceWithStatus(settings, body);
+    return result.data;
   }
 
   async function fetchWithRetries(settings, body, options) {
@@ -435,16 +440,18 @@
       store: false,
     };
     const started = Date.now();
-    const response = await fetchInteractionOnce(
+    const result = await fetchInteractionOnceWithStatus(
       Object.assign({}, resolved, {
         timeoutMs: Math.min(Number(resolved.timeoutMs) || 30000, 30000),
       }),
       body,
     );
     return {
-      status: response.status || "completed",
+      httpStatus: result.httpStatus,
+      status: result.data.status || "completed",
       ms: Date.now() - started,
-      interactionId: response.id || response.interaction_id || "",
+      interactionId:
+        result.data.id || result.data.interaction_id || "",
     };
   }
 

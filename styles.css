@@ -1672,7 +1672,7 @@ svg {
 
 .log-resize-handle:hover,
 .log-dock.is-resizing .log-resize-handle {
-  background: rgba(106, 103, 244, 0.24);
+  background: rgba(101, 200, 232, 0.43);
 }
 
 .log-bar {
@@ -1823,10 +1823,6 @@ svg {
 
 .modal-backdrop[hidden] {
   display: none;
-}
-
-#confirmModal {
-  padding-left: calc(14px + var(--sidebar-width));
 }
 
 .modal-card {
@@ -2048,6 +2044,7 @@ svg {
   color: var(--text-soft);
   font-size: 11px;
   line-height: 1.6;
+  white-space: pre-line;
 }
 
 .confirm-check {
@@ -3255,6 +3252,11 @@ svg {
 .model-modal .modal-close {
   width: 28px;
   height: 28px;
+}
+
+.model-modal .custom-select-menu {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 #view-settings .settings-body > .settings-grid {

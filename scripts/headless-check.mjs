@@ -253,6 +253,19 @@ const BROWSER_TEST = String.raw`
     Boolean(selectedHoverRule) &&
       selectedHoverRule.style.borderColor === "var(--model-accent)",
   );
+  const logHoverRule = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .find(
+      (rule) =>
+        rule.selectorText &&
+        rule.selectorText.includes(".log-resize-handle:hover"),
+    );
+  record(
+    "log drag handle hover uses cyan",
+    Boolean(logHoverRule) &&
+      logHoverRule.style.background.includes("101, 200, 232"),
+    logHoverRule ? logHoverRule.style.background : "missing",
+  );
   record(
     "prompt limit is 1000",
     $("promptInput").maxLength === 1000 &&
@@ -602,6 +615,13 @@ const BROWSER_TEST = String.raw`
       .querySelector('[data-pin-session="' + pinnedId + '"]')
       .classList.contains("is-pinned"),
   );
+  const pinSvg = document.querySelector(
+    '[data-pin-session="' + pinnedId + '"] svg',
+  );
+  record(
+    "pin icon has a larger cap and shorter needle",
+    Boolean(pinSvg && pinSvg.querySelector('path[d="M12 12.5v5.5"]')),
+  );
   record(
     "pinning keeps the session order",
     B.sessions.getAll().map((session) => session.id).join(",") ===
@@ -614,9 +634,9 @@ const BROWSER_TEST = String.raw`
   const confirmCard = document
     .querySelector("#confirmModal .modal-card")
     .getBoundingClientRect();
-  const expectedCenter = (window.innerWidth + 72) / 2;
+  const expectedCenter = window.innerWidth / 2;
   record(
-    "confirm modal centers over the tab content",
+    "confirm modal centers over the panel",
     Math.abs(confirmCard.left + confirmCard.width / 2 - expectedCenter) < 6,
     Math.round(confirmCard.left + confirmCard.width / 2) +
       " vs " +
@@ -626,6 +646,11 @@ const BROWSER_TEST = String.raw`
     "clear history warns about pinned sessions",
     $("confirmMessage").textContent.includes("固定"),
     $("confirmMessage").textContent,
+  );
+  record(
+    "clear history message splits into two lines",
+    $("confirmMessage").textContent.includes("\n此操作不可恢复。") &&
+      getComputedStyle($("confirmMessage")).whiteSpace === "pre-line",
   );
   click($("confirmYesButton"));
   await wait(350);
@@ -1059,9 +1084,23 @@ const BROWSER_TEST = String.raw`
       $("newModelApiKey").placeholder === "AQ.xxxxxxxx",
     $("newModelEndpoint").value + "/" + $("newModelApiKey").placeholder,
   );
-  $("newModelProtocol").value = "openai";
-  $("newModelProtocol").dispatchEvent(new Event("change"));
-  await wait(40);
+  record(
+    "modal protocol uses the settings dropdown style",
+    Boolean($("newModelProtocol").__customSelect) &&
+      Boolean(
+        document.querySelector(".model-modal-body .custom-select-trigger"),
+      ),
+  );
+  const protocolTrigger = document.querySelector(
+    ".model-modal-body .custom-select-trigger",
+  );
+  click(protocolTrigger);
+  await wait(50);
+  const openaiOption = Array.from(
+    document.querySelectorAll(".model-modal-body .custom-select-option"),
+  ).find((option) => option.textContent.trim() === "OpenAI");
+  click(openaiOption);
+  await wait(60);
   record(
     "modal protocol switch updates endpoint and key hint",
     $("newModelEndpoint").value ===
@@ -1069,9 +1108,13 @@ const BROWSER_TEST = String.raw`
       $("newModelApiKey").placeholder === "sk-xxxxxxxx",
     $("newModelEndpoint").value + "/" + $("newModelApiKey").placeholder,
   );
-  $("newModelProtocol").value = "gemini";
-  $("newModelProtocol").dispatchEvent(new Event("change"));
-  await wait(40);
+  click(protocolTrigger);
+  await wait(50);
+  const geminiOption = Array.from(
+    document.querySelectorAll(".model-modal-body .custom-select-option"),
+  ).find((option) => option.textContent.trim() === "Gemini");
+  click(geminiOption);
+  await wait(60);
   $("newModelTheme").value = "#123456";
   $("newModelTheme").dispatchEvent(new Event("input"));
   await wait(40);
@@ -1169,7 +1212,9 @@ const BROWSER_TEST = String.raw`
   const lastToast = document.querySelector(".toast:last-child");
   record(
     "validate reports success",
-    Boolean(lastToast) && lastToast.textContent.includes("连接成功"),
+    Boolean(lastToast) &&
+      lastToast.textContent.includes("测试成功") &&
+      lastToast.textContent.includes("HTTP 200"),
     lastToast ? lastToast.textContent : "no toast",
   );
   record(
@@ -1545,6 +1590,13 @@ async function main() {
         return true;
       })()`;
       await shot("model-modal-460", 460, 520, showModelModal);
+      const showModalDropdown = `(async () => {
+        const trigger = document.querySelector(".model-modal-body .custom-select-trigger");
+        if (trigger) trigger.click();
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      await shot("model-modal-dropdown-460", 460, 620, showModalDropdown);
       const showPinnedSessions = `(async () => {
         const B = window.Laziie;
         if (!document.getElementById("modelModal").hidden) {
@@ -1563,6 +1615,17 @@ async function main() {
         return true;
       })()`;
       await shot("sessions-pinned-460", 460, 600, showPinnedSessions);
+      const showClearConfirm = `(async () => {
+        const B = window.Laziie;
+        if (!B.sessions.getAll().some((session) => !session.pinned)) {
+          B.sessions.create({ title: "未固定示例" });
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        document.getElementById("historyClearButton").click();
+        await new Promise((r) => setTimeout(r, 250));
+        return true;
+      })()`;
+      await shot("confirm-clear-460", 460, 620, showClearConfirm);
     }
 
     socket.close();
