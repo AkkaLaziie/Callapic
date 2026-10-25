@@ -328,10 +328,14 @@ svg {
 }
 
 .source-toolbar .tool-button {
-  height: 29px;
-  min-height: 29px;
+  height: 28px;
+  min-height: 28px;
   padding-top: 4px;
   padding-bottom: 4px;
+}
+
+.source-toolbar .clear-sources-button {
+  height: 28px;
 }
 
 .clear-sources-button {
@@ -570,9 +574,8 @@ svg {
   position: relative;
   width: 100%;
   overflow: hidden;
-  border-right: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
   background: var(--bg-input);
   transition: border-color 120ms ease;
 }
@@ -607,6 +610,7 @@ svg {
 
 .prompt-field:focus-within {
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
 .prompt-input {
@@ -660,10 +664,10 @@ svg {
 }
 
 .model-option[data-model="banana21"] {
-  --model-accent: #ffcf5b;
-  --model-soft: rgba(255, 207, 91, 0.14);
-  --model-line: rgba(255, 207, 91, 0.55);
-  --model-glow: rgba(255, 207, 91, 0.2);
+  --model-accent: #efc155;
+  --model-soft: rgba(239, 193, 85, 0.14);
+  --model-line: rgba(239, 193, 85, 0.55);
+  --model-glow: rgba(239, 193, 85, 0.2);
 }
 
 .model-option[data-model="gpt"] {
@@ -687,7 +691,7 @@ svg {
 
 .model-option:hover:not(.is-disabled) {
   border-color: var(--model-line);
-  box-shadow: 0 0 0 1px var(--model-line), 0 0 12px var(--model-glow);
+  box-shadow: 0 0 12px var(--model-glow);
 }
 
 .model-option.is-disabled {
@@ -700,25 +704,42 @@ svg {
   width: 31px;
   height: 31px;
   flex: 0 0 auto;
+  overflow: hidden;
+  padding: 2px;
   place-items: center;
   border-radius: 7px;
   font-size: 9px;
   font-weight: 800;
+  line-height: 1.06;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--model-icon-dim);
+  color: var(--model-icon-dim-ink);
 }
 
 .banana-icon {
-  color: #1a1c14;
-  background: #d9d182;
+  --model-icon-dim: #63634a;
+  --model-icon-dim-ink: #e6e2c2;
+  --model-icon-ink: #1a1c14;
 }
 
 .banana21-icon {
-  color: #201a08;
-  background: #ffcf5b;
+  --model-icon-dim: #6a5e3a;
+  --model-icon-dim-ink: #f0e4c4;
+  --model-icon-ink: #201a08;
+  font-size: 8px;
 }
 
 .gpt-icon {
-  color: #ffffff;
-  background: #4467ed;
+  --model-icon-dim: #2f3e70;
+  --model-icon-dim-ink: #d6deff;
+  --model-icon-ink: #ffffff;
+}
+
+.model-option.is-selected .model-icon {
+  background: var(--model-accent);
+  color: var(--model-icon-ink);
 }
 
 .model-copy {
@@ -2031,6 +2052,18 @@ svg {
 .modal-close .icon {
   width: 15px;
   height: 15px;
+}
+
+.preset-modal .modal-head-actions .secondary-button,
+.preset-modal .modal-head-actions .modal-close {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+
+.preset-modal .modal-head-actions .secondary-button {
+  width: auto;
+  min-width: 52px;
 }
 
 

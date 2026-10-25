@@ -142,14 +142,32 @@ const BROWSER_TEST = String.raw`
       mediumButton.hidden,
   );
   record(
-    "banana icon uses #d9d182",
+    "selected banana icon uses #d9d182",
     getComputedStyle(bananaOption.querySelector(".banana-icon"))
       .backgroundColor === "rgb(217, 209, 130)",
   );
   record(
-    "gpt icon uses #4467ed",
-    getComputedStyle(gptOption.querySelector(".gpt-icon"))
-      .backgroundColor === "rgb(68, 103, 237)",
+    "unselected icon is dimmer than its accent",
+    getComputedStyle(gptOption.querySelector(".gpt-icon")).backgroundColor ===
+      "rgb(47, 62, 112)" &&
+      getComputedStyle(gptOption)
+        .getPropertyValue("--model-accent")
+        .trim() === "#4467ed",
+  );
+  record(
+    "model icons use the 香蕉 labels",
+    bananaOption.querySelector(".model-icon").textContent.trim() === "香蕉 2" &&
+      banana21Option.querySelector(".model-icon").textContent.trim() ===
+        "香蕉 2.1",
+  );
+  record(
+    "banana defaults to 512 and minimal",
+    $("imageSizeGroup")
+      .querySelector('[data-value="512"]')
+      .classList.contains("is-selected") &&
+      $("thinkingLevelGroup")
+        .querySelector('[data-value="minimal"]')
+        .classList.contains("is-selected"),
   );
   click(banana21Option);
   await wait(80);
@@ -167,13 +185,13 @@ const BROWSER_TEST = String.raw`
     mediumButton.hidden + "/" + mediumButton.className,
   );
   record(
-    "banana 2.1 icon uses #ffcf5b",
+    "banana 2.1 icon uses #efc155",
     getComputedStyle(banana21Option.querySelector(".banana21-icon"))
-      .backgroundColor === "rgb(255, 207, 91)",
+      .backgroundColor === "rgb(239, 193, 85)",
   );
   record(
     "selected model border follows its accent",
-    getComputedStyle(banana21Option).borderTopColor === "rgb(255, 207, 91)",
+    getComputedStyle(banana21Option).borderTopColor === "rgb(239, 193, 85)",
     getComputedStyle(banana21Option).borderTopColor,
   );
   record(
@@ -184,12 +202,53 @@ const BROWSER_TEST = String.raw`
   click(bananaOption);
   await wait(80);
   record(
-    "switching back restores 512 and high",
+    "switching back restores 512 and minimal",
     !size512.hidden &&
       mediumButton.hidden &&
       $("thinkingLevelGroup")
-        .querySelector('[data-value="high"]')
+        .querySelector('[data-value="minimal"]')
         .classList.contains("is-selected"),
+  );
+  const hoverRule = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .find(
+      (rule) => rule.selectorText === ".model-option:hover:not(.is-disabled)",
+    );
+  record(
+    "model hover keeps a 1px border",
+    Boolean(hoverRule) && !hoverRule.style.boxShadow.includes("1px"),
+    hoverRule ? hoverRule.style.boxShadow : "missing",
+  );
+  record(
+    "prompt limit is 1000",
+    $("promptInput").maxLength === 1000 &&
+      $("promptCounter").textContent.includes("/ 1000"),
+    $("promptCounter").textContent,
+  );
+  $("promptInput").focus();
+  await wait(60);
+  const promptFieldStyle = getComputedStyle(
+    document.querySelector(".prompt-field"),
+  );
+  record(
+    "prompt focus matches the other inputs",
+    promptFieldStyle.borderTopWidth === "1px" &&
+      promptFieldStyle.boxShadow.includes("152, 185, 250"),
+    promptFieldStyle.boxShadow,
+  );
+  $("promptInput").blur();
+  await wait(40);
+  const toolbarButton = document.querySelector(".source-toolbar .tool-button");
+  const toolbarClear = document.querySelector(
+    ".source-toolbar .clear-sources-button",
+  );
+  record(
+    "source toolbar is 28px high",
+    Math.round(toolbarButton.getBoundingClientRect().height) === 28 &&
+      Math.round(toolbarClear.getBoundingClientRect().height) === 28,
+    Math.round(toolbarButton.getBoundingClientRect().height) +
+      "/" +
+      Math.round(toolbarClear.getBoundingClientRect().height),
   );
 
   B.sessions.create();
@@ -813,6 +872,18 @@ const BROWSER_TEST = String.raw`
   await wait(80);
   click($("managePresetsButton"));
   await wait(120);
+  record(
+    "preset header buttons are 28px high",
+    Math.round($("addPresetButton").getBoundingClientRect().height) === 28 &&
+      Math.round(
+        $("closePresetModalButton").getBoundingClientRect().height,
+      ) === 28,
+    Math.round($("addPresetButton").getBoundingClientRect().height) +
+      "/" +
+      Math.round(
+        $("closePresetModalButton").getBoundingClientRect().height,
+      ),
+  );
   const presetDelete = document.querySelector(
     '[data-preset-action="delete"]',
   );

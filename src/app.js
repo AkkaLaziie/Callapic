@@ -401,7 +401,7 @@
 
   function updatePromptCounter() {
     if (dom.promptCounter) {
-      dom.promptCounter.textContent = `${dom.promptInput.value.length} / 12000`;
+      dom.promptCounter.textContent = `${dom.promptInput.value.length} / ${constants.MAX_PROMPT_LENGTH}`;
     }
     if (dom.savePresetButton) {
       dom.savePresetButton.disabled = !dom.promptInput.value.trim();
@@ -987,10 +987,10 @@
     dom.settingTimeout.value = settings.timeoutMs || 180000;
     dom.settingCustomHeaders.value = settings.customHeaders || "{}";
     setSelectValue(dom.settingDefaultAspect, settings.aspectRatio || "auto");
-    setSelectValue(dom.settingDefaultSize, settings.imageSize || "1K");
+    setSelectValue(dom.settingDefaultSize, settings.imageSize || "512");
     setSelectValue(
       dom.settingDefaultThinking,
-      settings.thinkingLevel || "high",
+      settings.thinkingLevel || "minimal",
     );
     setSelectValue(
       dom.settingDefaultSummary,
@@ -1022,7 +1022,7 @@
   }
 
   function applyModelConstraints(def, options) {
-    const resetLevel = Boolean(options && options.resetLevel);
+    const resetDefaults = Boolean(options && options.resetDefaults);
     Array.from(dom.imageSizeGroup.querySelectorAll("[data-value]")).forEach(
       (button) => {
         button.hidden = !def.sizes.includes(button.dataset.value);
@@ -1035,10 +1035,10 @@
     );
     let size = getSegmentValue(
       dom.imageSizeGroup,
-      state.settings.imageSize || "1K",
+      state.settings.imageSize || def.defaultSize,
     );
-    if (!def.sizes.includes(size)) {
-      size = def.sizes.includes("1K") ? "1K" : def.sizes[0];
+    if (resetDefaults || !def.sizes.includes(size)) {
+      size = def.defaultSize;
       setSegmentValue(dom.imageSizeGroup, size);
     }
     state.settings.imageSize = size;
@@ -1046,7 +1046,7 @@
       dom.thinkingLevelGroup,
       state.settings.thinkingLevel || def.defaultThinking,
     );
-    if (resetLevel || !def.thinkingLevels.includes(level)) {
+    if (resetDefaults || !def.thinkingLevels.includes(level)) {
       level = def.defaultThinking;
       setSegmentValue(dom.thinkingLevelGroup, level);
     }
@@ -1056,6 +1056,12 @@
   function selectModel(modelId, options) {
     const def = getModelDef(modelId);
     if (def.disabled) return;
+    setModelSelection(def.id);
+    applyModelConstraints(def, options);
+  }
+
+  function setModelSelection(modelId) {
+    const def = getModelDef(modelId);
     state.settings.modelChoice = def.id;
     dom.modelOptions.forEach((option) => {
       const selected = option.dataset.model === def.id;
@@ -1063,14 +1069,14 @@
       const input = option.querySelector("input");
       if (input) input.checked = selected;
     });
-    applyModelConstraints(def, options);
+    return def;
   }
 
   function applySettingsToGenerate() {
     const settings = state.settings;
     setAspectRatio(settings.aspectRatio || "auto");
-    setSegmentValue(dom.imageSizeGroup, settings.imageSize || "1K");
-    setSegmentValue(dom.thinkingLevelGroup, settings.thinkingLevel || "high");
+    setSegmentValue(dom.imageSizeGroup, settings.imageSize || "512");
+    setSegmentValue(dom.thinkingLevelGroup, settings.thinkingLevel || "minimal");
     setSegmentValue(
       dom.thinkingSummariesGroup,
       settings.thinkingSummaries || "none",
@@ -1086,7 +1092,7 @@
     )
       ? settings.modelChoice
       : "banana";
-    selectModel(choice, { resetLevel: false });
+    selectModel(choice, { resetDefaults: false });
     updateModelCards();
   }
 
@@ -1102,11 +1108,11 @@
         constants.DEFAULT_SETTINGS.aspectRatio,
       imageSize: getSegmentValue(
         dom.imageSizeGroup,
-        state.settings.imageSize || "1K",
+        state.settings.imageSize || "512",
       ),
       thinkingLevel: getSegmentValue(
         dom.thinkingLevelGroup,
-        state.settings.thinkingLevel || "high",
+        state.settings.thinkingLevel || "minimal",
       ),
       thinkingSummaries: getSegmentValue(
         dom.thinkingSummariesGroup,
@@ -1246,8 +1252,8 @@
     const settings = snapshot || {};
     const parts = [];
     parts.push(settings.aspectRatio || "auto");
-    parts.push(settings.imageSize || "1K");
-    parts.push(settings.thinkingLevel || "high");
+    parts.push(settings.imageSize || "512");
+    parts.push(settings.thinkingLevel || "minimal");
     parts.push(
       (settings.thinkingSummaries || "none") === "auto"
         ? "思考展示"
@@ -1377,6 +1383,13 @@
 
   function applySettingsSnapshot(snapshot) {
     const settings = snapshot || {};
+    const model21Id =
+      state.settings.model21 || constants.DEFAULT_SETTINGS.model21;
+    const choice =
+      settings.modelChoice ||
+      (settings.model && settings.model === model21Id ? "banana21" : "banana");
+    const hasModel = Boolean(settings.modelChoice || settings.model);
+    const modelDef = hasModel ? setModelSelection(choice) : null;
     if (settings.aspectRatio) setAspectRatio(settings.aspectRatio);
     if (settings.imageSize) {
       state.settings.imageSize = settings.imageSize;
@@ -1411,6 +1424,7 @@
     if (typeof settings.autoPlace === "boolean") {
       dom.autoPlaceToggle.checked = settings.autoPlace;
     }
+    if (modelDef) applyModelConstraints(modelDef, { resetDefaults: false });
   }
 
   function syncActiveSessionContext() {
@@ -2397,6 +2411,7 @@
       );
       const settingsSnapshot = {
         model: settingsForRequest.model,
+        modelChoice: settingsForRequest.modelChoice,
         aspectRatio: settingsForRequest.aspectRatio,
         imageSize: settingsForRequest.imageSize,
         thinkingLevel: settingsForRequest.thinkingLevel,
@@ -2727,7 +2742,7 @@
       option.addEventListener("click", () => {
         const input = option.querySelector("input");
         if (input?.disabled) return;
-        selectModel(option.dataset.model, { resetLevel: true });
+        selectModel(option.dataset.model, { resetDefaults: true });
       });
     });
 
@@ -2830,8 +2845,8 @@
       constants.DEFAULT_SETTINGS.protocol,
     );
     fillSelect(dom.settingDefaultAspect, constants.ASPECT_RATIOS, "auto");
-    fillSelect(dom.settingDefaultSize, constants.IMAGE_SIZES, "1K");
-    fillSelect(dom.settingDefaultThinking, constants.THINKING_LEVELS, "high");
+    fillSelect(dom.settingDefaultSize, constants.IMAGE_SIZES, "512");
+    fillSelect(dom.settingDefaultThinking, constants.THINKING_LEVELS, "minimal");
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
     enhanceCustomSelects();
     renderAspectOptions();
@@ -2857,6 +2872,17 @@
     state.settings.protocol = state.settings.protocol || "gemini";
     state.settings.retryCount = constants.RETRY_COUNT;
     state.settings.retryDelayMs = constants.RETRY_DELAY_MS;
+    if (state.settings.paramsVersion !== 2) {
+      const initialModel = getModelDef(state.settings.modelChoice || "banana");
+      state.settings.paramsVersion = 2;
+      state.settings.imageSize = initialModel.defaultSize;
+      state.settings.thinkingLevel = initialModel.defaultThinking;
+      try {
+        await SettingsStore.save(state.settings);
+      } catch (error) {
+        console.error(error);
+      }
+    }
 
     renderSettingsForm();
     applySettingsToGenerate();
