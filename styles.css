@@ -1666,14 +1666,14 @@ svg {
 }
 
 .log-dock.is-expanded .log-resize-handle {
-  height: 6px;
+  height: 4px;
   opacity: 1;
   pointer-events: auto;
 }
 
 .log-resize-handle:hover,
 .log-dock.is-resizing .log-resize-handle {
-  background: rgba(127, 222, 255, 0.33);
+  background: rgba(79, 211, 255, 0.6);
 }
 
 .log-bar {
@@ -3270,10 +3270,6 @@ svg {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
-}
-
-#createModelButton {
-  font-weight: 400;
 }
 
 .model-modal-row {
