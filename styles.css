@@ -1460,7 +1460,7 @@ svg {
   color: var(--accent-ink);
   background: var(--accent);
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 500;
 }
 
 .primary-button:hover {
@@ -1484,6 +1484,7 @@ svg {
   flex: 0 1 84px;
   min-height: 38px;
   font-size: 12px;
+  font-weight: 750;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -3123,11 +3124,12 @@ svg {
 .confirm-actions .primary-button.is-danger {
   border: 1px solid rgba(255, 111, 114, 0.45);
   color: #ffffff;
-  background: #af3030;
+  background: #dc4446;
+  font-weight: 400;
 }
 
 .confirm-actions .primary-button.is-danger:hover {
-  background: #c23a3a;
+  background: #e25557;
 }
 
 /* ---------- Model management settings ---------- */
@@ -3199,7 +3201,7 @@ svg {
 }
 
 .model-modal {
-  width: min(360px, 100%);
+  width: min(380px, 100%);
 }
 
 .model-modal-body {
@@ -3268,6 +3270,16 @@ svg {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+}
+
+#createModelButton {
+  font-weight: 400;
+}
+
+.model-modal-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .undo-track {

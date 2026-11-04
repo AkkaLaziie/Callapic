@@ -260,7 +260,7 @@
                   <input id="settingModelId" type="text" />
                 </label>
                 <label class="field">
-                  <span>协议</span>
+                  <span>供应商</span>
                   <select id="settingProtocol"></select>
                 </label>
 
@@ -425,14 +425,16 @@
               <span>API Key</span>
               <input id="newModelApiKey" type="password" autocomplete="off" />
             </label>
-            <label class="field">
-              <span>模型 ID</span>
-              <input id="newModelId" type="text" placeholder="填写接口使用的模型 ID" />
-            </label>
-            <label class="field">
-              <span>协议</span>
-              <select id="newModelProtocol"></select>
-            </label>
+            <div class="model-modal-row">
+              <label class="field">
+                <span>模型 ID</span>
+                <input id="newModelId" type="text" placeholder="填写模型 ID" />
+              </label>
+              <label class="field">
+                <span>供应商</span>
+                <select id="newModelProtocol"></select>
+              </label>
+            </div>
             <div class="model-modal-actions">
               <button class="secondary-button" type="button" id="cancelModelButton">取消</button>
               <button class="primary-button" type="button" id="createModelButton">创建</button>

@@ -2579,7 +2579,7 @@
       return;
     }
     if (settings.protocol !== "gemini") {
-      showToast("OpenAI 协议暂未接入后端", "error");
+      showToast("OpenAI 供应商暂未接入后端", "error");
       return;
     }
     const button = dom.validateSettingsButton;

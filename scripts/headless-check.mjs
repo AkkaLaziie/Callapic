@@ -108,6 +108,11 @@ const BROWSER_TEST = String.raw`
     "width=" + Math.round($("generateButton").getBoundingClientRect().width),
   );
   record(
+    "generate keeps its heavier label",
+    getComputedStyle($("generateButton")).fontWeight === "750",
+    getComputedStyle($("generateButton")).fontWeight,
+  );
+  record(
     "generate min width is 55px",
     getComputedStyle($("generateButton")).minWidth === "55px",
     getComputedStyle($("generateButton")).minWidth,
@@ -960,6 +965,11 @@ const BROWSER_TEST = String.raw`
       getComputedStyle(document.querySelector(".settings-footer")).position !==
         "sticky",
   );
+  record(
+    "save button uses the lighter weight",
+    getComputedStyle($("saveSettingsButton")).fontWeight === "500",
+    getComputedStyle($("saveSettingsButton")).fontWeight,
+  );
   const footerEl = document.querySelector(".settings-footer");
   const advancedEl = document.querySelector(".settings-advanced");
   record(
@@ -982,10 +992,14 @@ const BROWSER_TEST = String.raw`
     ),
   ).map((node) => node.textContent.trim());
   record(
-    "model id precedes protocol",
+    "model id precedes supplier",
     settingsLabels.indexOf("模型 ID") >= 0 &&
-      settingsLabels.indexOf("模型 ID") < settingsLabels.indexOf("协议"),
+      settingsLabels.indexOf("模型 ID") < settingsLabels.indexOf("供应商"),
     settingsLabels.join(","),
+  );
+  record(
+    "settings renames protocol to supplier",
+    settingsLabels.includes("供应商") && !settingsLabels.includes("协议"),
   );
   record(
     "model settings grid has 20px bottom spacing",
@@ -1076,6 +1090,26 @@ const BROWSER_TEST = String.raw`
     "modal puts endpoint and key under the name",
     modalLabels.slice(0, 3).join(",") === "模型名称,接口地址,API Key",
     modalLabels.join(","),
+  );
+  record(
+    "modal puts model id and supplier on one row",
+    $("newModelId").closest(".model-modal-row") ===
+      $("newModelProtocol").closest(".model-modal-row") &&
+      Math.abs(
+        $("newModelId").closest(".field").getBoundingClientRect().top -
+          $("newModelProtocol").closest(".field").getBoundingClientRect().top,
+      ) < 2,
+  );
+  record(
+    "model modal max width is 380px",
+    Math.round(
+      document.querySelector(".model-modal").getBoundingClientRect().width,
+    ) <= 380,
+  );
+  record(
+    "create button keeps the lighter weight",
+    getComputedStyle($("createModelButton")).fontWeight === "400",
+    getComputedStyle($("createModelButton")).fontWeight,
   );
   const swatchBox = document
     .querySelector(".model-theme-picker")
@@ -1263,6 +1297,12 @@ const BROWSER_TEST = String.raw`
   click($("managePresetsButton"));
   await wait(120);
   record(
+    "preset apply uses the lighter weight",
+    getComputedStyle(
+      document.querySelector(".preset-item-actions .primary-button"),
+    ).fontWeight === "500",
+  );
+  record(
     "preset header buttons are 28px high",
     Math.round($("addPresetButton").getBoundingClientRect().height) === 28 &&
       Math.round(
@@ -1285,8 +1325,9 @@ const BROWSER_TEST = String.raw`
     "preset delete confirm is destructive",
     $("confirmModal").hidden === false &&
       deleteConfirm.classList.contains("is-danger") &&
-      deleteConfirmStyle.backgroundColor === "rgb(175, 48, 48)" &&
-      deleteConfirmStyle.color === "rgb(255, 255, 255)",
+      deleteConfirmStyle.backgroundColor === "rgb(220, 68, 70)" &&
+      deleteConfirmStyle.color === "rgb(255, 255, 255)" &&
+      deleteConfirmStyle.fontWeight === "400",
     deleteConfirmStyle.backgroundColor + " / " + deleteConfirmStyle.color,
   );
   click($("confirmNoButton"));
