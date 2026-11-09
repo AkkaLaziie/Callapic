@@ -113,7 +113,8 @@
     constructor() {
       let raw = "[]";
       try {
-        raw = localStorage.getItem(constants.STORAGE_KEYS.sessions) || "[]";
+        raw =
+          root.storage.local.getItem(constants.STORAGE_KEYS.sessions) || "[]";
       } catch (error) {
         raw = "[]";
       }
@@ -124,7 +125,9 @@
       try {
         state =
           utils.parseJson(
-            localStorage.getItem(constants.STORAGE_KEYS.sessionState) || "{}",
+            root.storage.local.getItem(
+              constants.STORAGE_KEYS.sessionState,
+            ) || "{}",
             {},
           ) || {};
       } catch (error) {
@@ -163,7 +166,7 @@
 
     saveSessions() {
       try {
-        localStorage.setItem(
+        root.storage.local.setItem(
           constants.STORAGE_KEYS.sessions,
           JSON.stringify(this.sessions),
         );
@@ -174,7 +177,7 @@
 
     saveState() {
       try {
-        localStorage.setItem(
+        root.storage.local.setItem(
           constants.STORAGE_KEYS.sessionState,
           JSON.stringify({
             generationMode: this.generationMode,

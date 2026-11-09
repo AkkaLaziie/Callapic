@@ -3,10 +3,10 @@
   "id": "com.local.laziie-studio",
   "name": "Laziie AI",
   "version": "0.1.5",
-  "main": "index.html",
+  "main": "host.html",
   "host": {
     "app": "PS",
-    "minVersion": "25.0.0",
+    "minVersion": "27.0.0",
     "data": {
       "apiVersion": 2
     }
@@ -45,6 +45,16 @@
       ]
     },
     "clipboard": "readAndWrite",
-    "localFileSystem": "plugin"
+    "localFileSystem": "plugin",
+    "webview": {
+      "allow": "yes",
+      "allowLocalRendering": "yes",
+      "domains": [
+        "https://generativelanguage.googleapis.com",
+        "https://*.googleapis.com",
+        "https://api.openai.com"
+      ],
+      "enableMessageBridge": "localOnly"
+    }
   }
 }

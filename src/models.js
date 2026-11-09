@@ -65,7 +65,7 @@
       let parsed = null;
       try {
         parsed = utils.parseJson(
-          localStorage.getItem(constants.STORAGE_KEYS.models) || "null",
+          root.storage.local.getItem(constants.STORAGE_KEYS.models) || "null",
           null,
         );
       } catch (error) {
@@ -110,7 +110,7 @@
 
     persist() {
       try {
-        localStorage.setItem(
+        root.storage.local.setItem(
           constants.STORAGE_KEYS.models,
           JSON.stringify({
             activeId: this.activeId,

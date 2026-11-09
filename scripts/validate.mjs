@@ -25,6 +25,7 @@ function readJson(relativePath) {
 
 const requiredFiles = [
   "manifest.json",
+  "host.html",
   "index.html",
   "styles.css",
   "src/constants.js",
@@ -37,6 +38,9 @@ const requiredFiles = [
   "src/models.js",
   "src/presets.js",
   "src/app.js",
+  "src/host-bridge.js",
+  "src/webview-bridge.js",
+  "src/webview-photoshop.js",
   "assets/eye.png",
   "assets/eye-hide.png",
   "scripts/validate.mjs",
@@ -58,15 +62,26 @@ if (manifest) {
   if (manifest.name !== "Laziie AI") {
     fail("manifest.json 的插件名必须为 Laziie AI");
   }
-  if (manifest.main !== "index.html") {
-    fail("manifest.json 的 main 必须指向 index.html");
+  if (manifest.main !== "host.html") {
+    fail("manifest.json 的 main 必须指向 host.html");
   }
   if (manifest.host?.app !== "PS") {
     fail("manifest.json 的 host.app 必须为 PS");
   }
+  if (manifest.host?.minVersion !== "27.0.0") {
+    fail("manifest.json 的 host.minVersion 必须为 27.0.0");
+  }
   const domains = manifest.requiredPermissions?.network?.domains || [];
   if (!domains.includes("https://generativelanguage.googleapis.com")) {
     fail("manifest.json 缺少 Gemini API 网络权限");
+  }
+  if (manifest.requiredPermissions?.webview?.allow !== "yes") {
+    fail("manifest.json 缺少 WebView 权限");
+  }
+  if (
+    manifest.requiredPermissions?.webview?.allowLocalRendering !== "yes"
+  ) {
+    fail("manifest.json 未允许 WebView 加载本地资源");
   }
 }
 

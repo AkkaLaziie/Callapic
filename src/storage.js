@@ -5,6 +5,11 @@
   const constants = root.constants;
   const utils = root.utils;
 
+  function getWebviewBridge() {
+    const bridge = root.webviewBridge;
+    return bridge && bridge.isWebView ? bridge : null;
+  }
+
   function getUxpStorage() {
     try {
       return require("uxp").storage;
@@ -14,6 +19,8 @@
   }
 
   async function secureGet(key) {
+    const bridge = getWebviewBridge();
+    if (bridge) return bridge.request("secure:get", { key });
     const storage = getUxpStorage();
     if (storage && storage.secureStorage) {
       try {
@@ -26,6 +33,11 @@
   }
 
   async function secureSet(key, value) {
+    const bridge = getWebviewBridge();
+    if (bridge) {
+      await bridge.request("secure:set", { key, value });
+      return;
+    }
     const storage = getUxpStorage();
     if (storage && storage.secureStorage) {
       try {
@@ -40,6 +52,11 @@
   }
 
   async function secureRemove(key) {
+    const bridge = getWebviewBridge();
+    if (bridge) {
+      await bridge.request("secure:remove", { key });
+      return;
+    }
     const storage = getUxpStorage();
     if (storage && storage.secureStorage) {
       try {
@@ -51,10 +68,46 @@
     localStorage.removeItem(key);
   }
 
+  const local = {
+    getItem(key) {
+      const bridge = getWebviewBridge();
+      return bridge
+        ? bridge.localStore.getItem(key)
+        : localStorage.getItem(String(key));
+    },
+
+    setItem(key, value) {
+      const bridge = getWebviewBridge();
+      if (bridge) {
+        bridge.localStore.setItem(key, value);
+      } else {
+        localStorage.setItem(String(key), String(value));
+      }
+    },
+
+    removeItem(key) {
+      const bridge = getWebviewBridge();
+      if (bridge) {
+        bridge.localStore.removeItem(key);
+      } else {
+        localStorage.removeItem(String(key));
+      }
+    },
+
+    clear() {
+      const bridge = getWebviewBridge();
+      if (bridge) {
+        bridge.localStore.clear();
+      } else {
+        localStorage.clear();
+      }
+    },
+  };
+
   const SettingsStore = {
     async load() {
       const saved = utils.parseJson(
-        localStorage.getItem(constants.STORAGE_KEYS.settings) || "{}",
+        local.getItem(constants.STORAGE_KEYS.settings) || "{}",
         {},
       );
       const apiKey =
@@ -65,7 +118,7 @@
     async save(settings) {
       const serializable = Object.assign({}, settings);
       delete serializable.apiKey;
-      localStorage.setItem(
+      local.setItem(
         constants.STORAGE_KEYS.settings,
         JSON.stringify(serializable),
       );
@@ -78,6 +131,7 @@
   };
 
   root.storage = {
+    local,
     getUxpStorage,
     secureGet,
     secureSet,

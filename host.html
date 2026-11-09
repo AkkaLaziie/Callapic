@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Laziie AI Host</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #141719;
+      }
+
+      #pluginWebview {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #141719;
+      }
+    </style>
+  </head>
+  <body>
+    <webview
+      id="pluginWebview"
+      width="100%"
+      height="100%"
+      src="plugin:/index.html"
+      uxpAllowInspector="true"
+    ></webview>
+
+    <script src="src/constants.js"></script>
+    <script src="src/utils.js"></script>
+    <script src="src/storage.js"></script>
+    <script src="src/logger.js"></script>
+    <script src="src/photoshop.js"></script>
+    <script src="src/host-bridge.js"></script>
+  </body>
+</html>

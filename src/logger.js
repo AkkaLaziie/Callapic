@@ -10,7 +10,7 @@
   class Logger {
     constructor() {
       this.entries = utils.parseJson(
-        localStorage.getItem(constants.STORAGE_KEYS.logs) || "[]",
+        root.storage.local.getItem(constants.STORAGE_KEYS.logs) || "[]",
         [],
       );
       this.fileQueue = Promise.resolve();
@@ -50,7 +50,7 @@
       this.entries.push(entry);
       this.entries = this.entries.slice(-MAX_MEMORY_ENTRIES);
       try {
-        localStorage.setItem(
+        root.storage.local.setItem(
           constants.STORAGE_KEYS.logs,
           JSON.stringify(this.entries),
         );
@@ -97,7 +97,7 @@
 
     clear() {
       this.entries = [];
-      localStorage.removeItem(constants.STORAGE_KEYS.logs);
+      root.storage.local.removeItem(constants.STORAGE_KEYS.logs);
       this.notify();
       return this.clearFile();
     }

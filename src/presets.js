@@ -20,7 +20,8 @@
     constructor() {
       let raw = "{}";
       try {
-        raw = localStorage.getItem(constants.STORAGE_KEYS.presets) || "{}";
+        raw =
+          root.storage.local.getItem(constants.STORAGE_KEYS.presets) || "{}";
       } catch (error) {
         raw = "{}";
       }
@@ -62,7 +63,7 @@
 
     persist() {
       try {
-        localStorage.setItem(
+        root.storage.local.setItem(
           constants.STORAGE_KEYS.presets,
           JSON.stringify({
             builtin: this.overrides,
