@@ -181,7 +181,275 @@
     return union;
   }
 
+  function encodedImageToBase64(encoded) {
+    if (typeof encoded === "string") {
+      return utils.stripDataUrlPrefix(encoded).base64;
+    }
+    if (encoded instanceof ArrayBuffer) {
+      return utils.arrayBufferToBase64(encoded);
+    }
+    if (ArrayBuffer.isView(encoded)) {
+      const buffer = encoded.buffer.slice(
+        encoded.byteOffset,
+        encoded.byteOffset + encoded.byteLength,
+      );
+      return utils.arrayBufferToBase64(buffer);
+    }
+    if (encoded?.buffer instanceof ArrayBuffer) {
+      return utils.arrayBufferToBase64(encoded.buffer);
+    }
+    throw new Error("Photoshop 未返回可识别的图片数据");
+  }
+
+  async function capturePixels(documentId, options) {
+    const { imaging } = getPhotoshop();
+    const settings = options || {};
+    const request = {
+      documentID: documentId,
+      componentSize: 8,
+      colorSpace: "RGB",
+      applyAlpha: true,
+    };
+    if (settings.layerId) request.layerID = settings.layerId;
+    if (settings.sourceBounds) request.sourceBounds = settings.sourceBounds;
+
+    const image = await imaging.getPixels(request);
+    try {
+      const encoded = await imaging.encodeImageData({
+        imageData: image.imageData,
+        base64: true,
+      });
+      return {
+        base64: encodedImageToBase64(encoded),
+        width: Math.round(image.width || 0),
+        height: Math.round(image.height || 0),
+      };
+    } finally {
+      try {
+        image.imageData?.dispose?.();
+      } catch (error) {
+        await logger.warn("释放 Photoshop 像素缓存失败", {
+          message: error.message || String(error),
+        });
+      }
+    }
+  }
+
+  async function sourceFromPixelCapture(capture, label, metadata) {
+    let width = capture.width;
+    let height = capture.height;
+    if (!width || !height) {
+      const dimensions = await utils.getImageDimensions(
+        capture.base64,
+        "image/png",
+      );
+      width = dimensions.width;
+      height = dimensions.height;
+    }
+    return Object.assign(
+      {
+        id: utils.uid("source"),
+        kind: metadata?.kind || "file",
+        label: label || "参考图",
+        slotName: metadata?.slotName || "",
+        mimeType: "image/png",
+        base64: capture.base64,
+        width,
+        height,
+        createdAt: Date.now(),
+      },
+      metadata || {},
+    );
+  }
+
+  async function saveSelectionChannel(documentId, channelName) {
+    await executeModal("Laziie AI: 准备选区", async () => {
+      const active = ensureDocument();
+      if (active.id !== documentId) {
+        throw new Error("活动文档已发生变化，请重新获取选区");
+      }
+      if (!active.selection?.bounds) {
+        throw new Error("活动选区已消失，请重新选择");
+      }
+      await active.selection.save(channelName);
+    });
+  }
+
   async function captureCurrentDocument() {
+    const document = ensureDocument();
+    const documentId = document.id;
+    const documentName = document.name;
+    try {
+      const capture = await capturePixels(documentId);
+      const source = await sourceFromPixelCapture(capture, "当前文档", {
+        kind: "document",
+        documentId,
+        documentName,
+      });
+      await logger.info("已获取当前文档作为参考图", {
+        documentId,
+        documentName,
+        width: source.width,
+        height: source.height,
+      });
+      return source;
+    } catch (error) {
+      await logger.warn("快速获取当前文档失败，使用兼容流程", {
+        message: error.message || String(error),
+      });
+      return captureCurrentDocumentFallback();
+    }
+  }
+
+  async function captureSelection() {
+    const original = ensureDocument();
+    const initialBounds = original.selection?.bounds;
+    if (!initialBounds) throw new Error("当前没有活动选区");
+    const documentId = original.id;
+    const documentName = original.name;
+    const clippedBounds = utils.clampSelectionBounds(
+      initialBounds,
+      original.width,
+      original.height,
+    );
+    if (
+      !clippedBounds ||
+      clippedBounds.right <= clippedBounds.left ||
+      clippedBounds.bottom <= clippedBounds.top
+    ) {
+      throw new Error("选区超出画布或尺寸无效");
+    }
+
+    try {
+      const capture = await capturePixels(documentId, {
+        sourceBounds: clippedBounds,
+      });
+      const selectionChannelName = `Laziie Temp Selection ${Date.now()}`;
+      let channelSaved = false;
+      try {
+        await saveSelectionChannel(documentId, selectionChannelName);
+        channelSaved = true;
+      } catch (error) {
+        await logger.warn("选区形状保存失败，将使用矩形选区", {
+          message: error.message || String(error),
+        });
+      }
+      const source = await sourceFromPixelCapture(capture, "选区", {
+        kind: "selection",
+        documentId,
+        documentName,
+        selectionBounds: clippedBounds,
+        selectionChannelName: channelSaved ? selectionChannelName : "",
+      });
+      await logger.info("已获取选区作为参考图", {
+        documentId,
+        bounds: clippedBounds,
+        width: source.width,
+        height: source.height,
+      });
+      return source;
+    } catch (error) {
+      await logger.warn("快速获取选区失败，使用兼容流程", {
+        message: error.message || String(error),
+      });
+      return captureSelectionFallback();
+    }
+  }
+
+  async function captureSelectedLayers() {
+    const original = ensureDocument();
+    const selectedLayers = Array.from(original.activeLayers || []);
+    if (!selectedLayers.length) {
+      throw new Error("当前没有选中图层");
+    }
+    const documentId = original.id;
+    const documentName = original.name;
+    const layerNames = selectedLayers.map((layer) => layer.name);
+    const union = unionBounds(selectedLayers);
+    const clippedBounds = utils.clampSelectionBounds(
+      union,
+      original.width,
+      original.height,
+    );
+
+    try {
+      const sourceBounds =
+        clippedBounds &&
+        clippedBounds.right > clippedBounds.left &&
+        clippedBounds.bottom > clippedBounds.top
+          ? clippedBounds
+          : undefined;
+      if (selectedLayers.length > 1) {
+        const layerParts = [];
+        for (const layer of Array.from(selectedLayers).reverse()) {
+          const capture = await capturePixels(documentId, {
+            layerId: layer.id,
+            sourceBounds,
+          });
+          layerParts.push({
+            base64: capture.base64,
+            width: capture.width,
+            height: capture.height,
+            label: layer.name,
+          });
+        }
+        const source = {
+          id: utils.uid("source"),
+          kind: "layer",
+          label: layerNames.join(" + "),
+          slotName: "",
+          mimeType: "image/png",
+          base64: "",
+          width: sourceBounds
+            ? sourceBounds.right - sourceBounds.left
+            : original.width,
+          height: sourceBounds
+            ? sourceBounds.bottom - sourceBounds.top
+            : original.height,
+          documentId,
+          documentName,
+          layerNames,
+          layerParts,
+          createdAt: Date.now(),
+        };
+        await logger.info("已获取选中图层作为参考图", {
+          documentId,
+          layerNames,
+          width: source.width,
+          height: source.height,
+        });
+        return source;
+      }
+      const capture = await capturePixels(documentId, {
+        layerId: selectedLayers[0].id,
+        sourceBounds,
+      });
+      const source = await sourceFromPixelCapture(
+        capture,
+        layerNames.join(" + "),
+        {
+          kind: "layer",
+          documentId,
+          documentName,
+          layerNames,
+        },
+      );
+      await logger.info("已获取选中图层作为参考图", {
+        documentId,
+        layerNames,
+        width: source.width,
+        height: source.height,
+      });
+      return source;
+    } catch (error) {
+      await logger.warn("快速获取图层失败，使用兼容流程", {
+        message: error.message || String(error),
+      });
+      return captureSelectedLayersFallback();
+    }
+  }
+
+  async function captureCurrentDocumentFallback() {
     const doc = ensureDocument();
     const documentId = doc.id;
     const documentName = doc.name;
@@ -209,7 +477,7 @@
     return source;
   }
 
-  async function captureSelection() {
+  async function captureSelectionFallback() {
     const original = ensureDocument();
     const initialBounds = original.selection?.bounds;
     if (!initialBounds) throw new Error("当前没有活动选区");
@@ -271,7 +539,7 @@
     return source;
   }
 
-  async function captureSelectedLayers() {
+  async function captureSelectedLayersFallback() {
     const original = ensureDocument();
     const selectedLayers = Array.from(original.activeLayers || []);
     if (!selectedLayers.length) {
@@ -428,13 +696,13 @@
       });
       if (!selection) return [];
       const files = Array.isArray(selection) ? selection : [selection];
-      for (const file of files) {
+      sources = await Promise.all(files.map(async (file) => {
         const buffer = await file.read({ format: storage.formats.binary });
         const base64 = utils.arrayBufferToBase64(buffer);
         let mimeType = mimeTypeFromName(file.name);
         mimeType = utils.detectImageMime(base64, mimeType);
         const dimensions = await utils.getImageDimensions(base64, mimeType);
-        sources.push({
+        return {
           id: utils.uid("source"),
           kind: "file",
           label: file.name || "本地图片",
@@ -444,8 +712,8 @@
           width: dimensions.width,
           height: dimensions.height,
           createdAt: Date.now(),
-        });
-      }
+        };
+      }));
     }
     if (sources.length) {
       await logger.info("已添加本地参考图", {

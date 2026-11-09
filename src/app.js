@@ -20,9 +20,9 @@
   let activeCustomSelect = null;
 
   const EYE_OPEN_ICON =
-    '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 12s3.1-5 8.5-5 8.5 5 8.5 5-3.1 5-8.5 5-8.5-5-8.5-5Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.4" stroke="currentColor" stroke-width="1.5"/></svg>';
+    '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.2 14.1c1.7-3.6 4.3-5.7 7.8-5.7s6.1 2.1 7.8 5.7" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="12" cy="13.2" r="3.15" stroke="currentColor" stroke-width="1.65"/></svg>';
   const EYE_OFF_ICON =
-    '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5c2.1 2.2 4.8 3.4 8 3.4s5.9-1.2 8-3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m6.2 14.4-1.2 2M10 16.1l-.4 2.2M14 16.1l.4 2.2M17.8 14.4l1.2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10.5c1.8 2.6 4.1 3.9 7 3.9s5.2-1.3 7-3.9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="m7 13.1-1.2 2M12 14.4v2.3M17 13.1l1.2 2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>';
 
   const state = {
     settings: Object.assign({}, constants.DEFAULT_SETTINGS),
@@ -139,6 +139,7 @@
       "newModelProtocol",
       "newModelEndpoint",
       "newModelApiKey",
+      "toggleNewModelApiKey",
       "createModelButton",
       "cancelModelButton",
       "closeModelModalButton",
@@ -1143,7 +1144,7 @@
       dom.deleteModelButton.disabled = models.getAll().length <= 1;
     }
     renderModelTabs();
-    updateApiKeyToggle();
+    updateApiKeyToggle(dom.settingApiKey, dom.toggleApiKey);
   }
 
   function applyModelConstraints(model, options) {
@@ -2141,10 +2142,12 @@
       return;
     }
 
-    state.sourceLoading = kind;
+    state.sourceLoading = kind === "file" ? "" : kind;
     setBusy(true);
     renderSources();
+    if (kind !== "file") {
       await logger.info(`开始获取参考图：${sourceKindLabel(kind)}`);
+    }
 
     try {
       let added = [];
@@ -2615,6 +2618,8 @@
     dom.newModelTheme.value = "#98b9fa";
     dom.newModelThemePreview.style.background = "#98b9fa";
     dom.newModelApiKey.value = "";
+    dom.newModelApiKey.classList.add("is-masked");
+    updateApiKeyToggle(dom.newModelApiKey, dom.toggleNewModelApiKey);
     fillSelect(dom.newModelProtocol, protocolOptions(), "gemini");
     const protocol = gemini.getProtocolDefaults("gemini");
     dom.newModelEndpoint.value = protocol.defaultEndpoint || "";
@@ -2711,18 +2716,32 @@
     });
   }
 
-  function updateApiKeyToggle() {
-    const hidden = dom.settingApiKey.classList.contains("is-masked");
-    dom.toggleApiKey.innerHTML = hidden ? EYE_OFF_ICON : EYE_OPEN_ICON;
-    dom.toggleApiKey.setAttribute("aria-pressed", hidden ? "false" : "true");
+  function updateApiKeyToggle(input, button) {
+    const hidden = input.classList.contains("is-masked");
+    button.innerHTML = hidden ? EYE_OFF_ICON : EYE_OPEN_ICON;
+    button.setAttribute("aria-pressed", hidden ? "false" : "true");
     const label = hidden ? "显示 API Key" : "隐藏 API Key";
-    dom.toggleApiKey.title = label;
-    dom.toggleApiKey.setAttribute("aria-label", label);
+    button.title = label;
+    button.setAttribute("aria-label", label);
   }
 
-  function toggleApiKeyVisibility() {
-    dom.settingApiKey.classList.toggle("is-masked");
-    updateApiKeyToggle();
+  function toggleApiKeyVisibility(input, button) {
+    input.classList.toggle("is-masked");
+    updateApiKeyToggle(input, button);
+  }
+
+  function bindApiKeyToggle(input, button) {
+    const keepApiKeyFocus = (event) => {
+      event.preventDefault();
+    };
+    button.addEventListener("pointerdown", keepApiKeyFocus);
+    button.addEventListener("mousedown", keepApiKeyFocus);
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleApiKeyVisibility(input, button);
+    });
+    updateApiKeyToggle(input, button);
   }
 
   async function copyLogs() {
@@ -2922,16 +2941,8 @@
     dom.copyResultButton.addEventListener("click", copyResultImage);
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
-    const keepApiKeyFocus = (event) => {
-      event.preventDefault();
-    };
-    dom.toggleApiKey.addEventListener("pointerdown", keepApiKeyFocus);
-    dom.toggleApiKey.addEventListener("mousedown", keepApiKeyFocus);
-    dom.toggleApiKey.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleApiKeyVisibility();
-    });
+    bindApiKeyToggle(dom.settingApiKey, dom.toggleApiKey);
+    bindApiKeyToggle(dom.newModelApiKey, dom.toggleNewModelApiKey);
     dom.addModelButton.addEventListener("click", openModelModal);
     dom.deleteModelButton.addEventListener("click", deleteActiveModel);
     dom.newModelProtocol.addEventListener(

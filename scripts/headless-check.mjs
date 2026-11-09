@@ -268,7 +268,7 @@ const BROWSER_TEST = String.raw`
   record(
     "log drag handle hover uses cyan",
     Boolean(logHoverRule) &&
-      logHoverRule.style.background.includes("127, 222, 255"),
+      logHoverRule.style.background.includes("79, 211, 255"),
     logHoverRule ? logHoverRule.style.background : "missing",
   );
   record(
@@ -912,7 +912,7 @@ const BROWSER_TEST = String.raw`
   const hiddenIcon = apiToggle.innerHTML;
   record(
     "api key hidden shows the closed eye",
-    hiddenIcon.includes("<svg") && hiddenIcon.includes("m6.2 14.4"),
+    hiddenIcon.includes("<svg") && hiddenIcon.includes("M5 10.5"),
     hiddenIcon,
   );
   record(
@@ -932,7 +932,8 @@ const BROWSER_TEST = String.raw`
     apiInput.type === "text" &&
       !apiInput.classList.contains("is-masked") &&
       apiToggle.innerHTML.includes("<svg") &&
-      apiToggle.innerHTML.includes("<circle"),
+      apiToggle.innerHTML.includes("<circle") &&
+      apiToggle.innerHTML.includes("M4.2 14.1"),
     apiToggle.innerHTML,
   );
   record(
@@ -1104,7 +1105,28 @@ const BROWSER_TEST = String.raw`
   ).length;
   click($("addModelButton"));
   await wait(100);
-  record("add model modal opens", $("modelModal").hidden === false);
+  const modalKeyInput = $("newModelApiKey");
+  const modalKeyToggle = $("toggleNewModelApiKey");
+  modalKeyInput.value = "modal-key";
+  modalKeyInput.focus();
+  modalKeyInput.setSelectionRange(5, 5);
+  click(modalKeyToggle);
+  await wait(40);
+  const modalToggleKeepsFocus =
+    document.activeElement === modalKeyInput &&
+    modalKeyInput.selectionStart === 5 &&
+    !modalKeyInput.classList.contains("is-masked") &&
+    modalKeyToggle.innerHTML.includes("M4.2 14.1");
+  click(modalKeyToggle);
+  await wait(40);
+  record(
+    "add model modal opens",
+    $("modelModal").hidden === false &&
+      modalKeyInput.type === "text" &&
+      modalKeyInput.classList.contains("is-masked") &&
+      modalKeyToggle.innerHTML.includes("M5 10.5") &&
+      modalToggleKeepsFocus,
+  );
   const modalLabels = Array.from(
     document.querySelectorAll(".model-modal-body .field > span:first-child"),
   ).map((node) => node.textContent.trim());
@@ -1130,7 +1152,7 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "create button keeps the lighter weight",
-    getComputedStyle($("createModelButton")).fontWeight === "400",
+    getComputedStyle($("createModelButton")).fontWeight === "500",
     getComputedStyle($("createModelButton")).fontWeight,
   );
   const swatchBox = document

@@ -11,13 +11,41 @@
     return bridge.request(method, params);
   }
 
+  function loadDataImage(base64) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("无法合成选中图层"));
+      image.src = `data:image/png;base64,${base64}`;
+    });
+  }
+
+  async function combineLayerParts(source) {
+    if (!source?.layerParts?.length) return source;
+    const images = await Promise.all(
+      source.layerParts.map((part) => loadDataImage(part.base64)),
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(source.width || images[0].width));
+    canvas.height = Math.max(1, Math.round(source.height || images[0].height));
+    const context = canvas.getContext("2d");
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    images.forEach((image) => {
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    });
+    return Object.assign({}, source, {
+      base64: canvas.toDataURL("image/png").split(",")[1],
+      layerParts: undefined,
+    });
+  }
+
   root.photoshop = {
     getPhotoshop() {
       return null;
     },
 
     captureSource(kind) {
-      return call("photoshop:captureSource", { kind });
+      return call("photoshop:captureSource", { kind }).then(combineLayerParts);
     },
 
     pickLocalImages() {
