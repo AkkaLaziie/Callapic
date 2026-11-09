@@ -41,8 +41,6 @@ const requiredFiles = [
   "src/host-bridge.js",
   "src/webview-bridge.js",
   "src/webview-photoshop.js",
-  "assets/eye.png",
-  "assets/eye-hide.png",
   "scripts/validate.mjs",
 ];
 

@@ -912,15 +912,35 @@ const BROWSER_TEST = String.raw`
   const hiddenIcon = apiToggle.innerHTML;
   record(
     "api key hidden shows the closed eye",
-    hiddenIcon.includes("assets/eye-hide.png"),
+    hiddenIcon.includes("<svg") && hiddenIcon.includes("m6.2 14.4"),
     hiddenIcon,
   );
+  record(
+    "api key uses a masked text field",
+    apiInput.type === "text" &&
+      apiInput.classList.contains("is-masked") &&
+      getComputedStyle(apiInput).webkitTextSecurity === "disc",
+    apiInput.type + "/" + getComputedStyle(apiInput).webkitTextSecurity,
+  );
+  apiInput.value = "test-key";
+  apiInput.focus();
+  apiInput.setSelectionRange(3, 3);
   click(apiToggle);
   await wait(60);
   record(
     "api key visible shows the open eye",
-    apiInput.type === "text" && apiToggle.innerHTML.includes("assets/eye.png"),
+    apiInput.type === "text" &&
+      !apiInput.classList.contains("is-masked") &&
+      apiToggle.innerHTML.includes("<svg") &&
+      apiToggle.innerHTML.includes("<circle"),
     apiToggle.innerHTML,
+  );
+  record(
+    "api key toggle keeps the text caret in place",
+    document.activeElement === apiInput && apiInput.selectionStart === 3,
+    document.activeElement === apiInput
+      ? String(apiInput.selectionStart)
+      : "focus lost",
   );
   record(
     "api key toggle label follows the state",
@@ -931,7 +951,9 @@ const BROWSER_TEST = String.raw`
   await wait(60);
   record(
     "api key hides again",
-    apiInput.type === "password" && apiToggle.innerHTML === hiddenIcon,
+    apiInput.type === "text" &&
+      apiInput.classList.contains("is-masked") &&
+      apiToggle.innerHTML === hiddenIcon,
   );
   record(
     "settings shows only the active model id",
@@ -1602,7 +1624,11 @@ async function main() {
         document.querySelector('[data-view=\"settings\"]').click();
         await new Promise((r) => setTimeout(r, 200));
         const toggle = document.getElementById("toggleApiKey");
-        if (document.getElementById("settingApiKey").type === "password") {
+        if (
+          document
+            .getElementById("settingApiKey")
+            .classList.contains("is-masked")
+        ) {
           toggle.click();
         }
         await new Promise((r) => setTimeout(r, 200));

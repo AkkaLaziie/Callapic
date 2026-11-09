@@ -1092,6 +1092,10 @@ svg {
   padding-right: 36px;
 }
 
+.api-key-value.is-masked {
+  -webkit-text-security: disc;
+}
+
 .api-key-toggle {
   position: absolute;
   top: 50%;
@@ -1120,17 +1124,10 @@ svg {
   height: 16px;
 }
 
-.api-key-icon {
-  display: block;
+.api-key-toggle .api-key-icon {
   width: 17px;
   height: 17px;
-  object-fit: contain;
   opacity: 0.82;
-  filter: invert(1);
-}
-
-.api-key-toggle:hover .api-key-icon {
-  opacity: 1;
 }
 
 .switch-row {

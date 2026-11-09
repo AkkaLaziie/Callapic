@@ -192,14 +192,7 @@
       if (active.id !== documentId) {
         throw new Error("活动文档已发生变化，请重新添加参考图");
       }
-      let duplicate = null;
-      try {
-        duplicate = await active.duplicate("Laziie AI Current Document");
-        await clearDocumentSelection(duplicate);
-        await saveDocumentAsPng(duplicate, file);
-      } finally {
-        if (duplicate) await closeWithoutSaving(duplicate);
-      }
+      await saveDocumentAsPng(active, file);
     });
 
     const source = await imageResultFromFile(file, "当前文档", {
@@ -236,17 +229,6 @@
     }
 
     const selectionChannelName = `Laziie Temp Selection ${Date.now()}`;
-    await executeModal("Laziie AI: 保存选区形状", async () => {
-      const active = ensureDocument();
-      if (active.id !== documentId) {
-        throw new Error("活动文档已发生变化，请重新获取选区");
-      }
-      if (!active.selection?.bounds) {
-        throw new Error("活动选区已消失，请重新选择");
-      }
-      await active.selection.save(selectionChannelName);
-    });
-
     const file = await createTempFile("laziie-selection", "png");
     try {
       await executeModal("Laziie AI: 获取选区", async () => {
@@ -254,6 +236,10 @@
         if (active.id !== documentId) {
           throw new Error("活动文档已发生变化，请重新获取选区");
         }
+        if (!active.selection?.bounds) {
+          throw new Error("活动选区已消失，请重新选择");
+        }
+        await active.selection.save(selectionChannelName);
         let duplicate = null;
         try {
           duplicate = await active.duplicate("Laziie AI Selection");
@@ -718,25 +704,23 @@
         selectedLayers: [],
       };
     }
-    return executeModal("Laziie AI: 读取文档状态", async () => {
-      const active = app.activeDocument;
-      const selection = active.selection?.bounds || null;
-      return {
-        hasDocument: true,
-        documentId: active.id,
-        name: active.name,
-        width: active.width,
-        height: active.height,
-        resolution: active.resolution,
-        hasSelection: Boolean(selection),
-        selectionBounds: selection,
-        selectedLayers: Array.from(active.activeLayers || []).map((layer) => ({
-          id: layer.id,
-          name: layer.name,
-          kind: layer.kind,
-        })),
-      };
-    });
+    const active = app.activeDocument;
+    const selection = active.selection?.bounds || null;
+    return {
+      hasDocument: true,
+      documentId: active.id,
+      name: active.name,
+      width: active.width,
+      height: active.height,
+      resolution: active.resolution,
+      hasSelection: Boolean(selection),
+      selectionBounds: selection,
+      selectedLayers: Array.from(active.activeLayers || []).map((layer) => ({
+        id: layer.id,
+        name: layer.name,
+        kind: layer.kind,
+      })),
+    };
   }
 
   root.photoshop = {

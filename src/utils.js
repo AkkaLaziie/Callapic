@@ -138,15 +138,176 @@
     return fallback || "image/png";
   }
 
+  function readUint16BE(bytes, offset) {
+    return (bytes[offset] << 8) | bytes[offset + 1];
+  }
+
+  function readUint16LE(bytes, offset) {
+    return bytes[offset] | (bytes[offset + 1] << 8);
+  }
+
+  function readUint24LE(bytes, offset) {
+    return (
+      bytes[offset] |
+      (bytes[offset + 1] << 8) |
+      (bytes[offset + 2] << 16)
+    );
+  }
+
+  function readUint32BE(bytes, offset) {
+    return (
+      bytes[offset] * 0x1000000 +
+      (bytes[offset + 1] << 16) +
+      (bytes[offset + 2] << 8) +
+      bytes[offset + 3]
+    );
+  }
+
+  function ascii(bytes, offset, length) {
+    return String.fromCharCode(...bytes.subarray(offset, offset + length));
+  }
+
+  function readPngDimensions(bytes) {
+    if (
+      bytes.length < 24 ||
+      bytes[0] !== 0x89 ||
+      ascii(bytes, 1, 3) !== "PNG" ||
+      bytes[4] !== 0x0d ||
+      bytes[5] !== 0x0a ||
+      bytes[6] !== 0x1a ||
+      bytes[7] !== 0x0a
+    ) {
+      return null;
+    }
+    return {
+      width: readUint32BE(bytes, 16),
+      height: readUint32BE(bytes, 20),
+    };
+  }
+
+  function readJpegDimensions(bytes) {
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+      return null;
+    }
+    const startOfFrameMarkers = new Set([
+      0xc0,
+      0xc1,
+      0xc2,
+      0xc3,
+      0xc5,
+      0xc6,
+      0xc7,
+      0xc9,
+      0xca,
+      0xcb,
+      0xcd,
+      0xce,
+      0xcf,
+    ]);
+    let offset = 2;
+    while (offset + 8 < bytes.length) {
+      if (bytes[offset] !== 0xff) {
+        offset += 1;
+        continue;
+      }
+      while (bytes[offset] === 0xff) offset += 1;
+      const marker = bytes[offset];
+      offset += 1;
+      if (
+        marker === 0x01 ||
+        marker === 0xd8 ||
+        (marker >= 0xd0 && marker <= 0xd7)
+      ) {
+        continue;
+      }
+      if (marker === 0xd9 || offset + 2 > bytes.length) break;
+      const segmentLength = readUint16BE(bytes, offset);
+      if (segmentLength < 2) break;
+      if (
+        startOfFrameMarkers.has(marker) &&
+        offset + 7 < bytes.length
+      ) {
+        return {
+          height: readUint16BE(bytes, offset + 3),
+          width: readUint16BE(bytes, offset + 5),
+        };
+      }
+      offset += segmentLength;
+    }
+    return null;
+  }
+
+  function readWebpDimensions(bytes) {
+    if (
+      bytes.length < 30 ||
+      ascii(bytes, 0, 4) !== "RIFF" ||
+      ascii(bytes, 8, 4) !== "WEBP"
+    ) {
+      return null;
+    }
+    const chunkType = ascii(bytes, 12, 4);
+    if (chunkType === "VP8X") {
+      return {
+        width: readUint24LE(bytes, 24) + 1,
+        height: readUint24LE(bytes, 27) + 1,
+      };
+    }
+    if (chunkType === "VP8L" && bytes[20] === 0x2f) {
+      const width =
+        1 + (bytes[21] | ((bytes[22] & 0x3f) << 8));
+      const height =
+        1 +
+        ((bytes[22] >> 6) |
+          (bytes[23] << 2) |
+          ((bytes[24] & 0x0f) << 10));
+      return { width, height };
+    }
+    if (
+      chunkType === "VP8 " &&
+      bytes[23] === 0x9d &&
+      bytes[24] === 0x01 &&
+      bytes[25] === 0x2a
+    ) {
+      return {
+        width: readUint16LE(bytes, 26) & 0x3fff,
+        height: readUint16LE(bytes, 28) & 0x3fff,
+      };
+    }
+    return null;
+  }
+
   function getImageDimensions(base64, mimeType) {
+    try {
+      const bytes = base64ToUint8Array(base64);
+      const dimensions =
+        readPngDimensions(bytes) ||
+        readJpegDimensions(bytes) ||
+        readWebpDimensions(bytes);
+      if (dimensions?.width && dimensions?.height) {
+        return Promise.resolve(dimensions);
+      }
+    } catch (error) {
+      // Fall back to the browser image decoder for supported WebView inputs.
+    }
+    if (typeof Image !== "function") {
+      return Promise.resolve({ width: 0, height: 0 });
+    }
     return new Promise((resolve) => {
+      let settled = false;
+      const finish = (dimensions) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(dimensions);
+      };
       const image = new Image();
+      const timer = setTimeout(() => finish({ width: 0, height: 0 }), 1200);
       image.onload = () =>
-        resolve({
-          width: image.naturalWidth || image.width,
-          height: image.naturalHeight || image.height,
+        finish({
+          width: image.naturalWidth || image.width || 0,
+          height: image.naturalHeight || image.height || 0,
         });
-      image.onerror = () => resolve({ width: 0, height: 0 });
+      image.onerror = () => finish({ width: 0, height: 0 });
       image.src = `data:${mimeType || "image/png"};base64,${base64}`;
     });
   }

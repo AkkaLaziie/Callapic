@@ -45,7 +45,7 @@
       ]
     },
     "clipboard": "readAndWrite",
-    "localFileSystem": "plugin",
+    "localFileSystem": "fullAccess",
     "webview": {
       "allow": "yes",
       "allowLocalRendering": "yes",

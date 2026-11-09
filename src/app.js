@@ -20,9 +20,9 @@
   let activeCustomSelect = null;
 
   const EYE_OPEN_ICON =
-    '<img class="api-key-icon" src="assets/eye.png" alt="" draggable="false" />';
+    '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 12s3.1-5 8.5-5 8.5 5 8.5 5-3.1 5-8.5 5-8.5-5-8.5-5Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.4" stroke="currentColor" stroke-width="1.5"/></svg>';
   const EYE_OFF_ICON =
-    '<img class="api-key-icon" src="assets/eye-hide.png" alt="" draggable="false" />';
+    '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5c2.1 2.2 4.8 3.4 8 3.4s5.9-1.2 8-3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m6.2 14.4-1.2 2M10 16.1l-.4 2.2M14 16.1l.4 2.2M17.8 14.4l1.2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 
   const state = {
     settings: Object.assign({}, constants.DEFAULT_SETTINGS),
@@ -2712,16 +2712,16 @@
   }
 
   function updateApiKeyToggle() {
-    const hidden = dom.settingApiKey.type === "password";
+    const hidden = dom.settingApiKey.classList.contains("is-masked");
     dom.toggleApiKey.innerHTML = hidden ? EYE_OFF_ICON : EYE_OPEN_ICON;
+    dom.toggleApiKey.setAttribute("aria-pressed", hidden ? "false" : "true");
     const label = hidden ? "显示 API Key" : "隐藏 API Key";
     dom.toggleApiKey.title = label;
     dom.toggleApiKey.setAttribute("aria-label", label);
   }
 
   function toggleApiKeyVisibility() {
-    const hidden = dom.settingApiKey.type === "password";
-    dom.settingApiKey.type = hidden ? "text" : "password";
+    dom.settingApiKey.classList.toggle("is-masked");
     updateApiKeyToggle();
   }
 
@@ -2922,7 +2922,16 @@
     dom.copyResultButton.addEventListener("click", copyResultImage);
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
-    dom.toggleApiKey.addEventListener("click", toggleApiKeyVisibility);
+    const keepApiKeyFocus = (event) => {
+      event.preventDefault();
+    };
+    dom.toggleApiKey.addEventListener("pointerdown", keepApiKeyFocus);
+    dom.toggleApiKey.addEventListener("mousedown", keepApiKeyFocus);
+    dom.toggleApiKey.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleApiKeyVisibility();
+    });
     dom.addModelButton.addEventListener("click", openModelModal);
     dom.deleteModelButton.addEventListener("click", deleteActiveModel);
     dom.newModelProtocol.addEventListener(

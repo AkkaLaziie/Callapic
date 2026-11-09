@@ -29,12 +29,19 @@
       }, timeoutMs || 60000);
       pending.set(id, { resolve, reject, timer });
       try {
-        host.postMessage({
-          type: "laziie:rpc",
-          id,
-          method,
-          params: params || {},
-        });
+        const payload = JSON.stringify(params || {});
+        const chunkSize = 64 * 1024;
+        const total = Math.max(1, Math.ceil(payload.length / chunkSize));
+        for (let index = 0; index < total; index += 1) {
+          host.postMessage({
+            type: "laziie:request-chunk",
+            id,
+            method,
+            index,
+            total,
+            chunk: payload.slice(index * chunkSize, (index + 1) * chunkSize),
+          });
+        }
       } catch (error) {
         clearTimeout(timer);
         pending.delete(id);
@@ -45,9 +52,33 @@
 
   window.addEventListener("message", (event) => {
     const data = parseMessageData(event.data);
-    if (!data || data.type !== "laziie:rpc-result" || !data.id) return;
+    if (!data || !data.id) return;
     const entry = pending.get(data.id);
     if (!entry) return;
+    if (data.type === "laziie:rpc-chunk") {
+      if (!entry.chunks) {
+        entry.chunks = new Array(data.total);
+        entry.received = 0;
+      }
+      if (typeof entry.chunks[data.index] !== "string") entry.received += 1;
+      entry.chunks[data.index] = data.chunk;
+      if (entry.received < data.total) return;
+      pending.delete(data.id);
+      clearTimeout(entry.timer);
+      let result = null;
+      try {
+        result = JSON.parse(entry.chunks.join(""));
+      } catch (error) {
+        entry.reject(error);
+        return;
+      }
+      if (data.ok) entry.resolve(result);
+      else {
+        entry.reject(new Error(data.error || "WebView bridge request failed"));
+      }
+      return;
+    }
+    if (data.type !== "laziie:rpc-result") return;
     pending.delete(data.id);
     clearTimeout(entry.timer);
     if (data.ok) entry.resolve(data.result);
