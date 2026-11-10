@@ -69,6 +69,9 @@ if (manifest) {
   if (manifest.host?.minVersion !== "27.0.0") {
     fail("manifest.json 的 host.minVersion 必须为 27.0.0");
   }
+  if (manifest.version !== packageJson?.version) {
+    fail("manifest.json 与 package.json 的版本号必须一致");
+  }
   const domains = manifest.requiredPermissions?.network?.domains || [];
   if (!domains.includes("https://generativelanguage.googleapis.com")) {
     fail("manifest.json 缺少 Gemini API 网络权限");

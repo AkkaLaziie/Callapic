@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.1.5",
-    $("appVersion").textContent.trim() === "v0.1.5",
+    "version is v0.1.7",
+    $("appVersion").textContent.trim() === "v0.1.7",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.1.5",
+    B.constants.VERSION === "0.1.7",
     B.constants.VERSION,
   );
   record(
@@ -1249,28 +1249,47 @@ const BROWSER_TEST = String.raw`
     document.querySelectorAll("#modelTabs .model-tab").length === modelsBefore,
   );
 
+  click(document.querySelector('[data-model-tab="banana21"]'));
+  await wait(120);
+  const generationBeforeSave = B.models.getActive();
+  const settingsBeforeSave = B.models.getSettingsActive();
   $("settingApiKey").value = "test-key";
   click($("saveSettingsButton"));
   await wait(300);
-  const savedModel = B.models.getActive();
+  const savedModel = B.models.getSettingsActive();
+  const generationAfterSave = B.models.getActive();
   record(
-    "save persists the active model settings",
-    savedModel.modelId === "gemini-3.1-flash-image" &&
-      savedModel.apiKey === "test-key",
-    savedModel.modelId + "/" + savedModel.apiKey,
+    "save persists the selected settings tab",
+    savedModel.id === settingsBeforeSave.id &&
+      savedModel.modelId === "gemini-nano-banana-2.1" &&
+      savedModel.apiKey === "test-key" &&
+      !("timeoutMs" in savedModel) &&
+      !("customDomains" in savedModel),
+    savedModel.id + "/" + savedModel.modelId + "/" + savedModel.apiKey,
+  );
+  record(
+    "model save leaves the generation model untouched",
+    generationAfterSave.id === generationBeforeSave.id &&
+      generationAfterSave.modelId === "gemini-3.1-flash-image" &&
+      generationAfterSave.apiKey !== "test-key",
+    generationAfterSave.id + "/" + generationAfterSave.modelId,
   );
   record(
     "api key is stored per model",
     localStorage.getItem("laziie-studio.api-key." + savedModel.id) ===
       "test-key",
   );
+  $("settingTimeout").value = "210000";
+  click($("saveGlobalSettingsButton"));
+  await wait(160);
   const savedGlobal = JSON.parse(
     localStorage.getItem("laziie-studio.settings.v1") || "{}",
   );
   record(
     "global advanced settings persist without secrets",
-    savedGlobal.customDomains ===
-      "https://api.example.com\nhttps://api2.example.com" &&
+    savedGlobal.timeoutMs === 210000 &&
+      savedGlobal.customDomains ===
+        "https://api.example.com\nhttps://api2.example.com" &&
       !("apiKey" in savedGlobal),
     JSON.stringify(savedGlobal),
   );
@@ -1328,7 +1347,7 @@ const BROWSER_TEST = String.raw`
   record(
     "generate card switch leaves the settings tab alone",
     document
-      .querySelector('[data-model-tab="banana"]')
+      .querySelector('[data-model-tab="banana21"]')
       .classList.contains("is-active") &&
       modelCard("banana21").classList.contains("is-selected"),
   );

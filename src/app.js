@@ -123,6 +123,7 @@
       "settingModelId",
       "settingCustomDomains",
       "settingTimeout",
+      "saveGlobalSettingsButton",
       "settingDefaultAspect",
       "settingDefaultSize",
       "settingDefaultThinking",
@@ -1138,13 +1139,16 @@
       dom.settingDefaultSummary,
       model.defaults.thinkingSummaries,
     );
-    dom.settingTimeout.value = state.settings.timeoutMs || 180000;
-    dom.settingCustomDomains.value = state.settings.customDomains || "";
     if (dom.deleteModelButton) {
       dom.deleteModelButton.disabled = models.getAll().length <= 1;
     }
     renderModelTabs();
     updateApiKeyToggle(dom.settingApiKey, dom.toggleApiKey);
+  }
+
+  function renderGlobalSettings() {
+    dom.settingTimeout.value = state.settings.timeoutMs || 180000;
+    dom.settingCustomDomains.value = state.settings.customDomains || "";
   }
 
   function applyModelConstraints(model, options) {
@@ -1268,11 +1272,6 @@
         thinkingLevel: dom.settingDefaultThinking.value,
         thinkingSummaries: dom.settingDefaultSummary.value,
       },
-      timeoutMs: Number(dom.settingTimeout.value) || 180000,
-      customDomains: normalizeCustomDomains(dom.settingCustomDomains.value),
-      retryCount: constants.RETRY_COUNT,
-      retryDelayMs: constants.RETRY_DELAY_MS,
-      outputMime: constants.OUTPUT_MIME,
     };
   }
 
@@ -2537,7 +2536,8 @@
       return;
     }
     try {
-      const model = models.getActive();
+      const model = models.getSettingsActive();
+      if (!model) throw new Error("未找到当前设置模型");
       models.update(model.id, {
         endpoint: settings.endpoint,
         protocol: settings.protocol,
@@ -2546,22 +2546,44 @@
         apiKey: settings.apiKey,
       });
       await models.saveApiKey(model.id, settings.apiKey);
-      state.settings.timeoutMs = settings.timeoutMs;
-      state.settings.customDomains = settings.customDomains;
-      await SettingsStore.save(state.settings);
-      dom.settingCustomDomains.value = settings.customDomains;
       renderSettingsForm();
-      applySettingsToGenerate();
+      if (models.getActive()?.id === model.id) {
+        applySettingsToGenerate();
+      } else {
+        renderModelCards();
+      }
       await logger.info("API 设置已保存", {
         protocol: settings.protocol,
         endpoint: settings.endpoint,
         model: settings.modelId,
         modelName: model.name,
-        timeoutMs: settings.timeoutMs,
-        maxRetries: settings.retryCount,
-        retryDelayMs: settings.retryDelayMs,
       });
       showToast("设置已保存", "success");
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+    }
+  }
+
+  async function handleSaveGlobalSettings() {
+    const timeoutMs = Number(dom.settingTimeout.value);
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 10000) {
+      showToast("单次请求超时不能小于 10000 毫秒", "error");
+      dom.settingTimeout.focus();
+      return;
+    }
+    const customDomains = normalizeCustomDomains(
+      dom.settingCustomDomains.value,
+    );
+    state.settings.timeoutMs = Math.round(timeoutMs);
+    state.settings.customDomains = customDomains;
+    try {
+      await SettingsStore.save(state.settings);
+      renderGlobalSettings();
+      await logger.info("全局高级设置已保存", {
+        timeoutMs: state.settings.timeoutMs,
+        customDomains: state.settings.customDomains,
+      });
+      showToast("全局设置已保存", "success");
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
     }
@@ -2570,7 +2592,7 @@
   async function handleValidateSettings() {
     let settings;
     try {
-      settings = readSettingsForm();
+      settings = Object.assign({}, state.settings, readSettingsForm());
       if (!settings.modelId) {
         throw new Error("模型 ID 不能为空");
       }
@@ -2683,7 +2705,7 @@
     await models.saveApiKey(model.id, apiKey);
     closeModelModal();
     renderSettingsForm();
-    applySettingsToGenerate();
+    renderModelCards();
     await logger.info(`已新增模型：${model.name}`, {
       modelId: model.modelId,
       protocol: model.protocol,
@@ -2704,10 +2726,16 @@
       confirmLabel: "删除",
       danger: true,
       onConfirm: async () => {
+        const removedGenerationModel =
+          models.getActive()?.id === model.id;
         await models.saveApiKey(model.id, "");
         models.remove(model.id);
         renderSettingsForm();
-        applySettingsToGenerate();
+        if (removedGenerationModel) {
+          applySettingsToGenerate();
+        } else {
+          renderModelCards();
+        }
         logger.info(`模型已删除：${model.name}`, {
           modelId: model.modelId,
         });
@@ -2940,6 +2968,10 @@
     });
     dom.copyResultButton.addEventListener("click", copyResultImage);
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
+    dom.saveGlobalSettingsButton.addEventListener(
+      "click",
+      handleSaveGlobalSettings,
+    );
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
     bindApiKeyToggle(dom.settingApiKey, dom.toggleApiKey);
     bindApiKeyToggle(dom.newModelApiKey, dom.toggleNewModelApiKey);
@@ -2959,17 +2991,9 @@
       if (event.target === dom.modelModal) closeModelModal();
     });
     dom.settingCustomDomains.addEventListener("blur", () => {
-      state.settings.customDomains = normalizeCustomDomains(
+      dom.settingCustomDomains.value = normalizeCustomDomains(
         dom.settingCustomDomains.value,
       );
-      dom.settingCustomDomains.value = state.settings.customDomains;
-    });
-    dom.settingCustomDomains.addEventListener("input", () => {
-      state.settings.customDomains = dom.settingCustomDomains.value;
-    });
-    dom.settingTimeout.addEventListener("input", () => {
-      state.settings.timeoutMs =
-        Number(dom.settingTimeout.value) || 180000;
     });
 
     dom.sessionList.addEventListener("click", (event) => {
@@ -3164,6 +3188,7 @@
     }
 
     renderSettingsForm();
+    renderGlobalSettings();
     applySettingsToGenerate();
     state.generationMode = sessions.getMode();
     if (state.generationMode === "multi") {
