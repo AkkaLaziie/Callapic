@@ -201,7 +201,7 @@
     throw new Error("Photoshop 未返回可识别的图片数据");
   }
 
-  async function capturePixels(documentId, options) {
+  async function capturePixelsTask(documentId, options) {
     const { imaging } = getPhotoshop();
     const settings = options || {};
     const format = settings.format || "jpeg";
@@ -289,32 +289,23 @@
     );
   }
 
-  async function saveSelectionChannel(documentId, channelName) {
-    await executeModal("Laziie AI: 准备选区", async () => {
-      const active = ensureDocument();
-      if (active.id !== documentId) {
-        throw new Error("活动文档已发生变化，请重新获取选区");
-      }
-      if (!active.selection?.bounds) {
-        throw new Error("活动选区已消失，请重新选择");
-      }
-      await active.selection.save(channelName);
-    });
-  }
-
   async function captureCurrentDocument() {
     const document = ensureDocument();
     const documentId = document.id;
     const documentName = document.name;
     try {
-      const capture = await capturePixels(documentId, {
-        sourceBounds: {
-          left: 0,
-          top: 0,
-          right: document.width,
-          bottom: document.height,
-        },
-      });
+      const capture = await executeModal(
+        "Laziie AI: 获取当前文档",
+        () =>
+          capturePixelsTask(documentId, {
+            sourceBounds: {
+              left: 0,
+              top: 0,
+              right: document.width,
+              bottom: document.height,
+            },
+          }),
+      );
       const source = await sourceFromPixelCapture(capture, "当前文档", {
         kind: "document",
         documentId,
@@ -354,20 +345,29 @@
       throw new Error("选区超出画布或尺寸无效");
     }
 
+    const selectionChannelName = `Laziie Temp Selection ${Date.now()}`;
+    let channelSaved = false;
     try {
-      const capture = await capturePixels(documentId, {
-        sourceBounds: clippedBounds,
-      });
-      const selectionChannelName = `Laziie Temp Selection ${Date.now()}`;
-      let channelSaved = false;
-      try {
-        await saveSelectionChannel(documentId, selectionChannelName);
-        channelSaved = true;
-      } catch (error) {
-        await logger.warn("选区形状保存失败，将使用矩形选区", {
-          message: error.message || String(error),
-        });
-      }
+      const capture = await executeModal(
+        "Laziie AI: 获取选区",
+        async () => {
+          const active = ensureDocument();
+          if (active.id !== documentId) {
+            throw new Error("活动文档已发生变化，请重新获取选区");
+          }
+          try {
+            await active.selection.save(selectionChannelName);
+            channelSaved = true;
+          } catch (error) {
+            await logger.warn("选区形状保存失败，将使用矩形选区", {
+              message: error.message || String(error),
+            });
+          }
+          return capturePixelsTask(documentId, {
+            sourceBounds: clippedBounds,
+          });
+        },
+      );
       const source = await sourceFromPixelCapture(capture, "选区", {
         kind: "selection",
         documentId,
@@ -383,6 +383,17 @@
       });
       return source;
     } catch (error) {
+      if (channelSaved) {
+        try {
+          await executeModal("Laziie AI: 清理选区", () =>
+            deleteSelectionChannel(original, selectionChannelName),
+          );
+        } catch (cleanupError) {
+          await logger.warn("清理临时选区失败", {
+            message: cleanupError.message || String(cleanupError),
+          });
+        }
+      }
       await logger.warn("快速获取选区失败，使用兼容流程", {
         message: error.message || String(error),
       });
@@ -413,21 +424,35 @@
         clippedBounds.bottom > clippedBounds.top
           ? clippedBounds
           : undefined;
-      if (selectedLayers.length > 1) {
-        const layerParts = [];
-        for (const layer of Array.from(selectedLayers).reverse()) {
-          const capture = await capturePixels(documentId, {
-            layerId: layer.id,
-            sourceBounds,
-            format: "png",
-          });
-          layerParts.push({
-            base64: capture.base64,
-            width: capture.width,
-            height: capture.height,
-            label: layer.name,
-          });
-        }
+      const captured = await executeModal(
+        "Laziie AI: 获取选中图层",
+        async () => {
+          if (selectedLayers.length === 1) {
+            return capturePixelsTask(documentId, {
+              layerId: selectedLayers[0].id,
+              sourceBounds,
+              format: "png",
+            });
+          }
+          const layerParts = [];
+          for (const layer of Array.from(selectedLayers).reverse()) {
+            const capture = await capturePixelsTask(documentId, {
+              layerId: layer.id,
+              sourceBounds,
+              format: "png",
+            });
+            layerParts.push({
+              base64: capture.base64,
+              width: capture.width,
+              height: capture.height,
+              label: layer.name,
+            });
+          }
+          return { layerParts };
+        },
+      );
+      if (captured.layerParts) {
+        const layerParts = captured.layerParts;
         const source = {
           id: utils.uid("source"),
           kind: "layer",
@@ -455,13 +480,8 @@
         });
         return source;
       }
-      const capture = await capturePixels(documentId, {
-        layerId: selectedLayers[0].id,
-        sourceBounds,
-        format: "png",
-      });
       const source = await sourceFromPixelCapture(
-        capture,
+        captured,
         layerNames.join(" + "),
         {
           kind: "layer",
