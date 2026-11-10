@@ -63,6 +63,19 @@ const BROWSER_TEST = String.raw`
     B.constants.VERSION === "0.1.7",
     B.constants.VERSION,
   );
+  const secureBytes = new TextEncoder().encode("key-测试");
+  record(
+    "secure storage decodes typed arrays",
+    B.storage.normalizeSecureValue(secureBytes) === "key-测试",
+  );
+  record(
+    "secure storage decodes numeric bridge objects",
+    B.storage.normalizeSecureValue(
+      Object.fromEntries(
+        Array.from(secureBytes, (value, index) => [String(index), value]),
+      ),
+    ) === "key-测试",
+  );
   record(
     "session state storage key present",
     Boolean(B.constants.STORAGE_KEYS.sessionState),
@@ -1334,6 +1347,38 @@ const BROWSER_TEST = String.raw`
       !$("validateSettingsButton").disabled,
   );
   window.fetch = originalFetch;
+  const originalBridge = B.webviewBridge;
+  let bridgeRequest = null;
+  B.webviewBridge = {
+    isWebView: true,
+    request: async (method, params) => {
+      bridgeRequest = { method, params };
+      return {
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        body: JSON.stringify({
+          id: "bridge-interaction",
+          status: "completed",
+        }),
+      };
+    },
+  };
+  const bridgeResult = await B.gemini.testConnection({
+    protocol: "gemini",
+    endpoint: "https://generativelanguage.googleapis.com/v1beta/interactions",
+    model: "gemini-nano-banana-2.1",
+    apiKey: "bridge-key",
+    timeoutMs: 30000,
+  });
+  record(
+    "uxp validation uses the host network bridge",
+    bridgeRequest?.method === "network:fetch" &&
+      bridgeRequest.params.url.includes("/v1beta/interactions") &&
+      bridgeRequest.params.headers["x-goog-api-key"] === "bridge-key" &&
+      bridgeResult.httpStatus === 200,
+  );
+  B.webviewBridge = originalBridge;
   const gearPath = document.querySelector('[data-view="settings"] svg path');
   record(
     "settings nav uses the six-tooth gear",

@@ -11,6 +11,69 @@
   const MAX_CHUNKS = 1024;
   const REQUEST_TTL_MS = 30000;
 
+  function isAllowedNetworkUrl(rawUrl) {
+    let url;
+    try {
+      url = new URL(String(rawUrl));
+    } catch (error) {
+      return false;
+    }
+    if (url.protocol !== "https:") return false;
+    const hostname = url.hostname.toLowerCase();
+    return (
+      hostname === "generativelanguage.googleapis.com" ||
+      hostname === "googleapis.com" ||
+      hostname.endsWith(".googleapis.com") ||
+      hostname === "api.openai.com"
+    );
+  }
+
+  async function requestNetwork(params) {
+    const url = String(params.url || "");
+    if (!isAllowedNetworkUrl(url)) {
+      throw new Error("网络地址不在插件权限范围内");
+    }
+    const timeoutMs = Math.max(
+      10000,
+      Number(params.timeoutMs) || 180000,
+    );
+    let timer = null;
+    let abort = null;
+    const controller =
+      typeof AbortController === "function" ? new AbortController() : null;
+    if (controller) abort = () => controller.abort();
+    const timeout = new Promise((resolve, reject) => {
+      timer = setTimeout(() => {
+        if (abort) abort();
+        const error = new Error("API 请求超时");
+        error.code = "NETWORK_TIMEOUT";
+        reject(error);
+      }, timeoutMs);
+    });
+    const request = (async () => {
+      const response = await fetch(url, {
+        method: String(params.method || "POST"),
+        headers:
+          params.headers && typeof params.headers === "object"
+            ? params.headers
+            : {},
+        body: typeof params.body === "string" ? params.body : undefined,
+        signal: controller ? controller.signal : undefined,
+      });
+      return {
+        ok: Boolean(response.ok),
+        status: Number(response.status) || 0,
+        statusText: String(response.statusText || ""),
+        body: await response.text(),
+      };
+    })();
+    try {
+      return await Promise.race([request, timeout]);
+    } finally {
+      if (timer != null) clearTimeout(timer);
+    }
+  }
+
   function snapshotStorage() {
     const result = {};
     for (let index = 0; index < localStorage.length; index += 1) {
@@ -108,6 +171,8 @@
       case "secure:remove":
         await storage.secureRemove(String(params.key));
         return true;
+      case "network:fetch":
+        return requestNetwork(params);
       case "photoshop:captureSource":
         return photoshop.captureSource(String(params.kind));
       case "photoshop:pickLocalImages":

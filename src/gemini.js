@@ -145,18 +145,50 @@
     return status === 408 || status === 429 || status >= 500;
   }
 
-  async function fetchInteractionOnceWithStatus(settings, body) {
-    const controller = new AbortController();
-    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  async function requestInteraction(settings, body, timeoutMs) {
+    const bridge = root.webviewBridge;
+    if (bridge && bridge.isWebView) {
+      return bridge.request(
+        "network:fetch",
+        {
+          url: settings.endpoint.replace(/\/+$/, ""),
+          method: "POST",
+          headers: buildHeaders(settings),
+          body: JSON.stringify(body),
+          timeoutMs,
+        },
+        timeoutMs + 5000,
+      );
+    }
+    const controller =
+      typeof AbortController === "function" ? new AbortController() : null;
+    let timer = null;
+    if (controller) {
+      timer = setTimeout(() => controller.abort(), timeoutMs);
+    }
     try {
       const response = await fetch(settings.endpoint.replace(/\/+$/, ""), {
         method: "POST",
         headers: buildHeaders(settings),
         body: JSON.stringify(body),
-        signal: controller.signal,
+        signal: controller ? controller.signal : undefined,
       });
-      const text = await response.text();
+      return {
+        ok: Boolean(response.ok),
+        status: Number(response.status) || 0,
+        statusText: String(response.statusText || ""),
+        body: await response.text(),
+      };
+    } finally {
+      if (timer != null) clearTimeout(timer);
+    }
+  }
+
+  async function fetchInteractionOnceWithStatus(settings, body) {
+    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
+    try {
+      const response = await requestInteraction(settings, body, timeoutMs);
+      const text = String(response.body || "");
       if (!response.ok) {
         const apiError = utils.buildApiError(
           response.status,
@@ -183,8 +215,6 @@
         throw timeoutError;
       }
       throw error;
-    } finally {
-      clearTimeout(timeout);
     }
   }
 
@@ -464,6 +494,7 @@
     buildHeaders,
     fetchInteraction,
     fetchWithRetries,
+    requestInteraction,
     parseInteractionResponse,
     shouldRetry,
     validateSettings,
