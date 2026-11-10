@@ -491,10 +491,11 @@ svg {
   place-items: center;
   overflow: hidden;
   background:
-    linear-gradient(45deg, rgba(127, 127, 127, 0.14) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(127, 127, 127, 0.14) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(127, 127, 127, 0.14) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(127, 127, 127, 0.14) 75%);
+    linear-gradient(45deg, rgba(220, 224, 227, 0.32) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(220, 224, 227, 0.32) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(220, 224, 227, 0.32) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(220, 224, 227, 0.32) 75%),
+    rgba(235, 238, 240, 0.14);
   background-position:
     0 0,
     0 8px,
@@ -1125,9 +1126,9 @@ svg {
 }
 
 .api-key-toggle .api-key-icon {
-  width: 17px;
-  height: 17px;
-  opacity: 0.82;
+  width: 20px;
+  height: 20px;
+  opacity: 0.9;
 }
 
 .switch-row {

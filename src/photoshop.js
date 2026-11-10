@@ -204,25 +204,52 @@
   async function capturePixels(documentId, options) {
     const { imaging } = getPhotoshop();
     const settings = options || {};
+    const format = settings.format || "jpeg";
+    const maxSize = settings.maxSize || 1536;
+    const sourceBounds = settings.sourceBounds;
+    let targetSize;
+    if (sourceBounds) {
+      const width = sourceBounds.right - sourceBounds.left;
+      const height = sourceBounds.bottom - sourceBounds.top;
+      if (width > 0 && height > 0) {
+        const scale = Math.min(maxSize / width, maxSize / height, 1);
+        if (scale < 1) {
+          targetSize = {
+            width: Math.max(1, Math.round(width * scale)),
+            height: Math.max(1, Math.round(height * scale)),
+          };
+        }
+      }
+    }
     const request = {
       documentID: documentId,
       componentSize: 8,
+      colorProfile: "sRGB IEC61966-2.1",
       colorSpace: "RGB",
       applyAlpha: true,
     };
     if (settings.layerId) request.layerID = settings.layerId;
-    if (settings.sourceBounds) request.sourceBounds = settings.sourceBounds;
+    if (sourceBounds) request.sourceBounds = sourceBounds;
+    if (targetSize) request.targetSize = targetSize;
 
     const image = await imaging.getPixels(request);
     try {
-      const encoded = await imaging.encodeImageData({
+      const encodeOptions = {
         imageData: image.imageData,
         base64: true,
-      });
+        format: format === "png" ? "png" : "image/jpeg",
+      };
+      if (format === "png") {
+        encodeOptions.includeAlpha = true;
+      } else {
+        encodeOptions.quality = settings.quality || 0.88;
+      }
+      const encoded = await imaging.encodeImageData(encodeOptions);
       return {
         base64: encodedImageToBase64(encoded),
         width: Math.round(image.width || 0),
         height: Math.round(image.height || 0),
+        mimeType: format === "png" ? "image/png" : "image/jpeg",
       };
     } finally {
       try {
@@ -252,7 +279,7 @@
         kind: metadata?.kind || "file",
         label: label || "参考图",
         slotName: metadata?.slotName || "",
-        mimeType: "image/png",
+        mimeType: capture.mimeType || "image/png",
         base64: capture.base64,
         width,
         height,
@@ -280,7 +307,14 @@
     const documentId = document.id;
     const documentName = document.name;
     try {
-      const capture = await capturePixels(documentId);
+      const capture = await capturePixels(documentId, {
+        sourceBounds: {
+          left: 0,
+          top: 0,
+          right: document.width,
+          bottom: document.height,
+        },
+      });
       const source = await sourceFromPixelCapture(capture, "当前文档", {
         kind: "document",
         documentId,
@@ -385,6 +419,7 @@
           const capture = await capturePixels(documentId, {
             layerId: layer.id,
             sourceBounds,
+            format: "png",
           });
           layerParts.push({
             base64: capture.base64,
@@ -423,6 +458,7 @@
       const capture = await capturePixels(documentId, {
         layerId: selectedLayers[0].id,
         sourceBounds,
+        format: "png",
       });
       const source = await sourceFromPixelCapture(
         capture,
