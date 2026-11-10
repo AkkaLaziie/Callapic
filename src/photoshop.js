@@ -764,10 +764,36 @@
     const file = await folder.createFile(safeName, { overwrite: true });
     await writeFileBase64(file, base64);
     const shell = getUxp().shell;
+    const tryOpen = async (label, open) => {
+      if (typeof open !== "function") return false;
+      try {
+        const result = await open();
+        return result !== false;
+      } catch (error) {
+        await logger.warn(`打开文件资源管理器失败：${label}`, {
+          message: error?.message || String(error),
+        });
+        return false;
+      }
+    };
+    let opened = false;
     if (shell && typeof shell.showItemInFolder === "function") {
-      await shell.showItemInFolder(file.nativePath);
-    } else if (shell && typeof shell.openPath === "function") {
-      await shell.openPath(file.nativePath);
+      opened = await tryOpen("showItemInFolder", () =>
+        shell.showItemInFolder(file.nativePath),
+      );
+    }
+    if (!opened && shell && typeof shell.openPath === "function") {
+      opened = await tryOpen("openPath(folder)", () =>
+        shell.openPath(folder.nativePath),
+      );
+    }
+    if (!opened && shell && typeof shell.openPath === "function") {
+      opened = await tryOpen("openPath(file)", () =>
+        shell.openPath(file.nativePath),
+      );
+    }
+    if (!opened) {
+      throw new Error("当前 Photoshop 环境无法打开文件资源管理器");
     }
     await logger.info("已在资源管理器中打开结果图片", { name: safeName });
     return true;

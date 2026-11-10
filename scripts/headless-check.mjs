@@ -360,6 +360,20 @@ const BROWSER_TEST = String.raw`
   document.createElement = baseCreate;
   const filledSlot = document.querySelector(".source-slot.is-filled");
   record("reference slot filled", Boolean(filledSlot));
+  const sourceThumbStyle = getComputedStyle(
+    document.querySelector(".source-thumb"),
+  );
+  const resultImageStyle = getComputedStyle(
+    document.querySelector(".result-image-wrap"),
+  );
+  record(
+    "reference and result backgrounds use solid dark grey",
+    sourceThumbStyle.backgroundImage === "none" &&
+      resultImageStyle.backgroundImage === "none" &&
+      sourceThumbStyle.backgroundColor === "rgb(37, 41, 45)" &&
+      resultImageStyle.backgroundColor === "rgb(37, 41, 45)",
+    sourceThumbStyle.backgroundColor + " / " + resultImageStyle.backgroundColor,
+  );
   record(
     "new reference is stateless",
     Boolean(
@@ -487,6 +501,26 @@ const BROWSER_TEST = String.raw`
     "preview current image set",
     ($("previewCurrentImage").src || "").startsWith("data:image/"),
   );
+  let revealRequest = null;
+  const originalRevealImage = B.photoshop.revealImage;
+  B.photoshop.revealImage = async (base64, mimeType, name) => {
+    revealRequest = { base64, mimeType, name };
+    return true;
+  };
+  const previewContextMenu = new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+  });
+  $("previewCurrentImage").dispatchEvent(previewContextMenu);
+  await wait(80);
+  record(
+    "preview context menu opens a temporary image",
+    previewContextMenu.defaultPrevented &&
+      Boolean(revealRequest) &&
+      revealRequest.base64.length > 0 &&
+      revealRequest.name.endsWith(".png"),
+  );
+  B.photoshop.revealImage = originalRevealImage;
   click($("previewCloseButton"));
   await wait(30);
   record("preview modal closes", $("previewModal").hidden === true);

@@ -5,6 +5,7 @@
   --bg-soft: #23282c;
   --bg-soft-hover: #2c3237;
   --bg-input: #1a1e21;
+  --media-bg: #25292d;
   --line: #343b41;
   --line-strong: #4b555e;
   --text: #dddedf;
@@ -490,18 +491,7 @@ svg {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background:
-    linear-gradient(45deg, rgba(220, 224, 227, 0.32) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(220, 224, 227, 0.32) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(220, 224, 227, 0.32) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(220, 224, 227, 0.32) 75%),
-    rgba(235, 238, 240, 0.14);
-  background-position:
-    0 0,
-    0 8px,
-    8px -8px,
-    -8px 0;
-  background-size: 16px 16px;
+  background: var(--media-bg);
 }
 
 .source-thumb img {
@@ -1282,17 +1272,7 @@ svg {
   max-height: 460px;
   place-items: center;
   overflow: hidden;
-  background:
-    linear-gradient(45deg, rgba(127, 127, 127, 0.11) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(127, 127, 127, 0.11) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(127, 127, 127, 0.11) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(127, 127, 127, 0.11) 75%);
-  background-position:
-    0 0,
-    0 10px,
-    10px -10px,
-    -10px 0;
-  background-size: 20px 20px;
+  background: var(--media-bg);
 }
 
 .result-image-wrap img {
@@ -1313,13 +1293,33 @@ svg {
 }
 
 .thought-box > details > div {
-  max-height: 180px;
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
   overflow: auto;
   padding: 0 9px 9px;
   color: var(--muted);
   font-size: 10px;
   line-height: 1.55;
+}
+
+.thought-summary-text {
+  margin: 0;
   white-space: pre-wrap;
+}
+
+.thought-image {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.thought-empty {
+  margin: 0;
+  color: var(--text-soft);
 }
 
 .progress-panel {

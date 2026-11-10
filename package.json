@@ -4,7 +4,8 @@
   "private": true,
   "description": "Laziie AI Photoshop UXP plugin for Gemini image generation and editing.",
   "scripts": {
-    "validate": "node scripts/validate.mjs"
+    "validate": "node scripts/validate.mjs",
+    "test": "node scripts/test-gemini.mjs"
   },
   "engines": {
     "node": ">=18"

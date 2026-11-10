@@ -246,6 +246,7 @@
     STORAGE_KEYS,
     DEFAULT_GEMINI_ENDPOINT:
       "https://generativelanguage.googleapis.com/v1beta/interactions",
+    GEMINI_API_REVISION: "2026-05-20",
     GEMINI_MODEL: "gemini-3.1-flash-image",
     GPT_IMAGE_PLACEHOLDER: "gpt-image-2.5-sunburst",
     MAX_SOURCES: 5,

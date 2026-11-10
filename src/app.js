@@ -1400,6 +1400,40 @@
     return parts.join(" · ");
   }
 
+  function renderThoughtSummary(result, settings) {
+    dom.thoughtContent.replaceChildren();
+    const details = dom.thoughtBox.querySelector("details");
+    if (settings.thinkingSummaries !== "auto") {
+      dom.thoughtBox.hidden = true;
+      if (details) details.open = false;
+      return;
+    }
+
+    dom.thoughtBox.hidden = false;
+    if (details) details.open = true;
+    const summaries = result.thoughtSummaries || [];
+    const images = result.thoughtImages || [];
+    summaries.forEach((summary) => {
+      const block = document.createElement("p");
+      block.className = "thought-summary-text";
+      block.textContent = summary;
+      dom.thoughtContent.appendChild(block);
+    });
+    images.forEach((image) => {
+      const preview = document.createElement("img");
+      preview.className = "thought-image";
+      preview.src = `data:${image.mimeType};base64,${image.base64}`;
+      preview.alt = "模型思考过程图片";
+      dom.thoughtContent.appendChild(preview);
+    });
+    if (!summaries.length && !images.length) {
+      const empty = document.createElement("p");
+      empty.className = "thought-empty";
+      empty.textContent = "服务端本次未返回可展示的思考摘要。";
+      dom.thoughtContent.appendChild(empty);
+    }
+  }
+
   async function buildSourceRefs(ids) {
     const wanted = Array.isArray(ids) ? ids : [];
     const refs = [];
@@ -2077,14 +2111,18 @@
     state.previewState = null;
   }
 
-  async function revealPreviewImage() {
+  async function revealPreviewImage(usePrevious) {
     const preview = state.previewState;
     if (!preview) return;
     const session = sessions.getById(preview.sessionId);
     if (!session) return;
+    const turnId =
+      usePrevious && preview.previousTurnId
+        ? preview.previousTurnId
+        : preview.turnId;
     const entry = sessions
       .getDisplayTurns(session)
-      .find((item) => item.turn.id === preview.turnId);
+      .find((item) => item.turn.id === turnId);
     if (!entry) return;
     const dataUrl = previewTurnImage(entry.turn);
     if (!dataUrl) {
@@ -2096,10 +2134,12 @@
       return;
     }
     const parsed = utils.stripDataUrlPrefix(dataUrl);
+    const mimeType = parsed.mimeType || entry.turn.mimeType || "image/png";
+    const extension = mimeType === "image/jpeg" ? "jpg" : "png";
     const revealed = await photoshopBridge.revealImage(
       parsed.base64,
-      parsed.mimeType || entry.turn.mimeType || "image/png",
-      `laziie-${entry.turn.id}.png`,
+      mimeType,
+      `laziie-${entry.turn.id}.${extension}`,
     );
     if (revealed) showToast("已在文件资源管理器中打开", "success");
   }
@@ -2414,16 +2454,7 @@
         showToast("接口未返回 PNG，透明通道可能不可用", "error");
       }
 
-      if (
-        settingsForRequest.thinkingSummaries === "auto" &&
-        result.thoughtSummaries.length
-      ) {
-        dom.thoughtBox.hidden = false;
-        dom.thoughtContent.textContent = result.thoughtSummaries.join("\n\n");
-      } else {
-        dom.thoughtBox.hidden = true;
-        dom.thoughtContent.textContent = "";
-      }
+      renderThoughtSummary(result, settingsForRequest);
 
       let placement = null;
       if (settingsForRequest.autoPlace) {
@@ -2959,11 +2990,17 @@
       if (event.target === dom.previewModal) closePreview();
     });
     dom.previewCompareButton.addEventListener("click", togglePreviewCompare);
-    [dom.previewCurrentImage, dom.previewPreviousImage].forEach((image) => {
-      if (!image) return;
-      image.addEventListener("contextmenu", (event) => {
-        event.preventDefault();
-        revealPreviewImage();
+    dom.previewModal.addEventListener("contextmenu", (event) => {
+      const image = event.target.closest(
+        "#previewCurrentImage, #previewPreviousImage",
+      );
+      if (!image || image.hidden) return;
+      event.preventDefault();
+      revealPreviewImage(image.id === "previewPreviousImage").catch((error) => {
+        logger.error("打开预览原图失败", {
+          message: error?.message || String(error),
+        });
+        showToast(utils.normalizeError(error), "error");
       });
     });
     dom.copyResultButton.addEventListener("click", copyResultImage);

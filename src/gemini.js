@@ -59,6 +59,10 @@
           : resolved.apiKey;
       }
     }
+    if (resolved.protocol === "gemini") {
+      headers["Api-Revision"] =
+        constants.GEMINI_API_REVISION || "2026-05-20";
+    }
     return headers;
   }
 
@@ -272,12 +276,19 @@
     return fetchWithRetries(settings, body, options);
   }
 
-  function collectImageCandidates(value, path, output, seen) {
+  function collectImageCandidates(value, path, output, seen, sourceRole) {
     if (!value || typeof value !== "object") return;
     if (seen.has(value)) return;
     seen.add(value);
 
     const objectPath = path || "$";
+    const type = String(value.type || value.kind || "").toLowerCase();
+    const currentRole =
+      type === "thought"
+        ? "thought"
+        : type === "model_output"
+          ? "model_output"
+          : sourceRole || "";
     const mimeType =
       value.mime_type || value.mimeType || value.inline_data?.mime_type || "";
     const data =
@@ -298,12 +309,19 @@
         base64: data,
         mimeType: mimeType || utils.detectImageMime(data, "image/png"),
         path: objectPath,
+        sourceRole: currentRole,
       });
     }
 
     if (Array.isArray(value)) {
       value.forEach((item, index) =>
-        collectImageCandidates(item, `${objectPath}[${index}]`, output, seen),
+        collectImageCandidates(
+          item,
+          `${objectPath}[${index}]`,
+          output,
+          seen,
+          currentRole,
+        ),
       );
       return;
     }
@@ -314,36 +332,106 @@
         `${objectPath}.${key}`,
         output,
         seen,
+        currentRole,
       );
     });
   }
 
-  function collectThoughtText(value, path, output, seen) {
+  function collectThoughtSummary(value, path, textOutput, imageOutput, seen) {
     if (!value || typeof value !== "object") return;
     if (seen.has(value)) return;
     seen.add(value);
     const objectPath = path || "$";
-    const type = String(value.type || value.kind || "").toLowerCase();
-    if (type.includes("thought") || /thought|reasoning/i.test(objectPath)) {
-      const text =
-        value.text ||
-        value.summary ||
-        value.content ||
-        value.thought ||
-        value.message ||
-        "";
-      if (typeof text === "string" && text.trim()) {
-        output.push(text.trim());
-      }
-    }
     if (Array.isArray(value)) {
       value.forEach((item, index) =>
-        collectThoughtText(item, `${objectPath}[${index}]`, output, seen),
+        collectThoughtSummary(
+          item,
+          `${objectPath}[${index}]`,
+          textOutput,
+          imageOutput,
+          seen,
+        ),
       );
       return;
     }
+    const type = String(value.type || value.kind || "").toLowerCase();
+    const mimeType =
+      value.mime_type || value.mimeType || value.inline_data?.mime_type || "";
+    const data =
+      value.data ||
+      value.base64 ||
+      value.inline_data?.data ||
+      value.inlineData?.data ||
+      "";
+    if (
+      typeof data === "string" &&
+      data.length > 128 &&
+      (type === "image" || String(mimeType).startsWith("image/"))
+    ) {
+      imageOutput.push({
+        base64: data,
+        mimeType: utils.detectImageMime(data, mimeType || "image/png"),
+        path: objectPath,
+      });
+    }
+    const text =
+      typeof value.text === "string"
+        ? value.text
+        : typeof value.summary === "string"
+          ? value.summary
+          : typeof value.thought === "string"
+            ? value.thought
+            : "";
+    if (text.trim()) {
+      textOutput.push(text.trim());
+    }
     Object.keys(value).forEach((key) => {
-      collectThoughtText(value[key], `${objectPath}.${key}`, output, seen);
+      if (["data", "base64", "inline_data", "inlineData"].includes(key)) return;
+      collectThoughtSummary(
+        value[key],
+        `${objectPath}.${key}`,
+        textOutput,
+        imageOutput,
+        seen,
+      );
+    });
+  }
+
+  function collectThoughtContent(value, path, textOutput, imageOutput, seen) {
+    if (!value || typeof value !== "object") return;
+    if (seen.has(value)) return;
+    seen.add(value);
+    const objectPath = path || "$";
+    if (Array.isArray(value)) {
+      value.forEach((item, index) =>
+        collectThoughtContent(
+          item,
+          `${objectPath}[${index}]`,
+          textOutput,
+          imageOutput,
+          seen,
+        ),
+      );
+      return;
+    }
+    const type = String(value.type || value.kind || "").toLowerCase();
+    if (type === "thought") {
+      collectThoughtSummary(
+        value.summary || value.content,
+        `${objectPath}.summary`,
+        textOutput,
+        imageOutput,
+        new Set(),
+      );
+    }
+    Object.keys(value).forEach((key) => {
+      collectThoughtContent(
+        value[key],
+        `${objectPath}.${key}`,
+        textOutput,
+        imageOutput,
+        seen,
+      );
     });
   }
 
@@ -393,6 +481,8 @@
     uniqueImages.sort((left, right) => {
       const score = (candidate) => {
         let value = 0;
+        if (candidate.sourceRole === "model_output") value += 200;
+        if (candidate.sourceRole === "thought") value -= 100;
         if (/output_image/i.test(candidate.path)) value += 100;
         if (/model_output/i.test(candidate.path)) value += 50;
         if (/steps/i.test(candidate.path)) value += 20;
@@ -411,7 +501,21 @@
     }));
 
     const thoughtTexts = [];
-    collectThoughtText(response, "$", thoughtTexts, new Set());
+    const thoughtImageCandidates = [];
+    collectThoughtContent(
+      response,
+      "$",
+      thoughtTexts,
+      thoughtImageCandidates,
+      new Set(),
+    );
+    const thoughtImages = [];
+    const seenThoughtImages = new Set();
+    thoughtImageCandidates.forEach((candidate) => {
+      if (seenThoughtImages.has(candidate.base64)) return;
+      seenThoughtImages.add(candidate.base64);
+      thoughtImages.push(candidate);
+    });
 
     if (!images.length) {
       const textParts = [];
@@ -430,6 +534,7 @@
       image: images[0],
       images,
       thoughtSummaries: Array.from(new Set(thoughtTexts)),
+      thoughtImages,
       usage: response.usage || null,
       raw: response,
     };
@@ -457,6 +562,10 @@
       interactionId: result.interactionId,
       mimeType: result.image.mimeType,
       status: result.status,
+      thinkingLevel: settings.thinkingLevel,
+      thinkingSummaries: settings.thinkingSummaries,
+      thoughtSummaryCount: result.thoughtSummaries.length,
+      thoughtImageCount: result.thoughtImages.length,
       usage: result.usage,
     });
     return result;
