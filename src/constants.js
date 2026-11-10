@@ -230,7 +230,7 @@
 
   root.constants = {
     APP_NAME: "Laziie AI",
-    VERSION: "0.1.7",
+    VERSION: "0.1.8",
     DEFAULT_SETTINGS,
     PROTOCOLS,
     ASPECT_RATIO_ROWS,

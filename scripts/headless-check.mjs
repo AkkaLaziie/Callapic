@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.1.7",
-    $("appVersion").textContent.trim() === "v0.1.7",
+    "version is v0.1.8",
+    $("appVersion").textContent.trim() === "v0.1.8",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.1.7",
+    B.constants.VERSION === "0.1.8",
     B.constants.VERSION,
   );
   const secureBytes = new TextEncoder().encode("key-测试");
@@ -1809,6 +1809,11 @@ async function main() {
       chrome.kill();
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch (error) {
+      // Chrome can briefly retain lock files after the process is killed.
+    }
   }
 }
 
