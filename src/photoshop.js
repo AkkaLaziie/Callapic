@@ -764,11 +764,19 @@
     const file = await folder.createFile(safeName, { overwrite: true });
     await writeFileBase64(file, base64);
     const shell = getUxp().shell;
-    const tryOpen = async (label, open) => {
-      if (typeof open !== "function") return false;
+    if (!shell || typeof shell.openPath !== "function") {
+      throw new Error("当前 Photoshop 环境未提供文件打开接口");
+    }
+    const developerText =
+      "Laziie AI 需要在文件资源管理器中显示生成的图片。";
+    const tryOpenPath = async (label, path) => {
       try {
-        const result = await open();
-        return result !== false;
+        const result = await shell.openPath(path, developerText);
+        if (result === "" || result == null) return true;
+        await logger.warn(`打开文件资源管理器失败：${label}`, {
+          message: String(result),
+        });
+        return false;
       } catch (error) {
         await logger.warn(`打开文件资源管理器失败：${label}`, {
           message: error?.message || String(error),
@@ -776,21 +784,9 @@
         return false;
       }
     };
-    let opened = false;
-    if (shell && typeof shell.showItemInFolder === "function") {
-      opened = await tryOpen("showItemInFolder", () =>
-        shell.showItemInFolder(file.nativePath),
-      );
-    }
-    if (!opened && shell && typeof shell.openPath === "function") {
-      opened = await tryOpen("openPath(folder)", () =>
-        shell.openPath(folder.nativePath),
-      );
-    }
-    if (!opened && shell && typeof shell.openPath === "function") {
-      opened = await tryOpen("openPath(file)", () =>
-        shell.openPath(file.nativePath),
-      );
+    let opened = await tryOpenPath("openPath(folder)", folder.nativePath);
+    if (!opened) {
+      opened = await tryOpenPath("openPath(file)", file.nativePath);
     }
     if (!opened) {
       throw new Error("当前 Photoshop 环境无法打开文件资源管理器");

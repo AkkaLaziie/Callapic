@@ -46,6 +46,14 @@
     },
     "clipboard": "readAndWrite",
     "localFileSystem": "fullAccess",
+    "launchProcess": {
+      "schemes": [],
+      "extensions": [
+        "",
+        ".jpg",
+        ".png"
+      ]
+    },
     "webview": {
       "allow": "yes",
       "allowLocalRendering": "yes",

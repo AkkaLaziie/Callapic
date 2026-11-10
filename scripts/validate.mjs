@@ -79,6 +79,15 @@ if (manifest) {
   if (manifest.requiredPermissions?.webview?.allow !== "yes") {
     fail("manifest.json 缺少 WebView 权限");
   }
+  const launchExtensions =
+    manifest.requiredPermissions?.launchProcess?.extensions || [];
+  if (
+    !launchExtensions.includes("") ||
+    !launchExtensions.includes(".jpg") ||
+    !launchExtensions.includes(".png")
+  ) {
+    fail("manifest.json 缺少打开临时图片和目录所需的 launchProcess 权限");
+  }
   if (
     manifest.requiredPermissions?.webview?.allowLocalRendering !== "yes"
   ) {
