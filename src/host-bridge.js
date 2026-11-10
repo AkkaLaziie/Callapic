@@ -6,6 +6,10 @@
   const photoshop = root.photoshop;
   const view = document.getElementById("pluginWebview");
   const incomingRequests = new Map();
+  const BRIDGE_PROTOCOL = 2;
+  const CHUNK_SIZE = 64 * 1024;
+  const MAX_CHUNKS = 1024;
+  const REQUEST_TTL_MS = 30000;
 
   function snapshotStorage() {
     const result = {};
@@ -34,19 +38,50 @@
       ok = false;
       error = serializationError;
     }
-    const chunkSize = 64 * 1024;
-    const total = Math.max(1, Math.ceil(payload.length / chunkSize));
+    const total = Math.max(1, Math.ceil(payload.length / CHUNK_SIZE));
     for (let index = 0; index < total; index += 1) {
       view.postMessage({
         type: "laziie:rpc-chunk",
+        protocol: BRIDGE_PROTOCOL,
         id,
         ok,
         index,
         total,
-        chunk: payload.slice(index * chunkSize, (index + 1) * chunkSize),
+        chunk: payload.slice(
+          index * CHUNK_SIZE,
+          (index + 1) * CHUNK_SIZE,
+        ),
         error: ok ? "" : String(error || "Unknown bridge error"),
       });
     }
+  }
+
+  function cleanupExpiredRequests() {
+    const cutoff = Date.now() - REQUEST_TTL_MS;
+    incomingRequests.forEach((entry, id) => {
+      if (entry.createdAt < cutoff) incomingRequests.delete(id);
+    });
+  }
+
+  function validateChunk(data, entry) {
+    if (!Number.isInteger(data.total) || data.total < 1) {
+      return "Invalid bridge chunk total";
+    }
+    if (data.total > MAX_CHUNKS) return "Bridge payload is too large";
+    if (entry.total != null && entry.total !== data.total) {
+      return "Bridge chunk total changed during transfer";
+    }
+    if (
+      !Number.isInteger(data.index) ||
+      data.index < 0 ||
+      data.index >= data.total
+    ) {
+      return "Invalid bridge chunk index";
+    }
+    if (typeof data.chunk !== "string") {
+      return "Invalid bridge chunk payload";
+    }
+    return "";
   }
 
   async function handleRequest(method, params) {
@@ -121,6 +156,16 @@
       return;
     }
     if (data.type !== "laziie:request-chunk" || !data.id) return;
+    if (data.protocol != null && data.protocol !== BRIDGE_PROTOCOL) {
+      reply(
+        data.id,
+        false,
+        null,
+        `Incompatible bridge protocol: ${data.protocol}`,
+      );
+      return;
+    }
+    cleanupExpiredRequests();
     let entry = incomingRequests.get(data.id);
     if (!entry) {
       entry = {
@@ -128,9 +173,18 @@
         total: data.total,
         chunks: new Array(data.total),
         received: 0,
+        createdAt: Date.now(),
       };
       incomingRequests.set(data.id, entry);
     }
+    const validationError = validateChunk(data, entry);
+    if (validationError) {
+      incomingRequests.delete(data.id);
+      reply(data.id, false, null, validationError);
+      return;
+    }
+    if (data.total !== entry.total) entry.total = data.total;
+    if (!entry.chunks) entry.chunks = new Array(data.total);
     if (typeof entry.chunks[data.index] !== "string") entry.received += 1;
     entry.chunks[data.index] = data.chunk;
     if (entry.received < entry.total) return;
@@ -144,5 +198,9 @@
 
   view.addEventListener("loaderror", (event) => {
     console.error("[Laziie AI] WebView failed to load", event);
+  });
+
+  view.addEventListener("load", () => {
+    incomingRequests.clear();
   });
 })();
