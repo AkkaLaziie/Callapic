@@ -503,7 +503,7 @@
       const storage = getUxp().storage;
       const selection = await storage.localFileSystem.getFileForOpening({
         allowMultiple: true,
-        types: ["png", "jpg", "jpeg", "webp"],
+        types: storage.fileTypes.images,
       });
       if (!selection) return [];
       const files = Array.isArray(selection) ? selection : [selection];

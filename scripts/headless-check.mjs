@@ -439,6 +439,12 @@ const BROWSER_TEST = String.raw`
     Boolean(resendButton && resendButton.textContent.trim() === "重传"),
     resendButton ? resendButton.textContent.trim() : "",
   );
+  record(
+    "context-state button uses larger text",
+    Boolean(resendButton) &&
+      getComputedStyle(resendButton).fontSize === "11px",
+    resendButton ? getComputedStyle(resendButton).fontSize : "",
+  );
   click(resendButton);
   await wait(30);
   const requestSlot = document.querySelector(".source-slot.is-request");
@@ -460,6 +466,29 @@ const BROWSER_TEST = String.raw`
       document.querySelector(".source-slot.is-context") &&
         !document.querySelector(".source-slot.is-request"),
     ),
+  );
+  const sourceToolFont = getComputedStyle($("addSelectionSource")).fontSize;
+  record(
+    "reference acquisition buttons use 10px text",
+    sourceToolFont === "10px",
+    sourceToolFont,
+  );
+  click($("clearSourcesButton"));
+  await wait(80);
+  record(
+    "clearing contextual references asks for confirmation",
+    $("confirmModal").hidden === false &&
+      $("confirmTitle").textContent.trim() === "清空参考图" &&
+      $("confirmYesButton").classList.contains("is-danger") &&
+      $("confirmMessage").textContent.includes("沿用会话上下文"),
+    $("confirmMessage").textContent,
+  );
+  click($("confirmNoButton"));
+  await wait(40);
+  record(
+    "cancelling clear keeps contextual references",
+    $("confirmModal").hidden === true &&
+      Boolean(document.querySelector(".source-slot.is-context")),
   );
   await wait(50);
   const card = document.querySelector(".session-item");

@@ -2239,7 +2239,7 @@
     renderSources();
   }
 
-  function clearSources() {
+  function performClearSources() {
     if (!state.sources.length) return;
     state.sources = [];
     state.selectionBounds = null;
@@ -2247,6 +2247,27 @@
     renderSources();
     logger.info("已清空参考图");
     showToast("已清空参考图", "success");
+  }
+
+  function clearSources() {
+    if (!state.sources.length) return;
+    const contextCount = state.sources.filter(
+      (source) => source.state === "context",
+    ).length;
+    if (!contextCount) {
+      performClearSources();
+      return;
+    }
+    openConfirm({
+      title: "清空参考图",
+      message:
+        `当前有 ${contextCount} 张参考图正在沿用会话上下文。` +
+        "\n清空后本轮将不再使用这些本地参考图槽位，服务端会话历史不会受影响。",
+      confirmLabel: "清空",
+      cancelLabel: "取消",
+      danger: true,
+      onConfirm: performClearSources,
+    });
   }
 
   function reorderSource(sourceId, targetId) {
