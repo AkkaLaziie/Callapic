@@ -19,6 +19,8 @@
   let logResizeState = null;
   let sourceGridObserver = null;
   let activeCustomSelect = null;
+  const thumbnailBackfills = new Set();
+  const MAX_THUMBNAIL_DATA_URL_LENGTH = 512 * 1024;
 
   const EYE_OPEN_ICON =
     '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.2 14.1c1.7-3.6 4.3-5.7 7.8-5.7s6.1 2.1 7.8 5.7" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="12" cy="13.2" r="3.15" stroke="currentColor" stroke-width="1.65"/></svg>';
@@ -1683,8 +1685,48 @@
     } else {
       wrap.classList.add("is-empty");
       wrap.textContent = "无图";
+      if (turn.assetId) ensureTurnThumbnail(turn);
     }
     return wrap;
+  }
+
+  async function createThumbnailFromDataUrl(dataUrl) {
+    const parsed = utils.stripDataUrlPrefix(dataUrl);
+    if (!parsed.base64) return "";
+    const thumbnail = await utils.createThumbnail(
+      parsed.base64,
+      parsed.mimeType || "image/jpeg",
+      360,
+      0.76,
+    );
+    if (
+      !thumbnail ||
+      thumbnail.length > MAX_THUMBNAIL_DATA_URL_LENGTH
+    ) {
+      return "";
+    }
+    return thumbnail;
+  }
+
+  async function ensureTurnThumbnail(turn) {
+    if (!turn?.assetId || turn.thumbnail || thumbnailBackfills.has(turn.id)) {
+      return "";
+    }
+    thumbnailBackfills.add(turn.id);
+    try {
+      const asset = await assetBridge.getAssetDataUrl(turn.assetId);
+      const thumbnail = await createThumbnailFromDataUrl(asset.dataUrl);
+      if (thumbnail) {
+        turn.thumbnail = thumbnail;
+        sessions.updateTurnThumbnail(turn.id, thumbnail);
+      }
+      return thumbnail;
+    } catch (error) {
+      console.warn("Unable to backfill session thumbnail", error);
+      return "";
+    } finally {
+      thumbnailBackfills.delete(turn.id);
+    }
   }
 
   function buildTimeline(session) {
@@ -1844,6 +1886,7 @@
         } else {
           cell.classList.add("is-empty");
           cell.textContent = "文";
+          if (entry.turn.assetId) ensureTurnThumbnail(entry.turn);
         }
         outerThumb.appendChild(cell);
       });
@@ -2505,9 +2548,11 @@
       dom.resultPanel.hidden = false;
       let resultDisplayUrl = result.previewDataUrl;
       if (!resultDisplayUrl && result.assetId) {
-        resultDisplayUrl = (
-          await assetBridge.getAssetDataUrl(result.assetId)
-        ).dataUrl;
+        const asset = await assetBridge.getAssetDataUrl(result.assetId);
+        resultDisplayUrl = asset.dataUrl;
+        result.previewDataUrl = await createThumbnailFromDataUrl(
+          asset.dataUrl,
+        );
       }
       dom.resultPreview.src = resultDisplayUrl || "";
       dom.resultMeta.textContent = `${result.width}×${result.height} · ${

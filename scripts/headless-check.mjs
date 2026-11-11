@@ -1569,6 +1569,10 @@ const BROWSER_TEST = String.raw`
     if (!$("resultPanel").hidden) break;
     await wait(50);
   }
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (!$("generateButton").disabled) break;
+    await wait(50);
+  }
   const generatedSession = B.sessions.getActive();
   const generatedTurn =
     generatedSession &&
@@ -1592,6 +1596,57 @@ const BROWSER_TEST = String.raw`
     "generated result preview uses the lightweight thumbnail",
     ($("resultPreview").src || "").startsWith("data:image/"),
   );
+
+  const originalAssetGenerate = B.assetBridge.generate;
+  const originalGetAssetDataUrl = B.assetBridge.getAssetDataUrl;
+  const fallbackImageDataUrl =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
+  B.assetBridge.generate = async () => ({
+    assetId: "fallback-thumbnail-asset",
+    mimeType: "image/png",
+    width: 1,
+    height: 1,
+    previewDataUrl: "",
+    interactionId: "fallback-thumbnail-interaction",
+    status: "completed",
+    thoughtSummaries: [],
+    thoughtAssets: [],
+    usage: null,
+  });
+  B.assetBridge.getAssetDataUrl = async () => ({
+    assetId: "fallback-thumbnail-asset",
+    mimeType: "image/png",
+    width: 1,
+    height: 1,
+    dataUrl: fallbackImageDataUrl,
+  });
+  $("promptInput").value = "缩略图回填测试";
+  $("promptInput").dispatchEvent(new Event("input"));
+  const fallbackBaseCount = generatedSession.turns.length;
+  click($("generateButton"));
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const active = B.sessions.getActive();
+    const last = active && active.turns[active.turns.length - 1];
+    if (
+      active &&
+      active.turns.length > fallbackBaseCount &&
+      last &&
+      last.thumbnail
+    ) {
+      break;
+    }
+    await wait(50);
+  }
+  const fallbackSession = B.sessions.getActive();
+  const fallbackTurn =
+    fallbackSession &&
+    fallbackSession.turns[fallbackSession.turns.length - 1];
+  record(
+    "missing host thumbnail is rebuilt in the webview",
+    Boolean(fallbackTurn && fallbackTurn.thumbnail.startsWith("data:image/")),
+  );
+  B.assetBridge.generate = originalAssetGenerate;
+  B.assetBridge.getAssetDataUrl = originalGetAssetDataUrl;
   window.fetch = originalGenerateFetch;
   $("autoPlaceToggle").checked = true;
   return results;

@@ -109,7 +109,16 @@
 
   window.addEventListener("message", (event) => {
     const data = parseMessageData(event.data);
-    if (!data || !data.id) return;
+    if (!data) return;
+    if (data.type === "laziie:log") {
+      root.logger?.ingest?.(data.entry);
+      return;
+    }
+    if (data.type === "laziie:logs") {
+      root.logger?.ingestMany?.(data.entries);
+      return;
+    }
+    if (!data.id) return;
     const entry = pending.get(data.id);
     if (!entry) return;
     if (data.protocol != null && data.protocol !== BRIDGE_PROTOCOL) {
@@ -267,7 +276,7 @@
   root.webviewBridge = bridge;
 
   async function boot() {
-    await connect();
+    const hostState = await connect();
     const scripts = [
       "src/constants.js",
       "src/utils.js",
@@ -284,6 +293,7 @@
     for (const script of scripts) {
       await loadScript(script);
     }
+    if (hostState.logs?.length) root.logger.ingestMany(hostState.logs);
   }
 
   boot().catch((error) => {

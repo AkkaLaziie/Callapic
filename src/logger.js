@@ -75,6 +75,37 @@
       return entry;
     }
 
+    ingest(entry) {
+      if (!entry || typeof entry !== "object") return false;
+      const id = String(entry.id || utils.uid("log"));
+      if (this.entries.some((item) => item.id === id)) return false;
+      this.entries.push({
+        id,
+        time: Number(entry.time) || Date.now(),
+        level: String(entry.level || "info"),
+        message: String(entry.message || ""),
+        details: entry.details == null ? "" : entry.details,
+      });
+      this.entries.sort(
+        (left, right) => Number(left.time) - Number(right.time),
+      );
+      this.entries = this.entries.slice(-MAX_MEMORY_ENTRIES);
+      this.notify();
+      return true;
+    }
+
+    ingestMany(entries) {
+      const list = Array.isArray(entries) ? entries : [];
+      let imported = 0;
+      list
+        .slice()
+        .sort((left, right) => Number(left.time) - Number(right.time))
+        .forEach((entry) => {
+          if (this.ingest(entry)) imported += 1;
+        });
+      return imported;
+    }
+
     info(message, details) {
       return this.add("info", message, details);
     }

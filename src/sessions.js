@@ -380,6 +380,19 @@
       return { migrated };
     }
 
+    updateTurnThumbnail(turnId, thumbnail) {
+      const normalized = text(thumbnail);
+      if (!turnId || !normalized) return false;
+      for (const session of this.sessions) {
+        const turn = session.turns.find((item) => item.id === turnId);
+        if (!turn) continue;
+        turn.thumbnail = normalized;
+        this.persist();
+        return true;
+      }
+      return false;
+    }
+
     updateLastInteraction(sessionId, interactionId) {
       const session = this.getById(sessionId);
       if (!session) return null;

@@ -154,6 +154,7 @@
         return {
           storage: snapshotStorage(),
           version: root.constants.VERSION,
+          logs: root.logger.getAll(),
         };
       case "storage:set":
         localStorage.setItem(String(params.key), String(params.value));
@@ -284,5 +285,20 @@
 
   view.addEventListener("load", () => {
     incomingRequests.clear();
+    const logs = root.logger.getAll();
+    view.postMessage({
+      type: "laziie:logs",
+      protocol: BRIDGE_PROTOCOL,
+      entries: logs,
+    });
+  });
+
+  root.logger.subscribe((entries) => {
+    if (!view || !entries.length) return;
+    view.postMessage({
+      type: "laziie:log",
+      protocol: BRIDGE_PROTOCOL,
+      entry: entries[entries.length - 1],
+    });
   });
 })();
