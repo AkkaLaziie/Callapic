@@ -848,15 +848,17 @@
 
         item.appendChild(thumb);
         item.appendChild(badge);
-        if (sourceState === "context") {
+        if (managed) {
           const veil = document.createElement("span");
           veil.className = "source-context-veil";
-          const linkBadge = document.createElement("span");
-          linkBadge.className = "source-context-badge";
-          linkBadge.title = "沿用上下文";
-          linkBadge.innerHTML = LINK_ICON;
           item.appendChild(veil);
-          item.appendChild(linkBadge);
+          if (sourceState === "context") {
+            const linkBadge = document.createElement("span");
+            linkBadge.className = "source-context-badge";
+            linkBadge.title = "沿用上下文";
+            linkBadge.innerHTML = LINK_ICON;
+            item.appendChild(linkBadge);
+          }
         }
         if (managed && sourceState !== "none") {
           const stateButton = document.createElement("button");
@@ -2260,9 +2262,7 @@
     }
     openConfirm({
       title: "清空参考图",
-      message:
-        `当前有 ${contextCount} 张参考图正在沿用会话上下文。` +
-        "\n清空后本轮将不再使用这些本地参考图槽位，服务端会话历史不会受影响。",
+      message: `当前有${contextCount}张参考图正在沿用会话上下文。清空后无法恢复这些图片的本地上下文状态（服务端会话历史不受影响）。确定清空吗？`,
       confirmLabel: "清空",
       cancelLabel: "取消",
       danger: true,

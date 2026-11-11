@@ -2340,7 +2340,7 @@ svg {
   color: #14181b;
   background: rgba(214, 219, 223, 0.94);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 300;
   opacity: 0;
   transform: translateY(100%);
   transition: transform 140ms ease, opacity 140ms ease;

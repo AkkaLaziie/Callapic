@@ -424,6 +424,13 @@
     return "image/png";
   }
 
+  const SUPPORTED_IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp"]);
+
+  function isSupportedImageFile(file) {
+    const match = String(file?.name || "").toLowerCase().match(/\.([^.]+)$/);
+    return Boolean(match && SUPPORTED_IMAGE_EXTENSIONS.has(match[1]));
+  }
+
   async function sourceFromBrowserFile(file) {
     const buffer = await file.arrayBuffer();
     const base64 = utils.arrayBufferToBase64(buffer);
@@ -503,10 +510,17 @@
       const storage = getUxp().storage;
       const selection = await storage.localFileSystem.getFileForOpening({
         allowMultiple: true,
-        types: storage.fileTypes.images,
       });
       if (!selection) return [];
       const files = Array.isArray(selection) ? selection : [selection];
+      const unsupported = files.filter((file) => !isSupportedImageFile(file));
+      if (unsupported.length) {
+        throw new Error(
+          `仅支持 PNG、JPG、JPEG、WEBP 图片：${unsupported
+            .map((file) => file.name)
+            .join("、")}`,
+        );
+      }
       sources = await Promise.all(files.map(async (file) => {
         const buffer = await file.read({ format: storage.formats.binary });
         const base64 = utils.arrayBufferToBase64(buffer);

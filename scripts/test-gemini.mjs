@@ -103,5 +103,11 @@ const request = gemini.buildRequestBody({
 });
 assert.equal(request.body.generation_config.thinking_level, "high");
 assert.equal(request.body.generation_config.thinking_summaries, "auto");
+assert.equal(
+  request.body.input[0].text.includes(
+    "只返回最终图片，不要返回解释、Markdown、代码块或多余文字。",
+  ),
+  false,
+);
 
 console.log("Gemini thought parsing and request tests passed.");

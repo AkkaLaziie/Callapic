@@ -76,7 +76,7 @@
       modeInstruction ? `执行要求：${modeInstruction}` : "",
       mode === "translucent"
         ? "最终文件必须保留真实的透明通道，并以透明背景 PNG 输出。"
-        : "只返回最终图片，不要返回解释、Markdown、代码块或多余文字。",
+        : "",
     ]
       .filter(Boolean)
       .join("\n\n");

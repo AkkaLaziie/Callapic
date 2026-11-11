@@ -442,13 +442,21 @@ const BROWSER_TEST = String.raw`
   record(
     "context-state button uses larger text",
     Boolean(resendButton) &&
-      getComputedStyle(resendButton).fontSize === "11px",
-    resendButton ? getComputedStyle(resendButton).fontSize : "",
+      getComputedStyle(resendButton).fontSize === "11px" &&
+      getComputedStyle(resendButton).fontWeight === "300",
+    resendButton
+      ? getComputedStyle(resendButton).fontSize +
+        " / " +
+        getComputedStyle(resendButton).fontWeight
+      : "",
   );
   click(resendButton);
   await wait(30);
   const requestSlot = document.querySelector(".source-slot.is-request");
-  record("resend marks the reference for this turn", Boolean(requestSlot));
+  record(
+    "resend marks the reference for this turn",
+    Boolean(requestSlot && requestSlot.querySelector(".source-context-veil")),
+  );
   record(
     "request-state button says cancel",
     Boolean(
@@ -480,7 +488,8 @@ const BROWSER_TEST = String.raw`
     $("confirmModal").hidden === false &&
       $("confirmTitle").textContent.trim() === "清空参考图" &&
       $("confirmYesButton").classList.contains("is-danger") &&
-      $("confirmMessage").textContent.includes("沿用会话上下文"),
+      $("confirmMessage").textContent ===
+        "当前有1张参考图正在沿用会话上下文。清空后无法恢复这些图片的本地上下文状态（服务端会话历史不受影响）。确定清空吗？",
     $("confirmMessage").textContent,
   );
   click($("confirmNoButton"));
