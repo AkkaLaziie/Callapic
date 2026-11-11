@@ -2772,8 +2772,8 @@
   async function handleSaveGlobalSettings() {
     const assetMaxAgeDays = Number(dom.settingAssetMaxAgeDays.value);
     const assetMaxTotalMB = Number(dom.settingAssetMaxTotalMB.value);
-    if (!Number.isFinite(assetMaxAgeDays) || assetMaxAgeDays < 1) {
-      showToast("资产保留天数不能小于 1 天", "error");
+    if (!Number.isFinite(assetMaxAgeDays) || assetMaxAgeDays < 0) {
+      showToast("生成图片保留天数无效", "error");
       dom.settingAssetMaxAgeDays.focus();
       return;
     }

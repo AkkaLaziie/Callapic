@@ -290,21 +290,27 @@
                   <button class="primary-button" type="button" id="saveSettingsButton">保存</button>
                 </div>
               </div>
+            </div>
 
-              <section class="settings-advanced">
-                <div class="settings-advanced-heading">
-                  <h3>全局高级设置</h3>
-                  <button class="secondary-button compact" type="button" id="saveGlobalSettingsButton">保存全局设置</button>
-                </div>
-                <div class="settings-grid">
-                  <label class="field">
-                    <span>资产保留天数</span>
-                    <input id="settingAssetMaxAgeDays" type="number" min="1" step="1" value="30" />
-                  </label>
-                  <label class="field">
-                    <span>资产缓存上限（MB）</span>
-                    <input id="settingAssetMaxTotalMB" type="number" min="1" step="1" value="500" />
-                  </label>
+            <section class="settings-advanced">
+              <div class="settings-advanced-heading">
+                <h2>全局设置</h2>
+                <button class="secondary-button compact" type="button" id="saveGlobalSettingsButton">保存全局设置</button>
+              </div>
+              <div class="settings-grid">
+                <label class="field">
+                  <span>生成图片保留天数</span>
+                  <select id="settingAssetMaxAgeDays">
+                    <option value="7">7 天</option>
+                    <option value="15">15 天</option>
+                    <option value="30" selected>30 天</option>
+                    <option value="0">永久保留</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>图片缓存上限（MB）</span>
+                  <input id="settingAssetMaxTotalMB" type="number" min="1" step="1" value="500" />
+                </label>
                   <label class="field">
                     <span>单次请求超时（毫秒）</span>
                     <input id="settingTimeout" type="number" min="10000" step="1000" />
@@ -323,9 +329,8 @@
                     <strong>自动重试</strong>
                     <span>网络错误、超时、HTTP 429 和 5xx 错误会自动重试 5 次，每次间隔 15 秒，重试进度会写入日志。</span>
                   </div>
-                </div>
-              </section>
-            </div>
+              </div>
+            </section>
           </section>
         </main>
 

@@ -3184,13 +3184,16 @@ svg {
 /* Destructive confirm actions share one dark-red treatment. */
 .confirm-actions .primary-button.is-danger {
   border: 1px solid rgba(255, 111, 114, 0.45);
-  color: #ffffff;
-  background: #dc4446;
+  color: #ffb4b6;
+  background: rgba(255, 111, 114, 0.14);
+  font-size: 11px;
   font-weight: 400;
 }
 
 .confirm-actions .primary-button.is-danger:hover {
-  background: #e25557;
+  border-color: rgba(255, 111, 114, 0.75);
+  color: #ffd7d8;
+  background: rgba(255, 111, 114, 0.22);
 }
 
 /* ---------- Model management settings ---------- */
@@ -3231,9 +3234,9 @@ svg {
 }
 
 .settings-advanced {
-  margin-top: 20px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line-strong);
+  margin-top: 0;
+  padding: 14px 12px 16px;
+  border-top: 1px solid var(--line);
 }
 
 .settings-advanced-heading {
@@ -3245,11 +3248,12 @@ svg {
   margin-bottom: 10px;
 }
 
-.settings-advanced h3 {
+.settings-advanced h2 {
   margin: 0;
   color: var(--text-bright);
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
 }
 
 .settings-footer {
@@ -3354,5 +3358,5 @@ svg {
 }
 
 .undo-bar {
-  background: #ff4d52;
+  background: rgba(255, 111, 114, 0.55);
 }

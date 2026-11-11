@@ -975,9 +975,9 @@ const BROWSER_TEST = String.raw`
     ? getComputedStyle(document.querySelector(".undo-bar"))
     : null;
   record(
-    "countdown line is bright red",
+    "countdown line matches the toast border",
     Boolean(undoBarStyle) &&
-      undoBarStyle.backgroundColor === "rgb(255, 77, 82)",
+      undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.55)",
     undoBarStyle ? undoBarStyle.backgroundColor : "",
   );
   click(document.querySelector(".undo-action"));
@@ -1090,7 +1090,14 @@ const BROWSER_TEST = String.raw`
       $("settingAssetMaxTotalMB").value === "500" &&
       document
         .querySelector(".settings-advanced .settings-grid")
-        .firstElementChild.querySelector("input") === $("settingAssetMaxAgeDays"),
+        .firstElementChild.querySelector("select") ===
+        $("settingAssetMaxAgeDays"),
+  );
+  record(
+    "asset retention offers fixed duration choices",
+    Array.from($("settingAssetMaxAgeDays").options)
+      .map((option) => option.value)
+      .join(",") === "7,15,30,0",
   );
   const generationAdvancedLabels = Array.from(
     document.querySelectorAll("#advancedPanel .switch-row strong"),
@@ -1156,16 +1163,20 @@ const BROWSER_TEST = String.raw`
     ).marginBottom === "20px",
   );
   record(
-    "advanced settings heading is a small title",
-    parseFloat(
-      getComputedStyle(document.querySelector(".settings-advanced h3"))
-        .fontSize,
-    ) >= 13,
+    "global settings use an H2 title",
+    Boolean(document.querySelector(".settings-advanced h2")) &&
+      !document.querySelector(".settings-advanced h3") &&
+      parseFloat(
+        getComputedStyle(document.querySelector(".settings-advanced h2"))
+          .fontSize,
+      ) >= 14,
   );
   record(
-    "advanced settings keep 20px from the actions",
-    getComputedStyle(document.querySelector(".settings-advanced")).marginTop ===
-      "20px",
+    "global settings separator spans the full settings view",
+    document.querySelector(".settings-advanced").parentElement.id ===
+      "view-settings" &&
+      getComputedStyle(document.querySelector(".settings-advanced"))
+        .borderTopWidth === "1px",
   );
   record(
     "sample entry is removed",
@@ -1405,7 +1416,7 @@ const BROWSER_TEST = String.raw`
       "test-key",
   );
   $("settingTimeout").value = "210000";
-  $("settingAssetMaxAgeDays").value = "14";
+  $("settingAssetMaxAgeDays").value = "15";
   $("settingAssetMaxTotalMB").value = "256";
   click($("saveGlobalSettingsButton"));
   await wait(160);
@@ -1415,7 +1426,7 @@ const BROWSER_TEST = String.raw`
   record(
     "global advanced settings persist without secrets",
     savedGlobal.timeoutMs === 210000 &&
-      savedGlobal.assetMaxAgeDays === 14 &&
+      savedGlobal.assetMaxAgeDays === 15 &&
       savedGlobal.assetMaxTotalMB === 256 &&
       savedGlobal.customDomains ===
         "https://api.example.com\nhttps://api2.example.com" &&
@@ -1549,8 +1560,9 @@ const BROWSER_TEST = String.raw`
     "preset delete confirm is destructive",
     $("confirmModal").hidden === false &&
       deleteConfirm.classList.contains("is-danger") &&
-      deleteConfirmStyle.backgroundColor === "rgb(220, 68, 70)" &&
-      deleteConfirmStyle.color === "rgb(255, 255, 255)" &&
+      deleteConfirmStyle.backgroundColor ===
+        "rgba(255, 111, 114, 0.14)" &&
+      deleteConfirmStyle.color === "rgb(255, 180, 182)" &&
       deleteConfirmStyle.fontWeight === "400",
     deleteConfirmStyle.backgroundColor + " / " + deleteConfirmStyle.color,
   );

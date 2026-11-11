@@ -112,13 +112,10 @@
     } catch (error) {
       settings = {};
     }
-    const days = Math.max(
-      1,
-      Math.round(
-        Number(settings.assetMaxAgeDays) ||
-          constants.DEFAULT_SETTINGS.assetMaxAgeDays,
-      ),
-    );
+    const configuredDays = Number(settings.assetMaxAgeDays);
+    const days = Number.isFinite(configuredDays)
+      ? Math.max(0, Math.round(configuredDays))
+      : constants.DEFAULT_SETTINGS.assetMaxAgeDays;
     const megabytes = Math.max(
       1,
       Math.round(
@@ -127,7 +124,8 @@
       ),
     );
     return {
-      maxAgeMs: days * 24 * 60 * 60 * 1000,
+      maxAgeMs:
+        days === 0 ? Number.POSITIVE_INFINITY : days * 24 * 60 * 60 * 1000,
       maxTotalBytes: megabytes * 1024 * 1024,
     };
   }
