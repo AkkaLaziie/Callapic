@@ -1,0 +1,317 @@
+(function () {
+  "use strict";
+
+  const root = window.Laziie;
+  const constants = root.constants;
+  const utils = root.utils;
+  const logger = root.logger;
+  const gemini = root.gemini;
+  const photoshop = root.photoshop;
+
+  const ASSET_INDEX_KEY = "laziie-studio.asset-index.v1";
+  const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+  const MAX_TOTAL_BYTES = 500 * 1024 * 1024;
+  const PREVIEW_SIZE = 360;
+
+  let folderPromise = null;
+  let indexCache = null;
+  let assetSequence = 0;
+
+  function getFileSystem() {
+    return require("uxp").storage.localFileSystem;
+  }
+
+  function extensionForMime(mimeType) {
+    if (mimeType === "image/png") return "png";
+    if (mimeType === "image/webp") return "webp";
+    return "jpg";
+  }
+
+  function mimeTypeForExtension(extension) {
+    if (extension === "png") return "image/png";
+    if (extension === "webp") return "image/webp";
+    return "image/jpeg";
+  }
+
+  function hashText(value) {
+    let hash = 2166136261;
+    const text = String(value || "");
+    for (let index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(36);
+  }
+
+  function createAssetId(kind, interactionId) {
+    const timestamp = Date.now();
+    assetSequence += 1;
+    return `${kind || "result"}-${timestamp.toString(36)}-${hashText(
+      `${interactionId || ""}:${timestamp}:${assetSequence}`,
+    )}`;
+  }
+
+  async function getAssetsFolder() {
+    if (!folderPromise) {
+      folderPromise = (async () => {
+        const fileSystem = getFileSystem();
+        const dataFolder = await fileSystem.getDataFolder();
+        try {
+          return await dataFolder.getEntry("assets");
+        } catch (error) {
+          return dataFolder.createFolder("assets");
+        }
+      })();
+    }
+    return folderPromise;
+  }
+
+  function readIndex() {
+    if (indexCache) return indexCache;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ASSET_INDEX_KEY) || "[]");
+      indexCache = Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      indexCache = [];
+    }
+    return indexCache;
+  }
+
+  function saveIndex() {
+    localStorage.setItem(ASSET_INDEX_KEY, JSON.stringify(readIndex()));
+  }
+
+  async function writeBase64File(file, base64) {
+    const storage = require("uxp").storage;
+    const bytes = utils.base64ToUint8Array(base64);
+    const buffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    );
+    await file.write(buffer, { format: storage.formats.binary });
+  }
+
+  async function readBase64File(file) {
+    const storage = require("uxp").storage;
+    const buffer = await file.read({ format: storage.formats.binary });
+    return utils.arrayBufferToBase64(buffer);
+  }
+
+  async function deleteAssetEntry(entry) {
+    if (!entry?.fileName) return;
+    try {
+      const folder = await getAssetsFolder();
+      const file = await folder.getEntry(entry.fileName);
+      await file.delete();
+    } catch (error) {
+      await logger.warn("清理图片资产失败", {
+        assetId: entry.assetId,
+        message: error?.message || String(error),
+      });
+    }
+  }
+
+  async function pruneAssets() {
+    const now = Date.now();
+    const expired = [];
+    const kept = [];
+    readIndex().forEach((entry) => {
+      if (!entry?.assetId) return;
+      const lastAccess = Number(entry.lastAccessAt || entry.createdAt || 0);
+      if (!lastAccess || now - lastAccess > MAX_AGE_MS) expired.push(entry);
+      else kept.push(entry);
+    });
+    for (const entry of expired) await deleteAssetEntry(entry);
+
+    kept.sort(
+      (left, right) =>
+        Number(right.lastAccessAt || right.createdAt || 0) -
+        Number(left.lastAccessAt || left.createdAt || 0),
+    );
+    let totalBytes = 0;
+    const retained = [];
+    for (const entry of kept) {
+      const size = Math.max(0, Number(entry.sizeBytes) || 0);
+      if (totalBytes + size > MAX_TOTAL_BYTES) {
+        await deleteAssetEntry(entry);
+        continue;
+      }
+      totalBytes += size;
+      retained.push(entry);
+    }
+    indexCache = retained;
+    saveIndex();
+    return { count: retained.length, totalBytes };
+  }
+
+  async function saveImageAsset(base64, mimeType, options) {
+    const settings = options || {};
+    const resolvedMime = mimeType || "image/jpeg";
+    const extension = extensionForMime(resolvedMime);
+    const assetId = createAssetId(settings.kind || "result", settings.interactionId);
+    const fileName = `${assetId}.${extension}`;
+    const folder = await getAssetsFolder();
+    const file = await folder.createFile(fileName, { overwrite: true });
+    await writeBase64File(file, base64);
+    const previewDataUrl = await utils.createThumbnail(
+      base64,
+      resolvedMime,
+      settings.previewSize || PREVIEW_SIZE,
+      0.76,
+    );
+    const now = Date.now();
+    const entry = {
+      assetId,
+      fileName,
+      kind: settings.kind || "result",
+      mimeType: resolvedMime,
+      width: Number(settings.width) || 0,
+      height: Number(settings.height) || 0,
+      interactionId: String(settings.interactionId || ""),
+      createdAt: now,
+      lastAccessAt: now,
+      sizeBytes: Math.floor((String(base64 || "").length * 3) / 4),
+    };
+    readIndex().push(entry);
+    saveIndex();
+    await pruneAssets();
+    return { entry, file, previewDataUrl };
+  }
+
+  function findEntry(assetId) {
+    const id = String(assetId || "");
+    return readIndex().find((entry) => entry.assetId === id) || null;
+  }
+
+  async function getEntryFile(entry) {
+    if (!entry) throw new Error("图片资产不存在或已被清理");
+    const folder = await getAssetsFolder();
+    try {
+      return await folder.getEntry(entry.fileName);
+    } catch (error) {
+      throw new Error("图片资产文件不存在或已被清理");
+    }
+  }
+
+  function touchEntry(entry) {
+    entry.lastAccessAt = Date.now();
+    saveIndex();
+  }
+
+  async function readAsset(assetId) {
+    const entry = findEntry(assetId);
+    const file = await getEntryFile(entry);
+    const base64 = await readBase64File(file);
+    touchEntry(entry);
+    return { entry, file, base64 };
+  }
+
+  async function getAssetDataUrl(assetId) {
+    const asset = await readAsset(assetId);
+    return {
+      assetId: asset.entry.assetId,
+      mimeType: asset.entry.mimeType,
+      width: asset.entry.width,
+      height: asset.entry.height,
+      dataUrl: `data:${asset.entry.mimeType};base64,${asset.base64}`,
+    };
+  }
+
+  async function placeAsset(assetId, options) {
+    const asset = await readAsset(assetId);
+    return photoshop.placeImage(
+      { file: asset.file, mimeType: asset.entry.mimeType },
+      options || {},
+    );
+  }
+
+  async function revealAsset(assetId) {
+    const asset = await readAsset(assetId);
+    return photoshop.revealFile(asset.file);
+  }
+
+  async function importDataUrl(dataUrl, options) {
+    const parsed = utils.stripDataUrlPrefix(dataUrl);
+    if (!parsed.base64) throw new Error("旧会话图片数据无效");
+    const mimeType =
+      parsed.mimeType || options?.mimeType || "image/jpeg";
+    const dimensions = await utils.getImageDimensions(
+      parsed.base64,
+      mimeType,
+    );
+    const saved = await saveImageAsset(parsed.base64, mimeType, {
+      kind: "imported",
+      interactionId: options?.interactionId || "",
+      width: dimensions.width,
+      height: dimensions.height,
+    });
+    return {
+      assetId: saved.entry.assetId,
+      mimeType: saved.entry.mimeType,
+      width: saved.entry.width,
+      height: saved.entry.height,
+      previewDataUrl: saved.previewDataUrl,
+    };
+  }
+
+  async function generate(params) {
+    const options = params || {};
+    const result = await gemini.generate({
+      settings: options.settings || {},
+      prompt: options.prompt || "",
+      sources: options.sources || [],
+      mode: options.mode || "free",
+      modeInstruction: options.modeInstruction || "",
+      previousInteractionId: options.previousInteractionId || "",
+    });
+    const dimensions = await utils.getImageDimensions(
+      result.image.base64,
+      result.image.mimeType,
+    );
+    const saved = await saveImageAsset(
+      result.image.base64,
+      result.image.mimeType,
+      {
+        kind: "result",
+        interactionId: result.interactionId,
+        width: dimensions.width,
+        height: dimensions.height,
+      },
+    );
+    const thoughtAssets = [];
+    for (const image of result.thoughtImages || []) {
+      const thought = await saveImageAsset(image.base64, image.mimeType, {
+        kind: "thought",
+        interactionId: result.interactionId,
+        previewSize: 260,
+      });
+      thoughtAssets.push({
+        assetId: thought.entry.assetId,
+        mimeType: thought.entry.mimeType,
+        previewDataUrl: thought.previewDataUrl,
+      });
+    }
+    return {
+      assetId: saved.entry.assetId,
+      mimeType: saved.entry.mimeType,
+      width: saved.entry.width,
+      height: saved.entry.height,
+      previewDataUrl: saved.previewDataUrl,
+      interactionId: result.interactionId,
+      status: result.status,
+      thoughtSummaries: result.thoughtSummaries || [],
+      thoughtAssets,
+      usage: result.usage || null,
+    };
+  }
+
+  root.assetManager = {
+    generate,
+    getAssetDataUrl,
+    placeAsset,
+    revealAsset,
+    importDataUrl,
+    pruneAssets,
+    saveImageAsset,
+  };
+})();

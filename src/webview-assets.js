@@ -1,0 +1,145 @@
+(function () {
+  "use strict";
+
+  const root = window.Laziie;
+  const bridge = root.webviewBridge;
+  const gemini = root.gemini;
+  const utils = root.utils;
+
+  const localAssets = new Map();
+  let localSequence = 0;
+
+  function bridgeCall(method, params, timeoutMs) {
+    return bridge.request(method, params || {}, timeoutMs || 60000);
+  }
+
+  function createLocalAsset(base64, mimeType, options) {
+    const settings = options || {};
+    localSequence += 1;
+    const assetId = `local-${Date.now().toString(36)}-${localSequence}`;
+    localAssets.set(assetId, {
+      assetId,
+      base64,
+      mimeType,
+      width: settings.width || 0,
+      height: settings.height || 0,
+    });
+    return assetId;
+  }
+
+  async function generate(params) {
+    if (bridge.isWebView) {
+      const timeoutMs = Math.max(
+        30000,
+        Number(params?.settings?.timeoutMs) || 180000,
+      );
+      return bridgeCall("asset:generate", params, timeoutMs + 15000);
+    }
+    const result = await gemini.generate(params || {});
+    const dimensions = await utils.getImageDimensions(
+      result.image.base64,
+      result.image.mimeType,
+    );
+    const assetId = createLocalAsset(result.image.base64, result.image.mimeType, {
+      width: dimensions.width,
+      height: dimensions.height,
+    });
+    const thoughtAssets = [];
+    for (const image of result.thoughtImages || []) {
+      const thoughtId = createLocalAsset(image.base64, image.mimeType);
+      thoughtAssets.push({
+        assetId: thoughtId,
+        mimeType: image.mimeType,
+        previewDataUrl: `data:${image.mimeType};base64,${image.base64}`,
+      });
+    }
+    return {
+      assetId,
+      mimeType: result.image.mimeType,
+      width: dimensions.width,
+      height: dimensions.height,
+      previewDataUrl: `data:${result.image.mimeType};base64,${result.image.base64}`,
+      interactionId: result.interactionId,
+      status: result.status,
+      thoughtSummaries: result.thoughtSummaries || [],
+      thoughtAssets,
+      usage: result.usage || null,
+    };
+  }
+
+  async function getAssetDataUrl(assetId) {
+    if (bridge.isWebView) {
+      return bridgeCall("asset:getDataUrl", { assetId }, 120000);
+    }
+    const asset = localAssets.get(String(assetId || ""));
+    if (!asset) throw new Error("图片资产不存在或已被清理");
+    return {
+      assetId: asset.assetId,
+      mimeType: asset.mimeType,
+      width: asset.width,
+      height: asset.height,
+      dataUrl: `data:${asset.mimeType};base64,${asset.base64}`,
+    };
+  }
+
+  async function placeAsset(assetId, options) {
+    if (bridge.isWebView) {
+      return bridgeCall(
+        "asset:place",
+        { assetId, options: options || {} },
+        120000,
+      );
+    }
+    const asset = localAssets.get(String(assetId || ""));
+    if (!asset) throw new Error("图片资产不存在或已被清理");
+    return root.photoshop.placeImage(
+      { base64: asset.base64, mimeType: asset.mimeType },
+      options || {},
+    );
+  }
+
+  async function revealAsset(assetId) {
+    if (bridge.isWebView) {
+      return bridgeCall("asset:reveal", { assetId }, 120000);
+    }
+    const asset = localAssets.get(String(assetId || ""));
+    if (!asset) throw new Error("图片资产不存在或已被清理");
+    return root.photoshop.revealImage(
+      asset.base64,
+      asset.mimeType,
+      `laziie-${assetId}.jpg`,
+    );
+  }
+
+  async function importDataUrl(dataUrl, options) {
+    if (bridge.isWebView) {
+      return bridgeCall(
+        "asset:importDataUrl",
+        { dataUrl, options: options || {} },
+        120000,
+      );
+    }
+    const parsed = utils.stripDataUrlPrefix(dataUrl);
+    if (!parsed.base64) throw new Error("旧会话图片数据无效");
+    const dimensions = await utils.getImageDimensions(
+      parsed.base64,
+      parsed.mimeType,
+    );
+    const assetId = createLocalAsset(parsed.base64, parsed.mimeType, dimensions);
+    return {
+      assetId,
+      mimeType: parsed.mimeType || "image/jpeg",
+      width: dimensions.width,
+      height: dimensions.height,
+      previewDataUrl: dataUrl,
+    };
+  }
+
+  root.assetBridge = {
+    generate,
+    getAssetDataUrl,
+    placeAsset,
+    revealAsset,
+    importDataUrl,
+  };
+})();

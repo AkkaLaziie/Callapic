@@ -39,8 +39,10 @@ const requiredFiles = [
   "src/presets.js",
   "src/app.js",
   "src/host-bridge.js",
+  "src/host-assets.js",
   "src/webview-bridge.js",
   "src/webview-photoshop.js",
+  "src/webview-assets.js",
   "scripts/validate.mjs",
 ];
 

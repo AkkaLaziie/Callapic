@@ -4,6 +4,7 @@
   const root = window.Laziie;
   const storage = root.storage;
   const photoshop = root.photoshop;
+  const assetManager = root.assetManager;
   const view = document.getElementById("pluginWebview");
   const incomingRequests = new Map();
   const BRIDGE_PROTOCOL = 2;
@@ -173,6 +174,22 @@
         return true;
       case "network:fetch":
         return requestNetwork(params);
+      case "asset:generate":
+        return assetManager.generate(params);
+      case "asset:getDataUrl":
+        return assetManager.getAssetDataUrl(String(params.assetId));
+      case "asset:place":
+        return assetManager.placeAsset(
+          String(params.assetId),
+          params.options || {},
+        );
+      case "asset:reveal":
+        return assetManager.revealAsset(String(params.assetId));
+      case "asset:importDataUrl":
+        return assetManager.importDataUrl(
+          String(params.dataUrl || ""),
+          params.options || {},
+        );
       case "photoshop:captureSource":
         return photoshop.captureSource(String(params.kind));
       case "photoshop:pickLocalImages":

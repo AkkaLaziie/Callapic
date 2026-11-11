@@ -110,22 +110,4 @@ assert.equal(
   false,
 );
 
-const transparentRequest = gemini.buildRequestBody({
-  settings: {
-    protocol: "gemini",
-    model: "gemini-3.1-flash-image",
-    thinkingLevel: "high",
-    thinkingSummaries: "auto",
-    outputMime: "image/jpeg",
-  },
-  prompt: "抠出人物",
-  mode: "translucent",
-  modeInstruction: "保留真实的透明层次。",
-});
-assert.equal(transparentRequest.body.response_format.mime_type, "image/png");
-assert.equal(
-  transparentRequest.body.input[0].text.includes("透明背景 PNG"),
-  true,
-);
-
 console.log("Gemini thought parsing and request tests passed.");

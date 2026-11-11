@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.1.8",
-    $("appVersion").textContent.trim() === "v0.1.8",
+    "version is v0.2.0",
+    $("appVersion").textContent.trim() === "v0.2.0",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.1.8",
+    B.constants.VERSION === "0.2.0",
     B.constants.VERSION,
   );
   const secureBytes = new TextEncoder().encode("key-测试");
@@ -1533,6 +1533,67 @@ const BROWSER_TEST = String.raw`
   );
   click($("confirmNoButton"));
   await wait(80);
+
+  const activeGenerationModel = B.models.getActive();
+  activeGenerationModel.apiKey = "test-key";
+  const originalGenerateFetch = window.fetch;
+  window.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        id: "asset-generation-interaction",
+        status: "completed",
+        steps: [
+          {
+            type: "model_output",
+            content: [
+              {
+                type: "image",
+                mime_type: "image/png",
+                data:
+                  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" +
+                  "A".repeat(100),
+              },
+            ],
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  navTo("generate");
+  await wait(100);
+  $("autoPlaceToggle").checked = false;
+  $("promptInput").value = "资产缓存回归测试";
+  $("promptInput").dispatchEvent(new Event("input"));
+  click($("generateButton"));
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (!$("resultPanel").hidden) break;
+    await wait(50);
+  }
+  const generatedSession = B.sessions.getActive();
+  const generatedTurn =
+    generatedSession &&
+    generatedSession.turns[generatedSession.turns.length - 1];
+  record(
+    "generated result stores an asset id and thumbnail only",
+    Boolean(
+      generatedTurn &&
+        generatedTurn.assetId &&
+        generatedTurn.thumbnail.startsWith("data:image/") &&
+        !generatedTurn.image,
+    ),
+    generatedTurn
+      ? "asset=" +
+        Boolean(generatedTurn.assetId) +
+        " image=" +
+        Boolean(generatedTurn.image)
+      : "no turn",
+  );
+  record(
+    "generated result preview uses the lightweight thumbnail",
+    ($("resultPreview").src || "").startsWith("data:image/"),
+  );
+  window.fetch = originalGenerateFetch;
+  $("autoPlaceToggle").checked = true;
   return results;
 })()
 `;

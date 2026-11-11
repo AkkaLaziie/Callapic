@@ -276,6 +276,7 @@
       "src/logger.js",
       "src/gemini.js",
       isWebView ? "src/webview-photoshop.js" : "src/photoshop.js",
+      "src/webview-assets.js",
       "src/sessions.js",
       "src/presets.js",
       "src/app.js",

@@ -10,6 +10,7 @@
   const models = root.models;
   const gemini = root.gemini;
   const photoshopBridge = root.photoshop;
+  const assetBridge = root.assetBridge;
   const SettingsStore = root.storage.SettingsStore;
 
   const dom = {};
@@ -1412,7 +1413,7 @@
     dom.thoughtBox.hidden = false;
     if (details) details.open = true;
     const summaries = result.thoughtSummaries || [];
-    const images = result.thoughtImages || [];
+    const images = result.thoughtAssets || result.thoughtImages || [];
     summaries.forEach((summary) => {
       const block = document.createElement("p");
       block.className = "thought-summary-text";
@@ -1422,7 +1423,9 @@
     images.forEach((image) => {
       const preview = document.createElement("img");
       preview.className = "thought-image";
-      preview.src = `data:${image.mimeType};base64,${image.base64}`;
+      preview.src =
+        image.previewDataUrl ||
+        `data:${image.mimeType};base64,${image.base64}`;
       preview.alt = "模型思考过程图片";
       dom.thoughtContent.appendChild(preview);
     });
@@ -1671,7 +1674,7 @@
     wrap.type = "button";
     wrap.className = `session-turn-thumb${extraClass ? ` ${extraClass}` : ""}`;
     wrap.dataset.previewTurn = turn.id;
-    const source = turn.image || turn.thumbnail || "";
+    const source = turn.thumbnail || turn.image || "";
     if (source) {
       const image = document.createElement("img");
       image.src = source;
@@ -2038,11 +2041,19 @@
     showToast("会话已删除", "success");
   }
 
-  function previewTurnImage(turn) {
+  function previewTurnThumbnail(turn) {
+    return turn.thumbnail || "";
+  }
+
+  async function resolveTurnImage(turn) {
+    if (turn.assetId) {
+      const asset = await assetBridge.getAssetDataUrl(turn.assetId);
+      return asset.dataUrl;
+    }
     return turn.image || turn.thumbnail || "";
   }
 
-  function openTurnPreview(sessionId, turnId) {
+  async function openTurnPreview(sessionId, turnId) {
     const session = sessions.getById(sessionId);
     if (!session) return;
     const display = sessions.getDisplayTurns(session);
@@ -2060,14 +2071,20 @@
       dom.previewTitle.textContent = `${session.title} · 第 ${index + 1} 轮`;
     }
     if (dom.previewCurrentImage) {
-      dom.previewCurrentImage.src = previewTurnImage(turn);
+      dom.previewCurrentImage.src =
+        previewTurnThumbnail(turn) || turn.image || "";
     }
     if (dom.previewCurrentCaption) {
       dom.previewCurrentCaption.textContent = `${turn.width || "-"}×${
         turn.height || "-"
       } · ${modeLabel(turn.mode)}`;
     }
-    const hasPrevious = Boolean(previous && previewTurnImage(previous.turn));
+    const hasPrevious = Boolean(
+      previous &&
+        (previous.turn.assetId ||
+          previous.turn.image ||
+          previous.turn.thumbnail),
+    );
     if (dom.previewCompareButton) {
       dom.previewCompareButton.hidden = !hasPrevious;
       dom.previewCompareButton.textContent = "对比上一轮";
@@ -2077,9 +2094,22 @@
     if (dom.previewPreviousImage) dom.previewPreviousImage.src = "";
     if (dom.previewPreviousCaption) dom.previewPreviousCaption.textContent = "";
     if (dom.previewModal) dom.previewModal.hidden = false;
+    try {
+      const dataUrl = await resolveTurnImage(turn);
+      if (
+        dataUrl &&
+        state.previewState?.sessionId === sessionId &&
+        state.previewState?.turnId === turnId &&
+        dom.previewCurrentImage
+      ) {
+        dom.previewCurrentImage.src = dataUrl;
+      }
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+    }
   }
 
-  function togglePreviewCompare() {
+  async function togglePreviewCompare() {
     const preview = state.previewState;
     if (!preview || !preview.previousTurnId) return;
     const session = sessions.getById(preview.sessionId);
@@ -2095,7 +2125,8 @@
       return;
     }
     if (dom.previewPreviousImage) {
-      dom.previewPreviousImage.src = previewTurnImage(entry.turn);
+      dom.previewPreviousImage.src =
+        previewTurnThumbnail(entry.turn) || entry.turn.image || "";
     }
     if (dom.previewPreviousCaption) {
       dom.previewPreviousCaption.textContent = `${entry.turn.width || "-"}×${
@@ -2104,6 +2135,19 @@
     }
     if (dom.previewPreviousFigure) dom.previewPreviousFigure.hidden = false;
     dom.previewCompareButton.classList.add("is-active");
+    try {
+      const dataUrl = await resolveTurnImage(entry.turn);
+      if (
+        dataUrl &&
+        dom.previewPreviousImage &&
+        dom.previewPreviousFigure &&
+        !dom.previewPreviousFigure.hidden
+      ) {
+        dom.previewPreviousImage.src = dataUrl;
+      }
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+    }
   }
 
   function closePreview() {
@@ -2124,7 +2168,12 @@
       .getDisplayTurns(session)
       .find((item) => item.turn.id === turnId);
     if (!entry) return;
-    const dataUrl = previewTurnImage(entry.turn);
+    if (entry.turn.assetId) {
+      const revealed = await assetBridge.revealAsset(entry.turn.assetId);
+      if (revealed) showToast("已在文件资源管理器中打开", "success");
+      return;
+    }
+    const dataUrl = entry.turn.image || entry.turn.thumbnail || "";
     if (!dataUrl) {
       showToast("该轮次没有可打开的图片", "error");
       return;
@@ -2282,16 +2331,24 @@
   async function copyResultImage() {
     if (!state.currentResult) return;
     try {
-      const image = state.currentResult.image;
+      const asset = state.currentResult.assetId
+        ? await assetBridge.getAssetDataUrl(state.currentResult.assetId)
+        : state.currentResult.image;
+      if (!asset) throw new Error("生成结果已不可用");
+      const parsed = asset.dataUrl
+        ? utils.stripDataUrlPrefix(asset.dataUrl)
+        : asset;
+      const mimeType = asset.mimeType || parsed.mimeType || "image/png";
       if (navigator.clipboard?.write && window.ClipboardItem) {
-        const bytes = utils.base64ToUint8Array(image.base64);
-        const blob = new Blob([bytes], { type: image.mimeType });
+        const bytes = utils.base64ToUint8Array(parsed.base64);
+        const blob = new Blob([bytes], { type: mimeType });
         await navigator.clipboard.write([
-          new ClipboardItem({ [image.mimeType]: blob }),
+          new ClipboardItem({ [mimeType]: blob }),
         ]);
       } else {
         const copied = await utils.copyTextToClipboard(
-          `data:${image.mimeType};base64,${image.base64}`,
+          asset.dataUrl ||
+            `data:${mimeType};base64,${parsed.base64}`,
         );
         if (!copied) throw new Error("剪贴板不可用");
       }
@@ -2427,7 +2484,7 @@
     try {
       await saveGenerationDefaults(settingsForRequest);
       updateProgress("请求 API", `模型：${settingsForRequest.model}`);
-      const result = await gemini.generate({
+      const result = await assetBridge.generate({
         settings: settingsForRequest,
         prompt,
         sources: sourcesForTurn,
@@ -2443,19 +2500,12 @@
         },
       });
 
-      updateProgress("处理返回图片", "正在读取图片尺寸");
-      const dimensions = await utils.getImageDimensions(
-        result.image.base64,
-        result.image.mimeType,
-      );
-      result.image.width = dimensions.width;
-      result.image.height = dimensions.height;
       state.currentResult = result;
 
       dom.resultPanel.hidden = false;
-      dom.resultPreview.src = `data:${result.image.mimeType};base64,${result.image.base64}`;
-      dom.resultMeta.textContent = `${dimensions.width}×${dimensions.height} · ${
-        result.image.mimeType
+      dom.resultPreview.src = result.previewDataUrl;
+      dom.resultMeta.textContent = `${result.width}×${result.height} · ${
+        result.mimeType
       } · ${
         result.interactionId
           ? utils.truncate(result.interactionId, 18)
@@ -2464,10 +2514,10 @@
 
       if (
         ["cutout", "translucent"].includes(mode.id) &&
-        result.image.mimeType !== "image/png"
+        result.mimeType !== "image/png"
       ) {
         await logger.warn("透明模式未收到 PNG，透明通道可能不可用", {
-          mimeType: result.image.mimeType,
+          mimeType: result.mimeType,
           interactionId: result.interactionId,
         });
         showToast("接口未返回 PNG，透明通道可能不可用", "error");
@@ -2479,7 +2529,7 @@
       if (settingsForRequest.autoPlace) {
         if (targetDocumentId || documentContext?.hasDocument) {
           updateProgress("置入 Photoshop", "正在创建智能对象");
-          placement = await photoshopBridge.placeImage(result.image, {
+          placement = await assetBridge.placeAsset(result.assetId, {
             targetDocumentId,
             fromSelection: Boolean(selectionSource),
             selectionBounds: selectionSource?.selectionBounds || null,
@@ -2523,8 +2573,13 @@
         sourceRefs,
         requestSourceIds: requestIds,
         contextSourceIds: contextIds,
-        image: result.image,
+        assetId: result.assetId,
+        thumbnail: result.previewDataUrl,
+        mimeType: result.mimeType,
+        width: result.width,
+        height: result.height,
         thoughtSummaries: result.thoughtSummaries,
+        thoughtAssets: result.thoughtAssets,
         usage: result.usage,
         placement: {
           placed: Boolean(placement?.placed),
@@ -3008,7 +3063,11 @@
     dom.previewModal.addEventListener("click", (event) => {
       if (event.target === dom.previewModal) closePreview();
     });
-    dom.previewCompareButton.addEventListener("click", togglePreviewCompare);
+    dom.previewCompareButton.addEventListener("click", () => {
+      togglePreviewCompare().catch((error) => {
+        showToast(utils.normalizeError(error), "error");
+      });
+    });
     dom.previewModal.addEventListener("contextmenu", (event) => {
       const image = event.target.closest(
         "#previewCurrentImage, #previewPreviousImage",
@@ -3107,7 +3166,9 @@
           previewThumb.dataset.previewSession ||
             (card ? card.dataset.sessionId : ""),
           previewThumb.dataset.previewTurn,
-        );
+        ).catch((error) => {
+          showToast(utils.normalizeError(error), "error");
+        });
         return;
       }
       const head = event.target.closest("[data-toggle-session]");
@@ -3208,6 +3269,12 @@
       models.persist();
     }
     await models.loadApiKeys(legacyApiKey);
+    const migration = await sessions.migrateImages((dataUrl, options) =>
+      assetBridge.importDataUrl(dataUrl, options),
+    );
+    if (migration.migrated) {
+      await logger.info("旧会话图片已迁移到资产缓存", migration);
+    }
     [
       "model",
       "model21",

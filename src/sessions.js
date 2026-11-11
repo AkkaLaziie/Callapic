@@ -74,6 +74,7 @@
         : [],
       requestSourceIds: idList(turn.requestSourceIds),
       contextSourceIds: idList(turn.contextSourceIds),
+      assetId: text(turn.assetId),
       thumbnail: text(turn.thumbnail),
       image: text(turn.image),
       mimeType: text(turn.mimeType),
@@ -306,6 +307,7 @@
         sourceRefs: payload.sourceRefs,
         requestSourceIds: payload.requestSourceIds,
         contextSourceIds: payload.contextSourceIds,
+        assetId: payload.assetId,
         thumbnail,
         image: payload.image?.base64
           ? `data:${payload.image.mimeType || "image/png"};base64,${payload.image.base64}`
@@ -347,6 +349,35 @@
         total += turn.image.length;
         if (total > IMAGE_BUDGET) turn.image = "";
       });
+    }
+
+    async migrateImages(importer) {
+      if (typeof importer !== "function") return { migrated: 0 };
+      let migrated = 0;
+      for (const session of this.sessions) {
+        for (const turn of session.turns) {
+          if (turn.assetId || !String(turn.image || "").startsWith("data:")) {
+            continue;
+          }
+          try {
+            const asset = await importer(turn.image, {
+              interactionId: turn.interactionId,
+              mimeType: turn.mimeType,
+            });
+            turn.assetId = asset.assetId;
+            turn.thumbnail = turn.thumbnail || asset.previewDataUrl;
+            turn.mimeType = asset.mimeType;
+            turn.width = asset.width;
+            turn.height = asset.height;
+            turn.image = "";
+            migrated += 1;
+          } catch (error) {
+            console.warn("Unable to migrate legacy session image", error);
+          }
+        }
+      }
+      if (migrated) this.persist();
+      return { migrated };
     }
 
     updateLastInteraction(sessionId, interactionId) {

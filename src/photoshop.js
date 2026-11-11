@@ -659,11 +659,14 @@
   async function placeImage(image, options) {
     const settings = options || {};
     const targetDocumentId = settings.targetDocumentId;
-    const file = await createTempFile(
-      "laziie-result",
-      image.mimeType === "image/jpeg" ? "jpg" : "png",
-    );
-    await writeFileBase64(file, image.base64);
+    let file = image.file || null;
+    if (!file) {
+      file = await createTempFile(
+        "laziie-result",
+        image.mimeType === "image/jpeg" ? "jpg" : "png",
+      );
+      await writeFileBase64(file, image.base64);
+    }
     const storage = getUxp().storage;
     const token = await storage.localFileSystem.createSessionToken(file);
     let result = {
@@ -809,6 +812,24 @@
     return true;
   }
 
+  async function revealFile(file) {
+    if (!file?.nativePath) throw new Error("图片资产文件不可用");
+    const shell = getUxp().shell;
+    if (!shell || typeof shell.openPath !== "function") {
+      throw new Error("当前 Photoshop 环境未提供文件打开接口");
+    }
+    const folderPath = String(file.nativePath).replace(/[\\/][^\\/]+$/, "");
+    const result = await shell.openPath(
+      folderPath || file.nativePath,
+      "Laziie AI 需要在文件资源管理器中显示生成的图片。",
+    );
+    if (result !== "" && result != null) {
+      throw new Error(String(result));
+    }
+    await logger.info("已打开图片资产", { path: file.nativePath });
+    return true;
+  }
+
   async function getDocumentContext() {
     const { app } = getPhotoshop();
     const document = app.activeDocument;
@@ -842,6 +863,7 @@
     getPhotoshop,
     captureSource,
     revealImage,
+    revealFile,
     pickLocalImages,
     placeImage,
     getDocumentContext,
