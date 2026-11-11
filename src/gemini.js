@@ -94,7 +94,9 @@
       });
     });
 
-    const outputMime = settings.outputMime || constants.OUTPUT_MIME;
+    const outputMime = ["cutout", "translucent"].includes(mode)
+      ? "image/png"
+      : settings.outputMime || constants.OUTPUT_MIME;
     const responseFormat = {
       type: "image",
       mime_type: outputMime,

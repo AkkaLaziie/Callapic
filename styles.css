@@ -2304,6 +2304,26 @@ svg {
   z-index: 2;
 }
 
+.source-slot.is-request::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.source-slot.is-request:hover::after,
+.source-slot.is-request:focus-within::after {
+  background: rgba(58, 68, 76, 0.52);
+}
+
+.source-slot.is-request .source-badge {
+  z-index: 2;
+}
+
 .source-context-badge {
   position: absolute;
   z-index: 2;

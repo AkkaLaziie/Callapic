@@ -848,17 +848,15 @@
 
         item.appendChild(thumb);
         item.appendChild(badge);
-        if (managed) {
+        if (sourceState === "context") {
           const veil = document.createElement("span");
           veil.className = "source-context-veil";
+          const linkBadge = document.createElement("span");
+          linkBadge.className = "source-context-badge";
+          linkBadge.title = "沿用上下文";
+          linkBadge.innerHTML = LINK_ICON;
           item.appendChild(veil);
-          if (sourceState === "context") {
-            const linkBadge = document.createElement("span");
-            linkBadge.className = "source-context-badge";
-            linkBadge.title = "沿用上下文";
-            linkBadge.innerHTML = LINK_ICON;
-            item.appendChild(linkBadge);
-          }
+          item.appendChild(linkBadge);
         }
         if (managed && sourceState !== "none") {
           const stateButton = document.createElement("button");

@@ -455,7 +455,11 @@ const BROWSER_TEST = String.raw`
   const requestSlot = document.querySelector(".source-slot.is-request");
   record(
     "resend marks the reference for this turn",
-    Boolean(requestSlot && requestSlot.querySelector(".source-context-veil")),
+    Boolean(
+      requestSlot &&
+        !requestSlot.querySelector(".source-context-veil") &&
+        getComputedStyle(requestSlot, "::after").content !== "none",
+    ),
   );
   record(
     "request-state button says cancel",
