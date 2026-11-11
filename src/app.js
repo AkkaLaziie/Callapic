@@ -3040,6 +3040,10 @@
   }
 
   function bindEvents() {
+    document.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    });
+
     dom.tabButtons.forEach((button) => {
       button.addEventListener("click", () => switchView(button.dataset.view));
     });

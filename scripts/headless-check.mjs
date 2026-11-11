@@ -160,6 +160,15 @@ const BROWSER_TEST = String.raw`
         $("progressPanel").querySelector(".progress-track span"),
       ).transitionTimingFunction === "linear",
   );
+  const panelContextMenu = new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+  });
+  $("mainContent").dispatchEvent(panelContextMenu);
+  record(
+    "panel suppresses the default webview context menu",
+    panelContextMenu.defaultPrevented,
+  );
   record("auto place defaults on", $("autoPlaceToggle").checked);
   const modelCard = (id) =>
     document.querySelector('#modelGrid [data-model="' + id + '"]');
@@ -975,9 +984,9 @@ const BROWSER_TEST = String.raw`
     ? getComputedStyle(document.querySelector(".undo-bar"))
     : null;
   record(
-    "countdown line matches the toast border",
+    "countdown line retains the user override",
     Boolean(undoBarStyle) &&
-      undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.35)",
+      undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.5)",
     undoBarStyle ? undoBarStyle.backgroundColor : "",
   );
   click(document.querySelector(".undo-action"));
