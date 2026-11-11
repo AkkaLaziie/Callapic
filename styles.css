@@ -1951,6 +1951,11 @@ svg {
   height: 15px;
 }
 
+.modal-card button {
+  height: 28px;
+  min-height: 28px;
+}
+
 .preset-modal .modal-head-actions .secondary-button,
 .preset-modal .modal-head-actions .modal-close {
   width: 28px;
@@ -3153,11 +3158,11 @@ svg {
 .undo-toast {
   min-width: 250px;
   padding: 12px 12px 15px;
-  border: 1px solid rgba(255, 111, 114, 0.55);
+  border: 1px solid rgba(255, 111, 114, 0.35);
   border-radius: 10px;
   background: rgb(52, 35, 37);
   box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.35),
+    0 8px 20px rgba(0, 0, 0, 0.8),
     0 0 14px rgba(255, 111, 114, 0.22);
 }
 
@@ -3274,6 +3279,18 @@ svg {
   min-height: 34px;
 }
 
+#view-settings .secondary-button,
+#view-settings .primary-button,
+#view-settings .danger-button {
+  height: 32px;
+  min-height: 32px;
+}
+
+#view-settings #addModelButton {
+  height: 28px;
+  min-height: 28px;
+}
+
 .model-modal {
   width: min(380px, 100%);
 }
@@ -3358,5 +3375,5 @@ svg {
 }
 
 .undo-bar {
-  background: rgba(255, 111, 114, 0.55);
+  background: rgba(255, 111, 114, 0.5);
 }

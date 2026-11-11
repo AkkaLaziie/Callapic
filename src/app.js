@@ -203,6 +203,7 @@
       dom.settingDefaultSize,
       dom.settingDefaultThinking,
       dom.settingDefaultSummary,
+      dom.settingAssetMaxAgeDays,
     ].filter(Boolean);
   }
 
@@ -1193,9 +1194,13 @@
   }
 
   function renderGlobalSettings() {
-    dom.settingAssetMaxAgeDays.value =
-      state.settings.assetMaxAgeDays ||
-      constants.DEFAULT_SETTINGS.assetMaxAgeDays;
+    setSelectValue(
+      dom.settingAssetMaxAgeDays,
+      String(
+        state.settings.assetMaxAgeDays ??
+          constants.DEFAULT_SETTINGS.assetMaxAgeDays,
+      ),
+    );
     dom.settingAssetMaxTotalMB.value =
       state.settings.assetMaxTotalMB ||
       constants.DEFAULT_SETTINGS.assetMaxTotalMB;

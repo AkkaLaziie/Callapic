@@ -977,7 +977,7 @@ const BROWSER_TEST = String.raw`
   record(
     "countdown line matches the toast border",
     Boolean(undoBarStyle) &&
-      undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.55)",
+      undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.35)",
     undoBarStyle ? undoBarStyle.backgroundColor : "",
   );
   click(document.querySelector(".undo-action"));
@@ -1091,7 +1091,18 @@ const BROWSER_TEST = String.raw`
       document
         .querySelector(".settings-advanced .settings-grid")
         .firstElementChild.querySelector("select") ===
-        $("settingAssetMaxAgeDays"),
+        $("settingAssetMaxAgeDays") &&
+      Boolean($("settingAssetMaxAgeDays").closest(".custom-select")),
+  );
+  const assetSettingLabels = Array.from(
+    document.querySelectorAll(".settings-advanced .field > span:first-child"),
+    (node) => node.textContent.trim(),
+  );
+  record(
+    "asset setting labels match storage semantics",
+    assetSettingLabels[0] === "结果图保留天数" &&
+      assetSettingLabels[1] === "图片存储上限（MB）",
+    assetSettingLabels.slice(0, 2).join(","),
   );
   record(
     "asset retention offers fixed duration choices",
@@ -1140,6 +1151,19 @@ const BROWSER_TEST = String.raw`
     "action row has no extra divider",
     getComputedStyle(footerEl).borderTopWidth === "0px",
     getComputedStyle(footerEl).borderTopWidth,
+  );
+  record(
+    "settings buttons use requested heights",
+    Math.round($("addModelButton").getBoundingClientRect().height) === 28 &&
+      Math.round($("deleteModelButton").getBoundingClientRect().height) ===
+        32 &&
+      Math.round($("validateSettingsButton").getBoundingClientRect().height) ===
+        32 &&
+      Math.round($("saveSettingsButton").getBoundingClientRect().height) ===
+        32 &&
+      Math.round(
+        $("saveGlobalSettingsButton").getBoundingClientRect().height,
+      ) === 32,
   );
   const settingsLabels = Array.from(
     document.querySelectorAll(
@@ -1262,6 +1286,18 @@ const BROWSER_TEST = String.raw`
       modalKeyInput.classList.contains("is-masked") &&
       modalKeyToggle.innerHTML.includes("M5 10.5") &&
       modalToggleKeepsFocus,
+  );
+  record(
+    "all modal buttons use a 28px height",
+    Array.from($("modelModal").querySelectorAll("button"))
+      .filter((button) => button.offsetParent !== null)
+      .every(
+        (button) => Math.round(button.getBoundingClientRect().height) === 28,
+      ),
+    Array.from($("modelModal").querySelectorAll("button"))
+      .filter((button) => button.offsetParent !== null)
+      .map((button) => Math.round(button.getBoundingClientRect().height))
+      .join(","),
   );
   const modalLabels = Array.from(
     document.querySelectorAll(".model-modal-body .field > span:first-child"),
