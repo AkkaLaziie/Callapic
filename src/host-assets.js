@@ -9,8 +9,6 @@
   const photoshop = root.photoshop;
 
   const ASSET_INDEX_KEY = "laziie-studio.asset-index.v1";
-  const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-  const MAX_TOTAL_BYTES = 500 * 1024 * 1024;
   const PREVIEW_SIZE = 360;
   const PREVIEW_TIMEOUT_MS = 6000;
 
@@ -104,6 +102,36 @@
     localStorage.setItem(ASSET_INDEX_KEY, JSON.stringify(readIndex()));
   }
 
+  function getRetentionLimits() {
+    let settings = {};
+    try {
+      settings =
+        JSON.parse(
+          localStorage.getItem(constants.STORAGE_KEYS.settings) || "{}",
+        ) || {};
+    } catch (error) {
+      settings = {};
+    }
+    const days = Math.max(
+      1,
+      Math.round(
+        Number(settings.assetMaxAgeDays) ||
+          constants.DEFAULT_SETTINGS.assetMaxAgeDays,
+      ),
+    );
+    const megabytes = Math.max(
+      1,
+      Math.round(
+        Number(settings.assetMaxTotalMB) ||
+          constants.DEFAULT_SETTINGS.assetMaxTotalMB,
+      ),
+    );
+    return {
+      maxAgeMs: days * 24 * 60 * 60 * 1000,
+      maxTotalBytes: megabytes * 1024 * 1024,
+    };
+  }
+
   async function writeBase64File(file, base64) {
     const storage = require("uxp").storage;
     const bytes = utils.base64ToUint8Array(base64);
@@ -136,12 +164,13 @@
 
   async function pruneAssets() {
     const now = Date.now();
+    const limits = getRetentionLimits();
     const expired = [];
     const kept = [];
     readIndex().forEach((entry) => {
       if (!entry?.assetId) return;
       const lastAccess = Number(entry.lastAccessAt || entry.createdAt || 0);
-      if (!lastAccess || now - lastAccess > MAX_AGE_MS) expired.push(entry);
+      if (!lastAccess || now - lastAccess > limits.maxAgeMs) expired.push(entry);
       else kept.push(entry);
     });
     for (const entry of expired) await deleteAssetEntry(entry);
@@ -155,7 +184,7 @@
     const retained = [];
     for (const entry of kept) {
       const size = Math.max(0, Number(entry.sizeBytes) || 0);
-      if (totalBytes + size > MAX_TOTAL_BYTES) {
+      if (totalBytes + size > limits.maxTotalBytes) {
         await deleteAssetEntry(entry);
         continue;
       }

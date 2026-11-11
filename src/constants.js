@@ -9,7 +9,9 @@
     thinkingLevel: "minimal",
     paramsVersion: 1,
     thinkingSummaries: "none",
-    timeoutMs: 180000,
+    timeoutMs: 120000,
+    assetMaxAgeDays: 30,
+    assetMaxTotalMB: 500,
     retryCount: 5,
     retryDelayMs: 15000,
     store: true,
@@ -255,6 +257,6 @@
     MAX_PRESETS: 10,
     RETRY_COUNT: 5,
     RETRY_DELAY_MS: 15000,
-    OUTPUT_MIME: "image/jpeg",
+    OUTPUT_MIME: "image/png",
   };
 })();

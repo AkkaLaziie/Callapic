@@ -26,7 +26,7 @@ const sandbox = {
         DEFAULT_SETTINGS: { protocol: "gemini" },
         RETRY_COUNT: 0,
         RETRY_DELAY_MS: 0,
-        OUTPUT_MIME: "image/jpeg",
+        OUTPUT_MIME: "image/png",
         GEMINI_API_REVISION: "2026-05-20",
       },
       utils: {
@@ -103,6 +103,7 @@ const request = gemini.buildRequestBody({
 });
 assert.equal(request.body.generation_config.thinking_level, "high");
 assert.equal(request.body.generation_config.thinking_summaries, "auto");
+assert.equal(request.body.response_format.mime_type, "image/png");
 assert.equal(
   request.body.input[0].text.includes(
     "只返回最终图片，不要返回解释、Markdown、代码块或多余文字。",

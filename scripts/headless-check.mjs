@@ -153,6 +153,13 @@ const BROWSER_TEST = String.raw`
     document.querySelectorAll("#view-generate .parameter-label"),
   ).find((node) => node.textContent.trim() === "思考等级");
   record("thinking label renamed", Boolean(thinkingLabel));
+  record(
+    "generation progress floats above the dock",
+    getComputedStyle($("progressPanel")).position === "fixed" &&
+      getComputedStyle(
+        $("progressPanel").querySelector(".progress-track span"),
+      ).transitionTimingFunction === "linear",
+  );
   record("auto place defaults on", $("autoPlaceToggle").checked);
   const modelCard = (id) =>
     document.querySelector('#modelGrid [data-model="' + id + '"]');
@@ -1066,10 +1073,39 @@ const BROWSER_TEST = String.raw`
     "advanced settings are separated",
     Boolean(document.querySelector(".settings-advanced #settingTimeout")) &&
       Boolean(
+        document.querySelector(".settings-advanced #settingAssetMaxAgeDays"),
+      ) &&
+      Boolean(
+        document.querySelector(".settings-advanced #settingAssetMaxTotalMB"),
+      ) &&
+      Boolean(
         document.querySelector(".settings-advanced #settingCustomDomains"),
       ) &&
       !$("stopSequencesInput") &&
       !$("settingCustomHeaders"),
+  );
+  record(
+    "asset cleanup settings come first",
+    $("settingAssetMaxAgeDays").value === "30" &&
+      $("settingAssetMaxTotalMB").value === "500" &&
+      document
+        .querySelector(".settings-advanced .settings-grid")
+        .firstElementChild.querySelector("input") === $("settingAssetMaxAgeDays"),
+  );
+  const generationAdvancedLabels = Array.from(
+    document.querySelectorAll("#advancedPanel .switch-row strong"),
+    (node) => node.textContent.trim(),
+  );
+  record(
+    "online search is the last generation advanced option",
+    generationAdvancedLabels[generationAdvancedLabels.length - 1] ===
+      "联网搜索",
+    generationAdvancedLabels.join(","),
+  );
+  record(
+    "request timeout defaults to 120 seconds",
+    $("settingTimeout").value === "120000",
+    $("settingTimeout").value,
   );
   record(
     "settings actions sit at the end of the tab content",
@@ -1369,6 +1405,8 @@ const BROWSER_TEST = String.raw`
       "test-key",
   );
   $("settingTimeout").value = "210000";
+  $("settingAssetMaxAgeDays").value = "14";
+  $("settingAssetMaxTotalMB").value = "256";
   click($("saveGlobalSettingsButton"));
   await wait(160);
   const savedGlobal = JSON.parse(
@@ -1377,6 +1415,8 @@ const BROWSER_TEST = String.raw`
   record(
     "global advanced settings persist without secrets",
     savedGlobal.timeoutMs === 210000 &&
+      savedGlobal.assetMaxAgeDays === 14 &&
+      savedGlobal.assetMaxTotalMB === 256 &&
       savedGlobal.customDomains ===
         "https://api.example.com\nhttps://api2.example.com" &&
       !("apiKey" in savedGlobal),
@@ -1537,8 +1577,10 @@ const BROWSER_TEST = String.raw`
   const activeGenerationModel = B.models.getActive();
   activeGenerationModel.apiKey = "test-key";
   const originalGenerateFetch = window.fetch;
-  window.fetch = async () =>
-    new Response(
+  let generatedRequest = null;
+  window.fetch = async (url, options) => {
+    generatedRequest = { url, options };
+    return new Response(
       JSON.stringify({
         id: "asset-generation-interaction",
         status: "completed",
@@ -1559,6 +1601,7 @@ const BROWSER_TEST = String.raw`
       }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
+  };
   navTo("generate");
   await wait(100);
   $("autoPlaceToggle").checked = false;
@@ -1595,6 +1638,13 @@ const BROWSER_TEST = String.raw`
   record(
     "generated result preview uses the lightweight thumbnail",
     ($("resultPreview").src || "").startsWith("data:image/"),
+  );
+  const generatedRequestBody = generatedRequest
+    ? JSON.parse(generatedRequest.options.body)
+    : null;
+  record(
+    "generation requests fixed PNG output",
+    generatedRequestBody?.response_format?.mime_type === "image/png",
   );
 
   const originalAssetGenerate = B.assetBridge.generate;

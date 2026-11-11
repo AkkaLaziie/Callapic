@@ -40,6 +40,10 @@
     selectionBounds: null,
     selectionDocumentId: null,
     progressTimer: null,
+    progressFrame: null,
+    progressStartedAt: 0,
+    progressDetailBase: "",
+    progressElapsedSecond: -1,
     progressValue: 8,
     logExpanded: false,
     logHeight: 190,
@@ -125,6 +129,8 @@
       "toggleApiKey",
       "settingModelId",
       "settingCustomDomains",
+      "settingAssetMaxAgeDays",
+      "settingAssetMaxTotalMB",
       "settingTimeout",
       "saveGlobalSettingsButton",
       "settingDefaultAspect",
@@ -388,21 +394,46 @@
   function startProgress(title, detail) {
     stopProgress();
     state.progressValue = 8;
+    state.progressStartedAt = Date.now();
+    state.progressDetailBase = detail || "请保持 Photoshop 打开";
+    state.progressElapsedSecond = -1;
     dom.progressPanel.hidden = false;
+    updateProgressPosition();
     dom.progressTitle.textContent = title || "正在生成";
-    dom.progressDetail.textContent = detail || "请保持 Photoshop 打开";
+    dom.progressDetail.textContent = state.progressDetailBase;
     dom.progressBar.style.width = `${state.progressValue}%`;
-    state.progressTimer = setInterval(() => {
-      const remaining = 91 - state.progressValue;
-      if (remaining <= 0) return;
-      state.progressValue += Math.max(0.5, Math.min(4.5, remaining * 0.08));
-      dom.progressBar.style.width = `${Math.round(state.progressValue)}%`;
-    }, 500);
+    let lastFrame = 0;
+    const tick = (timestamp) => {
+      if (!lastFrame) lastFrame = timestamp;
+      const delta = Math.min(120, Math.max(0, timestamp - lastFrame));
+      lastFrame = timestamp;
+      const remaining = 92 - state.progressValue;
+      if (remaining > 0) {
+        state.progressValue += remaining * (1 - Math.exp(-delta / 8000));
+        dom.progressBar.style.width = `${state.progressValue.toFixed(2)}%`;
+      }
+      const elapsedSecond = Math.floor(
+        (Date.now() - state.progressStartedAt) / 1000,
+      );
+      if (elapsedSecond !== state.progressElapsedSecond) {
+        state.progressElapsedSecond = elapsedSecond;
+        dom.progressDetail.textContent =
+          elapsedSecond >= 2
+            ? `${state.progressDetailBase} · 已等待 ${elapsedSecond} 秒`
+            : state.progressDetailBase;
+      }
+      state.progressFrame = requestAnimationFrame(tick);
+    };
+    state.progressFrame = requestAnimationFrame(tick);
   }
 
   function updateProgress(title, detail) {
     if (title) dom.progressTitle.textContent = title;
-    if (detail) dom.progressDetail.textContent = detail;
+    if (detail) {
+      state.progressDetailBase = detail;
+      state.progressElapsedSecond = -1;
+      dom.progressDetail.textContent = detail;
+    }
   }
 
   function finishProgress() {
@@ -413,14 +444,26 @@
   }
 
   function stopProgress() {
-    if (state.progressTimer) {
-      clearInterval(state.progressTimer);
-      state.progressTimer = null;
+    if (state.progressFrame) {
+      cancelAnimationFrame(state.progressFrame);
+      state.progressFrame = null;
     }
     if (dom.progressPanel) {
       dom.progressPanel.hidden = true;
       dom.progressBar.style.width = "0%";
     }
+  }
+
+  function updateProgressPosition() {
+    if (!dom.progressPanel || !dom.logDock || !dom.generateActionBar) return;
+    const bottom =
+      dom.logDock.offsetHeight +
+      dom.generateActionBar.offsetHeight +
+      8;
+    dom.progressPanel.style.setProperty(
+      "--progress-bottom",
+      `${bottom}px`,
+    );
   }
 
   function updatePromptCounter() {
@@ -1150,7 +1193,14 @@
   }
 
   function renderGlobalSettings() {
-    dom.settingTimeout.value = state.settings.timeoutMs || 180000;
+    dom.settingAssetMaxAgeDays.value =
+      state.settings.assetMaxAgeDays ||
+      constants.DEFAULT_SETTINGS.assetMaxAgeDays;
+    dom.settingAssetMaxTotalMB.value =
+      state.settings.assetMaxTotalMB ||
+      constants.DEFAULT_SETTINGS.assetMaxTotalMB;
+    dom.settingTimeout.value =
+      state.settings.timeoutMs || constants.DEFAULT_SETTINGS.timeoutMs;
     dom.settingCustomDomains.value = state.settings.customDomains || "";
   }
 
@@ -1354,6 +1404,8 @@
       state.logExpanded ? "true" : "false",
     );
     dom.toggleLogButton.title = state.logExpanded ? "折叠日志" : "展开日志";
+    updateProgressPosition();
+    setTimeout(updateProgressPosition, 200);
     if (state.logExpanded) {
       renderLogs();
       setTimeout(() => {
@@ -2563,15 +2615,12 @@
           : "无会话 ID"
       }`;
 
-      if (
-        ["cutout", "translucent"].includes(mode.id) &&
-        result.mimeType !== "image/png"
-      ) {
-        await logger.warn("透明模式未收到 PNG，透明通道可能不可用", {
+      if (result.mimeType !== "image/png") {
+        await logger.warn("接口未按固定 PNG 格式返回图片", {
           mimeType: result.mimeType,
           interactionId: result.interactionId,
         });
-        showToast("接口未返回 PNG，透明通道可能不可用", "error");
+        showToast("接口未按固定 PNG 格式返回图片", "error");
       }
 
       renderThoughtSummary(result, settingsForRequest);
@@ -2721,6 +2770,18 @@
   }
 
   async function handleSaveGlobalSettings() {
+    const assetMaxAgeDays = Number(dom.settingAssetMaxAgeDays.value);
+    const assetMaxTotalMB = Number(dom.settingAssetMaxTotalMB.value);
+    if (!Number.isFinite(assetMaxAgeDays) || assetMaxAgeDays < 1) {
+      showToast("资产保留天数不能小于 1 天", "error");
+      dom.settingAssetMaxAgeDays.focus();
+      return;
+    }
+    if (!Number.isFinite(assetMaxTotalMB) || assetMaxTotalMB < 1) {
+      showToast("资产缓存上限不能小于 1 MB", "error");
+      dom.settingAssetMaxTotalMB.focus();
+      return;
+    }
     const timeoutMs = Number(dom.settingTimeout.value);
     if (!Number.isFinite(timeoutMs) || timeoutMs < 10000) {
       showToast("单次请求超时不能小于 10000 毫秒", "error");
@@ -2730,12 +2791,16 @@
     const customDomains = normalizeCustomDomains(
       dom.settingCustomDomains.value,
     );
+    state.settings.assetMaxAgeDays = Math.round(assetMaxAgeDays);
+    state.settings.assetMaxTotalMB = Math.round(assetMaxTotalMB);
     state.settings.timeoutMs = Math.round(timeoutMs);
     state.settings.customDomains = customDomains;
     try {
       await SettingsStore.save(state.settings);
       renderGlobalSettings();
       await logger.info("全局高级设置已保存", {
+        assetMaxAgeDays: state.settings.assetMaxAgeDays,
+        assetMaxTotalMB: state.settings.assetMaxTotalMB,
         timeoutMs: state.settings.timeoutMs,
         customDomains: state.settings.customDomains,
       });
@@ -2960,6 +3025,7 @@
       );
       state.logHeight = Math.round(height);
       dom.logDock.style.setProperty("--log-height", `${state.logHeight}px`);
+      updateProgressPosition();
     }
   }
 
@@ -3263,6 +3329,7 @@
       updateSourceGridLayout();
       requestAnimationFrame(refreshAspectLayout);
       positionContextPreview();
+      updateProgressPosition();
     });
   }
 

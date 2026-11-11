@@ -154,13 +154,6 @@
                 </div>
                 <label class="switch-row">
                   <span>
-                    <strong>联网搜索</strong>
-                    <small>tools: google_search</small>
-                  </span>
-                  <input id="googleSearchToggle" type="checkbox" />
-                </label>
-                <label class="switch-row">
-                  <span>
                     <strong>服务端保存</strong>
                     <small>多轮会话需要开启</small>
                   </span>
@@ -172,6 +165,13 @@
                     <small>生成后作为智能对象置入</small>
                   </span>
                   <input id="autoPlaceToggle" type="checkbox" checked />
+                </label>
+                <label class="switch-row">
+                  <span>
+                    <strong>联网搜索</strong>
+                    <small>tools: google_search</small>
+                  </span>
+                  <input id="googleSearchToggle" type="checkbox" />
                 </label>
               </div>
             </details>
@@ -297,6 +297,14 @@
                   <button class="secondary-button compact" type="button" id="saveGlobalSettingsButton">保存全局设置</button>
                 </div>
                 <div class="settings-grid">
+                  <label class="field">
+                    <span>资产保留天数</span>
+                    <input id="settingAssetMaxAgeDays" type="number" min="1" step="1" value="30" />
+                  </label>
+                  <label class="field">
+                    <span>资产缓存上限（MB）</span>
+                    <input id="settingAssetMaxTotalMB" type="number" min="1" step="1" value="500" />
+                  </label>
                   <label class="field">
                     <span>单次请求超时（毫秒）</span>
                     <input id="settingTimeout" type="number" min="10000" step="1000" />

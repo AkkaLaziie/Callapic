@@ -74,7 +74,13 @@ const sandbox = {
   },
   window: {
     Laziie: {
-      constants: {},
+      constants: {
+        STORAGE_KEYS: { settings: "settings" },
+        DEFAULT_SETTINGS: {
+          assetMaxAgeDays: 30,
+          assetMaxTotalMB: 500,
+        },
+      },
       utils: {
         base64ToUint8Array: () => new Uint8Array([1, 2, 3]),
         arrayBufferToBase64: () => "AQID",
