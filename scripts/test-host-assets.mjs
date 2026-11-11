@@ -169,6 +169,14 @@ const persistedIndex = storageValues.get(INDEX_KEY);
 assert.equal(persistedIndex.includes("RklOQUw="), false);
 assert.equal(persistedIndex.includes("PREVIEW"), false);
 
+const filesBeforeDuplicate = files.size;
+const duplicate = await assets.saveImageAsset("RklOQUw=", "image/jpeg", {
+  kind: "result",
+  interactionId: "duplicate-interaction",
+});
+assert.equal(duplicate.entry.assetId, result.assetId);
+assert.equal(files.size, filesBeforeDuplicate);
+
 const data = await assets.getAssetDataUrl(result.assetId);
 assert.equal(data.dataUrl, "data:image/jpeg;base64,AQID");
 
@@ -195,5 +203,10 @@ const importedWithoutPreview = await assets.importDataUrl(
   { interactionId: "legacy-no-preview" },
 );
 assert.equal(importedWithoutPreview.previewDataUrl, "");
+
+const compactResult = await assets.compactAssets();
+assert.equal(compactResult.removed > 0, true);
+const compactedAsset = await assets.getAssetDataUrl(result.assetId);
+assert.equal(compactedAsset.dataUrl, "data:image/jpeg;base64,AQID");
 
 console.log("Host asset cache tests passed.");

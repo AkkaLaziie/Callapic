@@ -471,7 +471,12 @@
           <header class="modal-head">
             <h2 class="modal-title" id="previewTitle">预览</h2>
             <div class="modal-head-actions">
-              <button class="secondary-button compact" type="button" id="previewCompareButton" hidden>对比上一轮</button>
+              <button class="preview-nav-button" type="button" id="previewPrevImage" title="上一轮" aria-label="上一轮">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 5-7 7 7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="preview-nav-button" type="button" id="previewNextImage" title="下一轮" aria-label="下一轮">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
               <button class="modal-close" type="button" id="previewCloseButton" title="关闭" aria-label="关闭">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
               </button>
@@ -481,10 +486,6 @@
             <figure class="preview-figure" id="previewCurrentFigure">
               <img id="previewCurrentImage" alt="当前轮次结果" />
               <figcaption id="previewCurrentCaption"></figcaption>
-            </figure>
-            <figure class="preview-figure preview-previous" id="previewPreviousFigure" hidden>
-              <img id="previewPreviousImage" alt="上一轮结果" />
-              <figcaption id="previewPreviousCaption"></figcaption>
             </figure>
           </div>
           <p class="preview-hint" id="previewHint">右键图片可在文件资源管理器中打开</p>

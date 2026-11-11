@@ -301,4 +301,19 @@
       entry: entries[entries.length - 1],
     });
   });
+
+  setTimeout(() => {
+    assetManager
+      .compactAssets?.()
+      .then((result) => {
+        if (result && result.removed) {
+          root.logger.info("已清理重复图片资产", result);
+        }
+      })
+      .catch((error) => {
+        root.logger.warn("压缩图片资产缓存失败", {
+          message: error?.message || String(error),
+        });
+      });
+  }, 1200);
 })();

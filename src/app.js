@@ -170,10 +170,8 @@
       "previewCurrentFigure",
       "previewCurrentImage",
       "previewCurrentCaption",
-      "previewPreviousFigure",
-      "previewPreviousImage",
-      "previewPreviousCaption",
-      "previewCompareButton",
+      "previewPrevImage",
+      "previewNextImage",
       "previewCloseButton",
       "previewHint",
       "toastRegion",
@@ -2153,22 +2151,21 @@
     return turn.image || turn.thumbnail || "";
   }
 
-  async function openTurnPreview(sessionId, turnId) {
-    const session = sessions.getById(sessionId);
+  async function renderPreviewTurn(index) {
+    const preview = state.previewState;
+    if (!preview) return;
+    const session = sessions.getById(preview.sessionId);
     if (!session) return;
     const display = sessions.getDisplayTurns(session);
-    const index = display.findIndex((entry) => entry.turn.id === turnId);
-    if (index < 0) return;
+    if (index < 0 || index >= display.length) return;
     const entry = display[index];
-    const previous = index > 0 ? display[index - 1] : null;
-    state.previewState = {
-      sessionId,
-      turnId,
-      previousTurnId: previous ? previous.turn.id : "",
-    };
     const turn = entry.turn;
+    preview.turnId = turn.id;
+    preview.index = index;
     if (dom.previewTitle) {
-      dom.previewTitle.textContent = `${session.title} · 第 ${index + 1} 轮`;
+      dom.previewTitle.textContent = `${session.title} · 第 ${index + 1} / ${
+        display.length
+      } 轮`;
     }
     if (dom.previewCurrentImage) {
       dom.previewCurrentImage.src =
@@ -2179,27 +2176,17 @@
         turn.height || "-"
       } · ${modeLabel(turn.mode)}`;
     }
-    const hasPrevious = Boolean(
-      previous &&
-        (previous.turn.assetId ||
-          previous.turn.image ||
-          previous.turn.thumbnail),
-    );
-    if (dom.previewCompareButton) {
-      dom.previewCompareButton.hidden = !hasPrevious;
-      dom.previewCompareButton.textContent = "对比上一轮";
-      dom.previewCompareButton.classList.remove("is-active");
+    if (dom.previewPrevImage) dom.previewPrevImage.disabled = index <= 0;
+    if (dom.previewNextImage) {
+      dom.previewNextImage.disabled = index >= display.length - 1;
     }
-    if (dom.previewPreviousFigure) dom.previewPreviousFigure.hidden = true;
-    if (dom.previewPreviousImage) dom.previewPreviousImage.src = "";
-    if (dom.previewPreviousCaption) dom.previewPreviousCaption.textContent = "";
     if (dom.previewModal) dom.previewModal.hidden = false;
     try {
       const dataUrl = await resolveTurnImage(turn);
       if (
         dataUrl &&
-        state.previewState?.sessionId === sessionId &&
-        state.previewState?.turnId === turnId &&
+        state.previewState?.sessionId === preview.sessionId &&
+        state.previewState?.turnId === turn.id &&
         dom.previewCurrentImage
       ) {
         dom.previewCurrentImage.src = dataUrl;
@@ -2209,45 +2196,20 @@
     }
   }
 
-  async function togglePreviewCompare() {
-    const preview = state.previewState;
-    if (!preview || !preview.previousTurnId) return;
-    const session = sessions.getById(preview.sessionId);
+  async function openTurnPreview(sessionId, turnId) {
+    const session = sessions.getById(sessionId);
     if (!session) return;
-    const entry = sessions
-      .getDisplayTurns(session)
-      .find((item) => item.turn.id === preview.previousTurnId);
-    if (!entry) return;
-    const showing = dom.previewPreviousFigure && !dom.previewPreviousFigure.hidden;
-    if (showing) {
-      dom.previewPreviousFigure.hidden = true;
-      dom.previewCompareButton.classList.remove("is-active");
-      return;
-    }
-    if (dom.previewPreviousImage) {
-      dom.previewPreviousImage.src =
-        previewTurnThumbnail(entry.turn) || entry.turn.image || "";
-    }
-    if (dom.previewPreviousCaption) {
-      dom.previewPreviousCaption.textContent = `${entry.turn.width || "-"}×${
-        entry.turn.height || "-"
-      } · 上一轮`;
-    }
-    if (dom.previewPreviousFigure) dom.previewPreviousFigure.hidden = false;
-    dom.previewCompareButton.classList.add("is-active");
-    try {
-      const dataUrl = await resolveTurnImage(entry.turn);
-      if (
-        dataUrl &&
-        dom.previewPreviousImage &&
-        dom.previewPreviousFigure &&
-        !dom.previewPreviousFigure.hidden
-      ) {
-        dom.previewPreviousImage.src = dataUrl;
-      }
-    } catch (error) {
-      showToast(utils.normalizeError(error), "error");
-    }
+    const display = sessions.getDisplayTurns(session);
+    const index = display.findIndex((entry) => entry.turn.id === turnId);
+    if (index < 0) return;
+    state.previewState = { sessionId, turnId, index };
+    await renderPreviewTurn(index);
+  }
+
+  async function navigatePreview(offset) {
+    const preview = state.previewState;
+    if (!preview) return;
+    await renderPreviewTurn(preview.index + offset);
   }
 
   function closePreview() {
@@ -2255,18 +2217,14 @@
     state.previewState = null;
   }
 
-  async function revealPreviewImage(usePrevious) {
+  async function revealPreviewImage() {
     const preview = state.previewState;
     if (!preview) return;
     const session = sessions.getById(preview.sessionId);
     if (!session) return;
-    const turnId =
-      usePrevious && preview.previousTurnId
-        ? preview.previousTurnId
-        : preview.turnId;
     const entry = sessions
       .getDisplayTurns(session)
-      .find((item) => item.turn.id === turnId);
+      .find((item) => item.turn.id === preview.turnId);
     if (!entry) return;
     if (entry.turn.assetId) {
       const revealed = await assetBridge.revealAsset(entry.turn.assetId);
@@ -3160,6 +3118,17 @@
       if (event.target === dom.confirmModal) resolveConfirm(false);
     });
     document.addEventListener("keydown", (event) => {
+      if (
+        dom.previewModal &&
+        !dom.previewModal.hidden &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight")
+      ) {
+        event.preventDefault();
+        navigatePreview(event.key === "ArrowLeft" ? -1 : 1).catch((error) => {
+          showToast(utils.normalizeError(error), "error");
+        });
+        return;
+      }
       if (event.key !== "Escape") return;
       if (dom.confirmModal && !dom.confirmModal.hidden) resolveConfirm(false);
       else if (dom.modelModal && !dom.modelModal.hidden) closeModelModal();
@@ -3189,18 +3158,21 @@
     dom.previewModal.addEventListener("click", (event) => {
       if (event.target === dom.previewModal) closePreview();
     });
-    dom.previewCompareButton.addEventListener("click", () => {
-      togglePreviewCompare().catch((error) => {
+    dom.previewPrevImage.addEventListener("click", () => {
+      navigatePreview(-1).catch((error) => {
+        showToast(utils.normalizeError(error), "error");
+      });
+    });
+    dom.previewNextImage.addEventListener("click", () => {
+      navigatePreview(1).catch((error) => {
         showToast(utils.normalizeError(error), "error");
       });
     });
     dom.previewModal.addEventListener("contextmenu", (event) => {
-      const image = event.target.closest(
-        "#previewCurrentImage, #previewPreviousImage",
-      );
+      const image = event.target.closest("#previewCurrentImage");
       if (!image || image.hidden) return;
       event.preventDefault();
-      revealPreviewImage(image.id === "previewPreviousImage").catch((error) => {
+      revealPreviewImage().catch((error) => {
         logger.error("打开预览原图失败", {
           message: error?.message || String(error),
         });

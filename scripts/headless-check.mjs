@@ -646,6 +646,36 @@ const BROWSER_TEST = String.raw`
   click(card2 ? card2.querySelector("[data-toggle-session]") : null);
   await wait(50);
   const expanded2 = document.querySelector(".session-item.is-expanded");
+  const previewThumbs = expanded2
+    ? expanded2.querySelectorAll(".session-turn-thumb")
+    : [];
+  click(previewThumbs[0]);
+  await wait(80);
+  record(
+    "preview arrows start at the first turn",
+    $("previewPrevImage").disabled === true &&
+      $("previewNextImage").disabled === false &&
+      $("previewTitle").textContent.includes("第 1 / 2 轮"),
+  );
+  document.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+  );
+  await wait(100);
+  record(
+    "keyboard right arrow advances to the next turn",
+    $("previewPrevImage").disabled === false &&
+      $("previewNextImage").disabled === true &&
+      $("previewTitle").textContent.includes("第 2 / 2 轮"),
+  );
+  click($("previewPrevImage"));
+  await wait(80);
+  record(
+    "preview left arrow returns to the previous turn",
+    $("previewPrevImage").disabled === true &&
+      $("previewTitle").textContent.includes("第 1 / 2 轮"),
+  );
+  click($("previewCloseButton"));
+  await wait(40);
   const branch2 = expanded2
     ? expanded2.querySelector(".session-turn-action.is-branch")
     : null;

@@ -2755,6 +2755,32 @@ svg {
   border-left: 1px solid var(--line);
 }
 
+.preview-nav-button {
+  display: grid;
+  width: 28px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  color: var(--text-soft);
+  background: var(--bg-soft);
+}
+
+.preview-nav-button:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  color: var(--text-bright);
+  background: var(--accent-soft);
+}
+
+.preview-nav-button:disabled {
+  opacity: 0.35;
+}
+
+.preview-nav-button .icon {
+  width: 15px;
+  height: 15px;
+}
+
 .preview-hint {
   margin: 0;
   padding: 8px 14px 12px;

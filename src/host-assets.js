@@ -9,6 +9,7 @@
   const photoshop = root.photoshop;
 
   const ASSET_INDEX_KEY = "laziie-studio.asset-index.v1";
+  const ASSET_DEDUPE_VERSION_KEY = "laziie-studio.asset-dedupe.v1";
   const PREVIEW_SIZE = 360;
   const PREVIEW_TIMEOUT_MS = 6000;
 
@@ -148,6 +149,10 @@
 
   async function deleteAssetEntry(entry) {
     if (!entry?.fileName) return;
+    const shared = readIndex().some(
+      (item) => item !== entry && item.fileName === entry.fileName,
+    );
+    if (shared) return;
     try {
       const folder = await getAssetsFolder();
       const file = await folder.getEntry(entry.fileName);
@@ -197,6 +202,29 @@
   async function saveImageAsset(base64, mimeType, options) {
     const settings = options || {};
     const resolvedMime = mimeType || "image/jpeg";
+    const contentHash = hashText(`${resolvedMime}:${base64}`);
+    const existing = readIndex().find(
+      (entry) => entry.contentHash === contentHash && entry.fileName,
+    );
+    if (existing) {
+      const folder = await getAssetsFolder();
+      let file = null;
+      try {
+        file = await folder.getEntry(existing.fileName);
+      } catch (error) {
+        file = null;
+      }
+      if (file) {
+        const previewDataUrl = await createPreviewDataUrl(
+          base64,
+          resolvedMime,
+          settings.previewSize || PREVIEW_SIZE,
+        );
+        existing.lastAccessAt = Date.now();
+        saveIndex();
+        return { entry: existing, file, previewDataUrl };
+      }
+    }
     const extension = extensionForMime(resolvedMime);
     const assetId = createAssetId(settings.kind || "result", settings.interactionId);
     const fileName = `${assetId}.${extension}`;
@@ -220,11 +248,86 @@
       createdAt: now,
       lastAccessAt: now,
       sizeBytes: Math.floor((String(base64 || "").length * 3) / 4),
+      contentHash,
     };
     readIndex().push(entry);
     saveIndex();
     await pruneAssets();
     return { entry, file, previewDataUrl };
+  }
+
+  async function compactAssets() {
+    if (localStorage.getItem(ASSET_DEDUPE_VERSION_KEY) === "1") {
+      return { skipped: true, removed: 0 };
+    }
+    const folder = await getAssetsFolder();
+    const hashed = [];
+    for (const entry of readIndex()) {
+      if (!entry?.fileName) continue;
+      try {
+        const file = await folder.getEntry(entry.fileName);
+        const base64 = await readBase64File(file);
+        hashed.push({
+          entry,
+          hash: hashText(`${entry.mimeType || "image/png"}:${base64}`),
+        });
+      } catch (error) {
+        // Missing files remain untouched so their session can still report the issue.
+      }
+    }
+    const groups = new Map();
+    hashed.forEach((item) => {
+      const group = groups.get(item.hash) || [];
+      group.push(item.entry);
+      groups.set(item.hash, group);
+    });
+    let removed = 0;
+    for (const [hash, group] of groups) {
+      if (group.length < 2) {
+        group[0].contentHash = hash;
+        continue;
+      }
+      group.sort(
+        (left, right) =>
+          Number(right.lastAccessAt || right.createdAt || 0) -
+          Number(left.lastAccessAt || left.createdAt || 0),
+      );
+      const canonical = group[0];
+      canonical.contentHash = hash;
+      canonical.aliasOf = "";
+      canonical.sizeBytes = Math.max(0, Number(canonical.sizeBytes) || 0);
+      for (const duplicate of group.slice(1)) {
+        const duplicateFile = duplicate.fileName;
+        duplicate.fileName = canonical.fileName;
+        duplicate.contentHash = hash;
+        duplicate.aliasOf = canonical.assetId;
+        duplicate.sizeBytes = 0;
+        if (
+          duplicateFile &&
+          duplicateFile !== canonical.fileName &&
+          !group.some(
+            (item) =>
+              item !== duplicate &&
+              item.fileName === duplicateFile &&
+              item.aliasOf !== canonical.assetId,
+          )
+        ) {
+          try {
+            const file = await folder.getEntry(duplicateFile);
+            await file.delete();
+            removed += 1;
+          } catch (error) {
+            await logger.warn("清理重复图片资产失败", {
+              fileName: duplicateFile,
+              message: error?.message || String(error),
+            });
+          }
+        }
+      }
+    }
+    saveIndex();
+    localStorage.setItem(ASSET_DEDUPE_VERSION_KEY, "1");
+    return { skipped: false, removed };
   }
 
   function findEntry(assetId) {
@@ -360,6 +463,7 @@
     placeAsset,
     revealAsset,
     importDataUrl,
+    compactAssets,
     pruneAssets,
     saveImageAsset,
   };
