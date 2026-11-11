@@ -12,6 +12,7 @@
   const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
   const MAX_TOTAL_BYTES = 500 * 1024 * 1024;
   const PREVIEW_SIZE = 360;
+  const PREVIEW_TIMEOUT_MS = 6000;
 
   let folderPromise = null;
   let indexCache = null;
@@ -49,6 +50,28 @@
     return `${kind || "result"}-${timestamp.toString(36)}-${hashText(
       `${interactionId || ""}:${timestamp}:${assetSequence}`,
     )}`;
+  }
+
+  async function createPreviewDataUrl(base64, mimeType, size) {
+    let timer = null;
+    try {
+      return await Promise.race([
+        utils.createThumbnail(base64, mimeType, size, 0.76),
+        new Promise((resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("缩略图生成超时")),
+            PREVIEW_TIMEOUT_MS,
+          );
+        }),
+      ]);
+    } catch (error) {
+      await logger.warn("图片预览生成失败，继续保存原图", {
+        message: error?.message || String(error),
+      });
+      return "";
+    } finally {
+      if (timer != null) clearTimeout(timer);
+    }
   }
 
   async function getAssetsFolder() {
@@ -153,11 +176,10 @@
     const folder = await getAssetsFolder();
     const file = await folder.createFile(fileName, { overwrite: true });
     await writeBase64File(file, base64);
-    const previewDataUrl = await utils.createThumbnail(
+    const previewDataUrl = await createPreviewDataUrl(
       base64,
       resolvedMime,
       settings.previewSize || PREVIEW_SIZE,
-      0.76,
     );
     const now = Date.now();
     const entry = {

@@ -181,4 +181,13 @@ assert.equal(imported.mimeType, "image/jpeg");
 assert.equal(imported.width, 1024);
 assert.equal(imported.previewDataUrl, "data:image/jpeg;base64,PREVIEW");
 
+sandbox.window.Laziie.utils.createThumbnail = async () => {
+  throw new Error("thumbnail failed");
+};
+const importedWithoutPreview = await assets.importDataUrl(
+  "data:image/jpeg;base64,QUJD",
+  { interactionId: "legacy-no-preview" },
+);
+assert.equal(importedWithoutPreview.previewDataUrl, "");
+
 console.log("Host asset cache tests passed.");

@@ -33,7 +33,7 @@
         30000,
         Number(params?.settings?.timeoutMs) || 180000,
       );
-      return bridgeCall("asset:generate", params, timeoutMs + 15000);
+      return bridgeCall("asset:generate", params, timeoutMs + 120000);
     }
     const result = await gemini.generate(params || {});
     const dimensions = await utils.getImageDimensions(

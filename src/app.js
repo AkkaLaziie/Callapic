@@ -2503,7 +2503,13 @@
       state.currentResult = result;
 
       dom.resultPanel.hidden = false;
-      dom.resultPreview.src = result.previewDataUrl;
+      let resultDisplayUrl = result.previewDataUrl;
+      if (!resultDisplayUrl && result.assetId) {
+        resultDisplayUrl = (
+          await assetBridge.getAssetDataUrl(result.assetId)
+        ).dataUrl;
+      }
+      dom.resultPreview.src = resultDisplayUrl || "";
       dom.resultMeta.textContent = `${result.width}×${result.height} · ${
         result.mimeType
       } · ${
