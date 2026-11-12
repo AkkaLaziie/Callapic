@@ -28,26 +28,19 @@
       },
       "preferredDockedSize": {
         "width": 420,
-        "height": 900
+        "height": 680
       },
       "preferredFloatingSize": {
         "width": 520,
-        "height": 900
+        "height": 680
       },
       "icons": [
         {
           "width": 23,
           "height": 23,
           "path": "assets/panel-dark.png",
-          "scale": [1, 2],
+          "scale": [1],
           "theme": ["darkest", "dark", "medium"]
-        },
-        {
-          "width": 23,
-          "height": 23,
-          "path": "assets/panel-light.png",
-          "scale": [1, 2],
-          "theme": ["lightest", "light"]
         }
       ]
     }

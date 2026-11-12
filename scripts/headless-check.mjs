@@ -149,6 +149,11 @@ const BROWSER_TEST = String.raw`
       .getPropertyValue("--accent")
       .trim() === "#98b9fa",
   );
+  record(
+    "brand mark uses #9bb6ff",
+    getComputedStyle(document.querySelector(".brand-mark")).backgroundColor ===
+      "rgb(155, 182, 255)",
+  );
   const thinkingLabel = Array.from(
     document.querySelectorAll("#view-generate .parameter-label"),
   ).find((node) => node.textContent.trim() === "思考等级");
@@ -216,6 +221,11 @@ const BROWSER_TEST = String.raw`
   record(
     "model tabs render",
     document.querySelectorAll("#modelTabs .model-tab").length === 3,
+  );
+  record(
+    "Nano Banana 2.1 is the first model card and settings tab",
+    $("modelGrid").firstElementChild.dataset.model === "banana21" &&
+      $("modelTabs").firstElementChild.dataset.modelTab === "banana21",
   );
   click(banana21Option);
   await wait(80);
@@ -1139,7 +1149,7 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "asset setting labels match storage semantics",
-    assetSettingLabels[0] === "结果图保留天数" &&
+    assetSettingLabels[0] === "生成结果保留天数" &&
       assetSettingLabels[1] === "图片存储上限（MB）",
     assetSettingLabels.slice(0, 2).join(","),
   );
@@ -1147,7 +1157,7 @@ const BROWSER_TEST = String.raw`
     "asset retention offers fixed duration choices",
     Array.from($("settingAssetMaxAgeDays").options)
       .map((option) => option.value)
-      .join(",") === "7,15,30,0",
+      .join(",") === "7,30,90,0",
   );
   const generationAdvancedLabels = Array.from(
     document.querySelectorAll("#advancedPanel .switch-row strong"),
@@ -1229,10 +1239,16 @@ const BROWSER_TEST = String.raw`
     "global settings use an H2 title",
     Boolean(document.querySelector(".settings-advanced h2")) &&
       !document.querySelector(".settings-advanced h3") &&
-      parseFloat(
-        getComputedStyle(document.querySelector(".settings-advanced h2"))
-          .fontSize,
-      ) >= 14,
+      getComputedStyle(document.querySelector(".settings-advanced h2"))
+        .fontSize ===
+        getComputedStyle(
+          document.querySelector("#view-settings .view-heading h2"),
+        ).fontSize &&
+      getComputedStyle(document.querySelector(".settings-advanced h2"))
+        .fontWeight ===
+        getComputedStyle(
+          document.querySelector("#view-settings .view-heading h2"),
+        ).fontWeight,
   );
   record(
     "global settings separator spans the full settings view",
@@ -1491,7 +1507,7 @@ const BROWSER_TEST = String.raw`
       "test-key",
   );
   $("settingTimeout").value = "210000";
-  $("settingAssetMaxAgeDays").value = "15";
+  $("settingAssetMaxAgeDays").value = "90";
   $("settingAssetMaxTotalMB").value = "256";
   click($("saveGlobalSettingsButton"));
   await wait(160);
@@ -1501,7 +1517,7 @@ const BROWSER_TEST = String.raw`
   record(
     "global advanced settings persist without secrets",
     savedGlobal.timeoutMs === 210000 &&
-      savedGlobal.assetMaxAgeDays === 15 &&
+      savedGlobal.assetMaxAgeDays === 90 &&
       savedGlobal.assetMaxTotalMB === 256 &&
       savedGlobal.customDomains ===
         "https://api.example.com\nhttps://api2.example.com" &&

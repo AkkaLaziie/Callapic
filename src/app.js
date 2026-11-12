@@ -1077,11 +1077,21 @@
     };
   }
 
+  function displayModels() {
+    const ordered = models.getAll();
+    const primaryIndex = ordered.findIndex((model) => model.id === "banana21");
+    if (primaryIndex > 0) {
+      const [primary] = ordered.splice(primaryIndex, 1);
+      ordered.unshift(primary);
+    }
+    return ordered;
+  }
+
   function renderModelCards() {
     if (!dom.modelGrid) return;
     dom.modelGrid.innerHTML = "";
     const active = models.getActive();
-    models.getAll().forEach((model) => {
+    displayModels().forEach((model) => {
       const selected = Boolean(active && active.id === model.id);
       const option = document.createElement("label");
       option.className = `model-option${selected ? " is-selected" : ""}${
@@ -1134,7 +1144,7 @@
     if (!dom.modelTabs) return;
     const active = models.getSettingsActive();
     dom.modelTabs.innerHTML = "";
-    models.getAll().forEach((model) => {
+    displayModels().forEach((model) => {
       const selected = Boolean(active && active.id === model.id);
       const tab = document.createElement("button");
       tab.type = "button";

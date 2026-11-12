@@ -100,23 +100,26 @@ if (manifest) {
   );
   const panelIcons = panel?.icons || [];
   if (
-    !panelIcons.length ||
+    panelIcons.length !== 1 ||
     panelIcons.some((icon) => {
       const basePath = path.join(root, icon.path || "");
-      const extension = path.extname(basePath);
-      const retinaPath =
-        basePath.slice(0, -extension.length) + "@2x" + extension;
       return (
         icon.width !== 23 ||
         icon.height !== 23 ||
-        !icon.scale?.includes(1) ||
-        !icon.scale?.includes(2) ||
-        !fs.existsSync(basePath) ||
-        !fs.existsSync(retinaPath)
+        icon.scale?.length !== 1 ||
+        icon.scale[0] !== 1 ||
+        !icon.theme?.includes("dark") ||
+        !fs.existsSync(basePath)
       );
     })
   ) {
-    fail("manifest.json 的面板图标必须包含 23px 的 1x/2x 明暗主题资源");
+    fail("manifest.json 的面板图标必须只保留一个 23px 暗色主题资源");
+  }
+  if (
+    panel?.preferredDockedSize?.height !== 680 ||
+    panel?.preferredFloatingSize?.height !== 680
+  ) {
+    fail("manifest.json 的面板默认高度必须为 680px");
   }
 }
 

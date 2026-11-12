@@ -15,6 +15,7 @@
   --accent: #98b9fa;
   --accent-strong: #83a8f8;
   --accent-ink: #12141f;
+  --brand: #9bb6ff;
   --accent-soft: rgba(152, 185, 250, 0.16);
   --accent-line: rgba(152, 185, 250, 0.45);
   --accent-ring: rgba(152, 185, 250, 0.2);
@@ -122,7 +123,7 @@ svg {
   place-items: center;
   border-radius: 9px;
   color: var(--accent-ink);
-  background: var(--accent);
+  background: var(--brand);
   font-size: 16px;
   font-weight: 800;
   line-height: 1;
@@ -3282,9 +3283,9 @@ svg {
 .settings-advanced h2 {
   margin: 0;
   color: var(--text-bright);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 650;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .settings-footer {
