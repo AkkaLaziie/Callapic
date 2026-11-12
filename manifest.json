@@ -14,26 +14,42 @@
   "entrypoints": [
     {
       "type": "panel",
-      "id": "laziieStudioPanel",
+      "id": "laziieStudioPanelV2",
       "label": {
         "default": "Laziie AI"
       },
       "minimumSize": {
-        "width": 320,
-        "height": 240
+        "width": 360,
+        "height": 560
       },
       "maximumSize": {
         "width": 2000,
         "height": 4000
       },
       "preferredDockedSize": {
-        "width": 380,
-        "height": 760
+        "width": 420,
+        "height": 900
       },
       "preferredFloatingSize": {
-        "width": 460,
-        "height": 820
-      }
+        "width": 520,
+        "height": 900
+      },
+      "icons": [
+        {
+          "width": 23,
+          "height": 23,
+          "path": "assets/panel-dark.png",
+          "scale": [1, 2],
+          "theme": ["darkest", "dark", "medium"]
+        },
+        {
+          "width": 23,
+          "height": 23,
+          "path": "assets/panel-light.png",
+          "scale": [1, 2],
+          "theme": ["lightest", "light"]
+        }
+      ]
     }
   ],
   "requiredPermissions": {

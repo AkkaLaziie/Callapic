@@ -1730,8 +1730,8 @@ const BROWSER_TEST = String.raw`
     ? JSON.parse(generatedRequest.options.body)
     : null;
   record(
-    "generation requests fixed PNG output",
-    generatedRequestBody?.response_format?.mime_type === "image/png",
+    "generation requests use JPEG for Gemini 3.1 Flash Image",
+    generatedRequestBody?.response_format?.mime_type === "image/jpeg",
   );
 
   const originalAssetGenerate = B.assetBridge.generate;

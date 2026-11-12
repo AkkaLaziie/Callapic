@@ -95,6 +95,29 @@ if (manifest) {
   ) {
     fail("manifest.json 未允许 WebView 加载本地资源");
   }
+  const panel = (manifest.entrypoints || []).find(
+    (entrypoint) => entrypoint.type === "panel",
+  );
+  const panelIcons = panel?.icons || [];
+  if (
+    !panelIcons.length ||
+    panelIcons.some((icon) => {
+      const basePath = path.join(root, icon.path || "");
+      const extension = path.extname(basePath);
+      const retinaPath =
+        basePath.slice(0, -extension.length) + "@2x" + extension;
+      return (
+        icon.width !== 23 ||
+        icon.height !== 23 ||
+        !icon.scale?.includes(1) ||
+        !icon.scale?.includes(2) ||
+        !fs.existsSync(basePath) ||
+        !fs.existsSync(retinaPath)
+      );
+    })
+  ) {
+    fail("manifest.json 的面板图标必须包含 23px 的 1x/2x 明暗主题资源");
+  }
 }
 
 if (packageJson?.scripts?.validate !== "node scripts/validate.mjs") {

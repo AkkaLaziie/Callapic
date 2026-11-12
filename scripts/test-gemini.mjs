@@ -26,7 +26,7 @@ const sandbox = {
         DEFAULT_SETTINGS: { protocol: "gemini" },
         RETRY_COUNT: 0,
         RETRY_DELAY_MS: 0,
-        OUTPUT_MIME: "image/png",
+        OUTPUT_MIME: "image/jpeg",
         GEMINI_API_REVISION: "2026-05-20",
       },
       utils: {
@@ -92,7 +92,7 @@ const headers = gemini.buildHeaders({
 assert.equal(headers["x-goog-api-key"], "test-key");
 assert.equal(headers["Api-Revision"], "2026-05-20");
 
-const request = gemini.buildRequestBody({
+const flashRequest = gemini.buildRequestBody({
   settings: {
     protocol: "gemini",
     model: "gemini-3.1-flash-image",
@@ -101,14 +101,33 @@ const request = gemini.buildRequestBody({
   },
   prompt: "生成一只猫",
 });
-assert.equal(request.body.generation_config.thinking_level, "high");
-assert.equal(request.body.generation_config.thinking_summaries, "auto");
-assert.equal(request.body.response_format.mime_type, "image/png");
+assert.equal(flashRequest.body.generation_config.thinking_level, "high");
+assert.equal(flashRequest.body.generation_config.thinking_summaries, "auto");
+assert.equal(flashRequest.body.response_format.mime_type, "image/jpeg");
 assert.equal(
-  request.body.input[0].text.includes(
+  flashRequest.body.input[0].text.includes(
     "只返回最终图片，不要返回解释、Markdown、代码块或多余文字。",
   ),
   false,
 );
+
+const nanoBananaRequest = gemini.buildRequestBody({
+  settings: {
+    protocol: "gemini",
+    model: "gemini-nano-banana-2.1",
+  },
+  prompt: "生成一张透明背景贴纸",
+});
+assert.equal(nanoBananaRequest.body.response_format.mime_type, "image/png");
+
+const unknownModelRequest = gemini.buildRequestBody({
+  settings: {
+    protocol: "gemini",
+    model: "custom-gemini-image-model",
+    outputMime: "image/png",
+  },
+  prompt: "生成一张图",
+});
+assert.equal(unknownModelRequest.body.response_format.mime_type, "image/jpeg");
 
 console.log("Gemini thought parsing and request tests passed.");

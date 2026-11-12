@@ -66,6 +66,18 @@
     return headers;
   }
 
+  function resolveOutputMime(settings) {
+    const modelId = String(settings.model || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^models\//, "");
+    // The Interactions schema currently advertises JPEG only. Nano Banana
+    // 2.1 is the documented exception whose REST example accepts PNG.
+    return modelId === "gemini-nano-banana-2.1"
+      ? "image/png"
+      : "image/jpeg";
+  }
+
   function buildRequestBody(options) {
     const settings = applyProtocolDefaults(options.settings || {});
     const mode = options.mode || "free";
@@ -94,7 +106,7 @@
       });
     });
 
-    const outputMime = settings.outputMime || constants.OUTPUT_MIME;
+    const outputMime = resolveOutputMime(settings);
     const responseFormat = {
       type: "image",
       mime_type: outputMime,
@@ -601,6 +613,7 @@
     testConnection,
     buildRequestBody,
     buildHeaders,
+    resolveOutputMime,
     fetchInteraction,
     fetchWithRetries,
     requestInteraction,

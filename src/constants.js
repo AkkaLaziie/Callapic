@@ -257,6 +257,6 @@
     MAX_PRESETS: 10,
     RETRY_COUNT: 5,
     RETRY_DELAY_MS: 15000,
-    OUTPUT_MIME: "image/png",
+    OUTPUT_MIME: "image/jpeg",
   };
 })();
