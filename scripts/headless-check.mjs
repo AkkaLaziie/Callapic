@@ -174,19 +174,37 @@ const BROWSER_TEST = String.raw`
   const surfaceSoft = themeSurface("--bg-soft");
   const surfaceSoftHover = themeSurface("--bg-soft-hover");
   record(
-    "background hierarchy uses half the blue saturation",
+    "background hierarchy is neutral and layered",
     surfaceBase.lightness < surfaceElevated.lightness &&
       surfaceElevated.lightness < surfaceSoft.lightness &&
       surfaceSoft.lightness < surfaceSoftHover.lightness &&
       surfaceModal.lightness < surfaceElevated.lightness &&
       getComputedStyle(document.querySelector(".modal-card"))
-        .backgroundColor === "rgb(53, 55, 57)" &&
+        .backgroundColor === "rgb(55, 55, 55)" &&
       surfaceBase.lightness >= 50 &&
       surfaceBase.lightness <= 66 &&
       [surfaceBase, surfaceElevated, surfaceSoft, surfaceSoftHover].every(
         (surface) =>
-          Math.max(...surface.channels) - Math.min(...surface.channels) <= 5,
+          Math.max(...surface.channels) - Math.min(...surface.channels) === 0,
       ),
+  );
+  record(
+    "theme cyan uses #6ac9fc",
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--cyan")
+      .trim() === "#6ac9fc" &&
+      getComputedStyle(
+        document.querySelector("#modeGrid .mode-button.is-selected"),
+      ).borderTopColor === "rgb(106, 201, 252)",
+  );
+  const managePresetHoverRule = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .find((rule) => rule.selectorText === ".feature-manage-button:hover");
+  record(
+    "manage presets matches button text colors",
+    getComputedStyle($("managePresetsButton")).color === "rgb(172, 183, 192)" &&
+      Boolean(managePresetHoverRule) &&
+      managePresetHoverRule.style.color === "var(--text-bright)",
   );
   const thinkingLabel = Array.from(
     document.querySelectorAll("#view-generate .parameter-label"),
@@ -430,8 +448,8 @@ const BROWSER_TEST = String.raw`
     "reference and result backgrounds use solid dark grey",
     sourceThumbStyle.backgroundImage === "none" &&
       resultImageStyle.backgroundImage === "none" &&
-      sourceThumbStyle.backgroundColor === "rgb(71, 73, 76)" &&
-      resultImageStyle.backgroundColor === "rgb(71, 73, 76)",
+      sourceThumbStyle.backgroundColor === "rgb(72, 72, 72)" &&
+      resultImageStyle.backgroundColor === "rgb(72, 72, 72)",
     sourceThumbStyle.backgroundColor + " / " + resultImageStyle.backgroundColor,
   );
   record(
@@ -602,6 +620,11 @@ const BROWSER_TEST = String.raw`
   record(
     "preview current image set",
     ($("previewCurrentImage").src || "").startsWith("data:image/"),
+  );
+  record(
+    "preview caption and hint use larger text",
+    getComputedStyle($("previewCurrentCaption")).fontSize === "11px" &&
+      getComputedStyle($("previewHint")).fontSize === "10px",
   );
   let revealRequest = null;
   const originalRevealImage = B.photoshop.revealImage;
@@ -1003,6 +1026,14 @@ const BROWSER_TEST = String.raw`
   await wait(80);
   const renameInput = document.querySelector(".session-title-input");
   record("rename input opens on title click", Boolean(renameInput));
+  record(
+    "rename input uses a thin light grey border",
+    Boolean(renameInput) &&
+      getComputedStyle(renameInput).borderTopWidth === "1px" &&
+      getComputedStyle(renameInput).borderTopStyle === "solid" &&
+      getComputedStyle(renameInput).borderTopColor === "rgb(184, 184, 184)" &&
+      getComputedStyle(renameInput).outlineStyle === "none",
+  );
   if (renameInput) {
     renameInput.value = "重命名测试";
     renameInput.dispatchEvent(
@@ -1018,6 +1049,32 @@ const BROWSER_TEST = String.raw`
     "rename input closes after commit",
     !document.querySelector(".session-title-input"),
   );
+  const cardTitleSize = parseFloat(
+    getComputedStyle(document.querySelector(".session-title")).fontSize,
+  );
+  const cardMetaSize = parseFloat(
+    getComputedStyle(document.querySelector(".session-item small")).fontSize,
+  );
+  const cardPromptSize = parseFloat(
+    getComputedStyle(document.querySelector(".session-turn-prompt")).fontSize,
+  );
+  const cardTurnMetaSize = parseFloat(
+    getComputedStyle(document.querySelector(".session-turn-meta")).fontSize,
+  );
+  record(
+    "session card typography is one step larger",
+    cardTitleSize >= 11.5 &&
+      cardMetaSize >= 9.5 &&
+      cardPromptSize >= 10.5 &&
+      cardTurnMetaSize >= 9.5,
+    cardTitleSize +
+      "/" +
+      cardMetaSize +
+      "/" +
+      cardPromptSize +
+      "/" +
+      cardTurnMetaSize,
+  );
 
   click(document.querySelector("[data-delete-session]"));
   await wait(80);
@@ -1029,7 +1086,8 @@ const BROWSER_TEST = String.raw`
     "undo toast uses the danger tint",
     Boolean(undoToastStyle) &&
       undoToastStyle.borderTopColor.indexOf("255, 111, 114") >= 0 &&
-      undoToastStyle.backgroundColor === "rgb(52, 35, 37)",
+      undoToastStyle.backgroundColor === "rgb(71, 61, 63)" &&
+      undoToastStyle.boxShadow.includes("0.45"),
     undoToastStyle
       ? undoToastStyle.borderTopColor +
         " bg=" +
@@ -1046,7 +1104,7 @@ const BROWSER_TEST = String.raw`
   record(
     "undo button is light grey with rounded corners",
     Boolean(undoActionStyle) &&
-      undoActionStyle.backgroundColor === "rgb(208, 208, 208)" &&
+      undoActionStyle.backgroundColor === "rgb(224, 224, 224)" &&
       parseFloat(undoActionStyle.borderTopLeftRadius) >= 6,
     undoActionStyle
       ? undoActionStyle.backgroundColor +
@@ -1062,6 +1120,14 @@ const BROWSER_TEST = String.raw`
     Boolean(undoBarStyle) &&
       undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.5)",
     undoBarStyle ? undoBarStyle.backgroundColor : "",
+  );
+  const undoTrackStyle = getComputedStyle(
+    document.querySelector(".undo-track"),
+  );
+  record(
+    "countdown track uses a lighter alpha",
+    undoTrackStyle.backgroundColor === "rgba(255, 111, 114, 0.14)",
+    undoTrackStyle.backgroundColor,
   );
   click(document.querySelector(".undo-action"));
   await wait(80);
@@ -1671,11 +1737,11 @@ const BROWSER_TEST = String.raw`
     ).fontWeight === "500",
   );
   record(
-    "all modal overlays use the unified color",
+    "all modal overlays use the neutral color",
     Array.from(document.querySelectorAll(".modal-backdrop")).every(
       (modal) =>
         getComputedStyle(modal).backgroundColor ===
-        "rgba(8, 9, 10, 0.62)",
+        "rgba(9, 9, 9, 0.62)",
     ),
   );
   record(

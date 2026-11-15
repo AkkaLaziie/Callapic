@@ -1,15 +1,15 @@
 :root {
   color-scheme: dark;
-  --bg: #383a3d;
-  --bg-sidebar: #313336;
-  --bg-elevated: #3e4043;
-  --bg-modal: #353739;
-  --bg-soft: #46484b;
-  --bg-soft-hover: #4f5154;
-  --bg-input: #3c3e41;
-  --media-bg: #47494c;
-  --line: #57595c;
-  --line-strong: #6d6f72;
+  --bg: #3a3a3a;
+  --bg-sidebar: #323232;
+  --bg-elevated: #3f3f3f;
+  --bg-modal: #373737;
+  --bg-soft: #474747;
+  --bg-soft-hover: #505050;
+  --bg-input: #3d3d3d;
+  --media-bg: #484848;
+  --line: #585858;
+  --line-strong: #707070;
   --text: #dddedf;
   --text-bright: #f6f8f9;
   --text-soft: #c9d0d5;
@@ -21,7 +21,7 @@
   --accent-soft: rgba(155, 182, 255, 0.16);
   --accent-line: rgba(155, 182, 255, 0.45);
   --accent-ring: rgba(155, 182, 255, 0.2);
-  --cyan: #65c8e8;
+  --cyan: #6ac9fc;
   --danger: #ff6f72;
   --warning: #f2b75b;
   --success: #70d58a;
@@ -232,7 +232,7 @@ svg {
   min-height: 42px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--line);
-  background: rgba(56, 58, 61, 0.96);
+  background: rgba(58, 58, 58, 0.96);
 }
 
 .feature-strip-head {
@@ -254,7 +254,7 @@ svg {
 
 .feature-manage-button {
   padding: 2px 0;
-  color: var(--muted);
+  color: #acb7c0;
   background: transparent;
   font-size: 11px;
   line-height: 1.2;
@@ -456,7 +456,7 @@ svg {
   gap: 2px;
   border-style: dashed;
   color: var(--muted);
-  background: rgba(70, 72, 75, 0.52);
+  background: rgba(72, 72, 72, 0.52);
 }
 
 .source-slot.is-empty:hover {
@@ -486,7 +486,7 @@ svg {
 
 .source-slot.is-loading {
   border-style: solid;
-  border-color: rgba(101, 200, 232, 0.55);
+  border-color: rgba(106, 201, 252, 0.55);
 }
 
 .source-thumb {
@@ -744,7 +744,7 @@ svg {
 .mode-button.is-selected {
   border-color: var(--cyan);
   color: var(--text);
-  background: rgba(101, 200, 232, 0.13);
+  background: rgba(106, 201, 252, 0.13);
 }
 
 .output-section {
@@ -1334,9 +1334,9 @@ svg {
   left: calc(var(--sidebar-width) + 12px);
   margin: 0;
   padding: 10px;
-  border: 1px solid rgba(101, 200, 232, 0.5);
+  border: 1px solid rgba(106, 201, 252, 0.5);
   border-radius: var(--radius);
-  background: rgba(62, 64, 67, 0.96);
+  background: rgba(64, 64, 64, 0.96);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
   animation: progress-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   will-change: transform, bottom;
@@ -1369,7 +1369,7 @@ svg {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
-  border: 2px solid rgba(101, 200, 232, 0.25);
+  border: 2px solid rgba(106, 201, 252, 0.25);
   border-top-color: var(--cyan);
   border-radius: 50%;
   animation: spin 850ms linear infinite;
@@ -1617,7 +1617,7 @@ svg {
   border: 1px dashed var(--line);
   border-radius: 6px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .empty-state {
@@ -1647,8 +1647,8 @@ svg {
 }
 
 .settings-note.info {
-  border: 1px solid rgba(101, 200, 232, 0.72);
-  background: rgba(101, 200, 232, 0.07);
+  border: 1px solid rgba(106, 201, 252, 0.72);
+  background: rgba(106, 201, 252, 0.07);
 }
 
 .settings-note strong {
@@ -1863,7 +1863,7 @@ svg {
   display: grid;
   place-items: center;
   padding: 14px;
-  background: rgba(8, 9, 10, 0.62);
+  background: rgba(9, 9, 9, 0.62);
 }
 
 .modal-backdrop[hidden] {
@@ -2339,11 +2339,11 @@ svg {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background-color: rgba(126, 133, 139, 0.26);
+  background-color: rgba(133, 133, 133, 0.26);
   background-image: repeating-linear-gradient(
     45deg,
-    rgba(235, 238, 240, 0.16) 0,
-    rgba(235, 238, 240, 0.16) 1px,
+    rgba(238, 238, 238, 0.16) 0,
+    rgba(238, 238, 238, 0.16) 1px,
     transparent 1px,
     transparent 5px
   );
@@ -2367,7 +2367,7 @@ svg {
 
 .source-slot.is-request:hover::after,
 .source-slot.is-request:focus-within::after {
-  background: rgba(83, 85, 88, 0.52);
+  background: rgba(85, 85, 85, 0.52);
 }
 
 .source-slot.is-request .source-badge {
@@ -2386,7 +2386,7 @@ svg {
   justify-content: center;
   border-radius: 4px;
   color: #e6ebef;
-  background: rgba(67, 69, 72, 0.92);
+  background: rgba(69, 69, 69, 0.92);
 }
 
 .source-context-badge .icon {
@@ -2408,7 +2408,7 @@ svg {
   padding: 0;
   border: 0;
   color: #14181b;
-  background: rgba(216, 219, 221, 0.94);
+  background: rgba(219, 219, 219, 0.94);
   font-size: 11px;
   font-weight: 300;
   opacity: 0;
@@ -2425,7 +2425,7 @@ svg {
 }
 
 .source-slot.is-managed:hover .source-context-veil {
-  background-color: rgba(63, 68, 72, 0.52);
+  background-color: rgba(68, 68, 68, 0.52);
 }
 
 /* ---------- Session history ---------- */
@@ -2534,7 +2534,7 @@ svg {
   width: 64px;
   height: 40px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .session-turn-content {
@@ -2750,7 +2750,7 @@ svg {
 .preview-figure figcaption {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .preview-previous {
@@ -2788,7 +2788,7 @@ svg {
   margin: 0;
   padding: 8px 14px 12px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .secondary-button.compact.is-active {
@@ -2865,13 +2865,13 @@ svg {
   text-overflow: ellipsis;
 }
 
-/* Darker mask with half the original blue saturation. */
+/* Neutral mask for references that live in the server context. */
 .source-context-veil {
-  background-color: rgba(79, 84, 89, 0.52);
+  background-color: rgba(84, 84, 84, 0.52);
 }
 
 .source-slot.is-managed:hover .source-context-veil {
-  background-color: rgba(42, 46, 50, 0.72);
+  background-color: rgba(46, 46, 46, 0.72);
 }
 
 /* Queued-to-resend keeps the plain look, only the button shows up. */
@@ -2932,13 +2932,13 @@ svg {
 
 .session-outer-thumb.is-empty {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .session-thumb-outer.is-empty {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* Expanded turn thumbnails are larger and keep the result's own ratio. */
@@ -2959,6 +2959,7 @@ svg {
 .session-turn-thumb.is-empty {
   width: 48px;
   height: 48px;
+  font-size: 10px;
 }
 
 /* Let the round hint shrink to an ellipsis instead of pushing Generate out.
@@ -3026,16 +3027,16 @@ svg {
 }
 
 .session-item strong {
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .session-item small {
-  font-size: 8.5px;
+  font-size: 9.5px;
 }
 
 .session-branch-tag {
   padding: 1px 5px;
-  font-size: 8.5px;
+  font-size: 9.5px;
 }
 
 .session-thumb-outer {
@@ -3071,14 +3072,14 @@ svg {
 }
 
 .session-turn-prompt {
-  font-size: 9.5px;
+  font-size: 10.5px;
   -webkit-line-clamp: 2;
 }
 
 .session-turn-meta {
   gap: 3px 7px;
   margin-top: 3px;
-  font-size: 8.5px;
+  font-size: 9.5px;
 }
 
 .session-turn-action {
@@ -3094,7 +3095,7 @@ svg {
 .session-turn-inherited-tag {
   margin-top: 3px;
   padding: 1px 5px;
-  font-size: 8.5px;
+  font-size: 9.5px;
 }
 
 /* ---------- Refinements round 4 ---------- */
@@ -3118,7 +3119,7 @@ svg {
   border: 0;
   color: inherit;
   background: transparent;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 650;
   text-align: left;
 }
@@ -3152,12 +3153,20 @@ svg {
   width: 100%;
   min-width: 0;
   padding: 2px 5px;
-  border: 1px solid var(--accent-line);
+  border: 1px solid #b8b8b8;
   border-radius: 4px;
   color: var(--text-bright);
   background: var(--bg-input);
-  font-size: 10.5px;
+  outline: none;
+  box-shadow: none;
+  font-size: 11.5px;
   font-weight: 650;
+}
+
+.session-title-input:focus {
+  border-color: #d0d0d0;
+  outline: none;
+  box-shadow: none;
 }
 
 /* Turn actions and the continue pill match the delete button's height. */
@@ -3175,7 +3184,7 @@ svg {
   min-height: 29px;
   padding: 0 10px;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .session-continue-button .icon {
@@ -3189,10 +3198,10 @@ svg {
   padding: 12px 12px 15px;
   border: 1px solid rgba(255, 111, 114, 0.35);
   border-radius: 10px;
-  background: rgb(52, 35, 37);
+  background: #473d3f;
   box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.8),
-    0 0 14px rgba(255, 111, 114, 0.22);
+    0 6px 16px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(255, 111, 114, 0.16);
 }
 
 .undo-message {
@@ -3205,7 +3214,7 @@ svg {
   border: 0;
   border-radius: 8px;
   color: #14181b;
-  background: #d0d0d0;
+  background: #e0e0e0;
   font-size: 11px;
   font-weight: 700;
 }
@@ -3400,7 +3409,7 @@ svg {
 
 .undo-track {
   height: 2px;
-  background: rgba(255, 111, 114, 0.28);
+  background: rgba(255, 111, 114, 0.14);
 }
 
 .undo-bar {
