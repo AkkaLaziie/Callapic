@@ -41,7 +41,7 @@
       icon: text(model.icon) || text(model.name).slice(0, 6) || "模型",
       theme: /^#[0-9a-f]{6}$/i.test(text(model.theme))
         ? text(model.theme)
-        : "#98b9fa",
+        : "#9bb6ff",
       protocol,
       endpoint: text(model.endpoint) || protocolDefaultEndpoint(protocol),
       modelId: text(model.modelId),
@@ -187,7 +187,7 @@
         : "gemini";
       const theme = /^#[0-9a-f]{6}$/i.test(text(config.theme))
         ? text(config.theme)
-        : "#98b9fa";
+        : "#9bb6ff";
       const model = normalizeModel({
         id: utils.uid("model"),
         name,

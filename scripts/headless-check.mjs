@@ -144,15 +144,40 @@ const BROWSER_TEST = String.raw`
 
   // Theme + model options.
   record(
-    "theme accent is #98b9fa",
+    "theme accent is #9bb6ff",
     getComputedStyle(document.documentElement)
       .getPropertyValue("--accent")
-      .trim() === "#98b9fa",
+      .trim() === "#9bb6ff",
   );
   record(
     "brand mark uses #9bb6ff",
     getComputedStyle(document.querySelector(".brand-mark")).backgroundColor ===
       "rgb(155, 182, 255)",
+  );
+  const themeSurface = (name) => {
+    const hex = getComputedStyle(document.documentElement)
+      .getPropertyValue(name)
+      .trim()
+      .replace("#", "");
+    const channels = [0, 2, 4].map((offset) =>
+      parseInt(hex.slice(offset, offset + 2), 16),
+    );
+    return {
+      channels,
+      lightness:
+        0.299 * channels[0] + 0.587 * channels[1] + 0.114 * channels[2],
+    };
+  };
+  const surfaceBase = themeSurface("--bg");
+  const surfaceElevated = themeSurface("--bg-elevated");
+  const surfaceSoft = themeSurface("--bg-soft");
+  const surfaceSoftHover = themeSurface("--bg-soft-hover");
+  record(
+    "background hierarchy stays layered around #424242",
+    surfaceBase.lightness < surfaceElevated.lightness &&
+      surfaceElevated.lightness < surfaceSoft.lightness &&
+      surfaceSoft.lightness < surfaceSoftHover.lightness &&
+      Math.abs(surfaceBase.lightness - 66) < 8,
   );
   const thinkingLabel = Array.from(
     document.querySelectorAll("#view-generate .parameter-label"),
@@ -324,7 +349,7 @@ const BROWSER_TEST = String.raw`
   record(
     "prompt focus matches the other inputs",
     promptFieldStyle.borderTopWidth === "1px" &&
-      promptFieldStyle.boxShadow.includes("152, 185, 250"),
+      promptFieldStyle.boxShadow.includes("155, 182, 255"),
     promptFieldStyle.boxShadow,
   );
   $("promptInput").blur();
@@ -396,8 +421,8 @@ const BROWSER_TEST = String.raw`
     "reference and result backgrounds use solid dark grey",
     sourceThumbStyle.backgroundImage === "none" &&
       resultImageStyle.backgroundImage === "none" &&
-      sourceThumbStyle.backgroundColor === "rgb(37, 41, 45)" &&
-      resultImageStyle.backgroundColor === "rgb(37, 41, 45)",
+      sourceThumbStyle.backgroundColor === "rgb(78, 82, 87)" &&
+      resultImageStyle.backgroundColor === "rgb(78, 82, 87)",
     sourceThumbStyle.backgroundColor + " / " + resultImageStyle.backgroundColor,
   );
   record(

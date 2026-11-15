@@ -1,24 +1,25 @@
 :root {
   color-scheme: dark;
-  --bg: #141719;
-  --bg-elevated: #1c2023;
-  --bg-soft: #23282c;
-  --bg-soft-hover: #2c3237;
-  --bg-input: #1a1e21;
-  --media-bg: #25292d;
-  --line: #343b41;
-  --line-strong: #4b555e;
+  --bg: #3f4348;
+  --bg-sidebar: #383c41;
+  --bg-elevated: #45494e;
+  --bg-soft: #4d5156;
+  --bg-soft-hover: #565a5f;
+  --bg-input: #43474c;
+  --media-bg: #4e5257;
+  --line: #5f6368;
+  --line-strong: #74787e;
   --text: #dddedf;
   --text-bright: #f6f8f9;
   --text-soft: #c9d0d5;
   --muted: #8d979f;
-  --accent: #98b9fa;
-  --accent-strong: #83a8f8;
-  --accent-ink: #12141f;
+  --accent: #9bb6ff;
+  --accent-strong: #86a8ff;
+  --accent-ink: #101827;
   --brand: #9bb6ff;
-  --accent-soft: rgba(152, 185, 250, 0.16);
-  --accent-line: rgba(152, 185, 250, 0.45);
-  --accent-ring: rgba(152, 185, 250, 0.2);
+  --accent-soft: rgba(155, 182, 255, 0.16);
+  --accent-line: rgba(155, 182, 255, 0.45);
+  --accent-ring: rgba(155, 182, 255, 0.2);
   --cyan: #65c8e8;
   --danger: #ff6f72;
   --warning: #f2b75b;
@@ -102,7 +103,7 @@ svg {
   min-height: 0;
   flex-direction: column;
   border-right: 1px solid var(--line);
-  background: #111416;
+  background: var(--bg-sidebar);
 }
 
 .sidebar-brand {
@@ -230,7 +231,7 @@ svg {
   min-height: 42px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--line);
-  background: rgba(20, 23, 25, 0.96);
+  background: rgba(63, 67, 72, 0.96);
 }
 
 .feature-strip-head {
@@ -454,7 +455,7 @@ svg {
   gap: 2px;
   border-style: dashed;
   color: var(--muted);
-  background: rgba(35, 40, 44, 0.52);
+  background: rgba(77, 81, 86, 0.52);
 }
 
 .source-slot.is-empty:hover {
@@ -1334,7 +1335,7 @@ svg {
   padding: 10px;
   border: 1px solid rgba(101, 200, 232, 0.5);
   border-radius: var(--radius);
-  background: rgba(24, 34, 39, 0.96);
+  background: rgba(69, 73, 78, 0.96);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
   animation: progress-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   will-change: transform, bottom;
@@ -1681,7 +1682,7 @@ svg {
   flex-direction: column;
   overflow: hidden;
   border-top: 1px solid var(--line);
-  background: #101315;
+  background: var(--bg-sidebar);
   transition: height 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -2365,7 +2366,7 @@ svg {
 
 .source-slot.is-request:hover::after,
 .source-slot.is-request:focus-within::after {
-  background: rgba(58, 68, 76, 0.52);
+  background: rgba(90, 94, 100, 0.52);
 }
 
 .source-slot.is-request .source-badge {
@@ -2384,7 +2385,7 @@ svg {
   justify-content: center;
   border-radius: 4px;
   color: #e6ebef;
-  background: rgba(43, 50, 56, 0.92);
+  background: rgba(74, 78, 84, 0.92);
 }
 
 .source-context-badge .icon {
@@ -3365,7 +3366,7 @@ svg {
 .model-theme-preview {
   position: absolute;
   inset: 0;
-  background: #98b9fa;
+  background: #9bb6ff;
   pointer-events: none;
 }
 

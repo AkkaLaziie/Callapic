@@ -1043,11 +1043,11 @@
   }
 
   function hexToRgb(hex) {
-    const value = String(hex || "#98b9fa").replace("#", "");
+    const value = String(hex || "#9bb6ff").replace("#", "");
     return {
-      r: parseInt(value.slice(0, 2), 16) || 152,
-      g: parseInt(value.slice(2, 4), 16) || 185,
-      b: parseInt(value.slice(4, 6), 16) || 250,
+      r: parseInt(value.slice(0, 2), 16) || 155,
+      g: parseInt(value.slice(2, 4), 16) || 182,
+      b: parseInt(value.slice(4, 6), 16) || 255,
     };
   }
 
@@ -1064,7 +1064,7 @@
   }
 
   function modelThemeVars(model) {
-    const accent = model.theme || "#98b9fa";
+    const accent = model.theme || "#9bb6ff";
     const rgb = hexToRgb(accent);
     const light = rgb.r * 0.299 + rgb.g * 0.587 + rgb.b * 0.114 > 165;
     return {
@@ -2832,8 +2832,8 @@
     if (!dom.modelModal) return;
     dom.newModelName.value = "";
     dom.newModelId.value = "";
-    dom.newModelTheme.value = "#98b9fa";
-    dom.newModelThemePreview.style.background = "#98b9fa";
+    dom.newModelTheme.value = "#9bb6ff";
+    dom.newModelThemePreview.style.background = "#9bb6ff";
     dom.newModelApiKey.value = "";
     dom.newModelApiKey.classList.add("is-masked");
     updateApiKeyToggle(dom.newModelApiKey, dom.toggleNewModelApiKey);
