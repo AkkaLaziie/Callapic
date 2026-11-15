@@ -234,6 +234,93 @@
     }
   }
 
+  function buildModelsUrl(settings) {
+    const endpoint = new URL(String(settings.endpoint || ""));
+    const modelId = String(settings.model || "")
+      .trim()
+      .replace(/^models\//, "");
+    if (!modelId) throw new Error("模型 ID 不能为空");
+    const basePath = endpoint.pathname
+      .replace(/\/+$/, "")
+      .replace(/\/interactions$/, "");
+    return `${endpoint.origin}${basePath}/models/${encodeURIComponent(modelId)}`;
+  }
+
+  async function requestModel(settings, timeoutMs) {
+    const bridge = root.webviewBridge;
+    const url = buildModelsUrl(settings);
+    if (bridge && bridge.isWebView) {
+      return bridge.request(
+        "network:fetch",
+        {
+          url,
+          method: "GET",
+          headers: buildHeaders(settings),
+          timeoutMs,
+        },
+        timeoutMs + 5000,
+      );
+    }
+    const controller =
+      typeof AbortController === "function" ? new AbortController() : null;
+    let timer = null;
+    if (controller) {
+      timer = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        headers: buildHeaders(settings),
+        signal: controller ? controller.signal : undefined,
+      });
+      return {
+        ok: Boolean(response.ok),
+        status: Number(response.status) || 0,
+        statusText: String(response.statusText || ""),
+        body: await response.text(),
+      };
+    } finally {
+      if (timer != null) clearTimeout(timer);
+    }
+  }
+
+  async function fetchModelOnceWithStatus(settings) {
+    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 30000);
+    try {
+      const response = await requestModel(settings, timeoutMs);
+      const text = String(response.body || "");
+      if (!response.ok) {
+        const apiError = utils.buildApiError(
+          response.status,
+          response.statusText,
+          text,
+        );
+        apiError.retryable = shouldRetry(apiError);
+        throw apiError;
+      }
+      try {
+        return {
+          data: JSON.parse(text),
+          httpStatus: response.status,
+        };
+      } catch (error) {
+        const parseError = new Error(
+          `Models API 返回了非 JSON 内容：${utils.truncate(text, 500)}`,
+        );
+        parseError.retryable = false;
+        parseError.body = text;
+        throw parseError;
+      }
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        const timeoutError = new Error("Models API 请求超时");
+        timeoutError.retryable = true;
+        throw timeoutError;
+      }
+      throw error;
+    }
+  }
+
   async function fetchInteractionOnce(settings, body) {
     const result = await fetchInteractionOnceWithStatus(settings, body);
     return result.data;
@@ -585,24 +672,18 @@
 
   async function testConnection(settings) {
     const resolved = validateSettings(settings || {});
-    const body = {
-      model: resolved.model,
-      input: [{ type: "text", text: "hi" }],
-      store: false,
-    };
     const started = Date.now();
-    const result = await fetchInteractionOnceWithStatus(
+    const result = await fetchModelOnceWithStatus(
       Object.assign({}, resolved, {
         timeoutMs: Math.min(Number(resolved.timeoutMs) || 30000, 30000),
       }),
-      body,
     );
     return {
       httpStatus: result.httpStatus,
-      status: result.data.status || "completed",
+      status: "available",
       ms: Date.now() - started,
-      interactionId:
-        result.data.id || result.data.interaction_id || "",
+      model: result.data.name || resolved.model,
+      displayName: result.data.displayName || "",
     };
   }
 
@@ -613,6 +694,7 @@
     testConnection,
     buildRequestBody,
     buildHeaders,
+    buildModelsUrl,
     resolveOutputMime,
     fetchInteraction,
     fetchWithRetries,

@@ -1526,25 +1526,30 @@ const BROWSER_TEST = String.raw`
   );
   const originalFetch = window.fetch;
   let capturedRequest = null;
+  const validationModelId = $("settingModelId").value.trim();
   window.fetch = async (url, options) => {
     capturedRequest = { url, options };
     return new Response(
-      JSON.stringify({ id: "test-interaction", status: "completed" }),
+      JSON.stringify({
+        name: "models/gemini-3.1-flash-image",
+        displayName: "Gemini 3.1 Flash Image",
+      }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   };
   click($("validateSettingsButton"));
   await wait(350);
-  const sentBody = capturedRequest
-    ? JSON.parse(capturedRequest.options.body)
-    : null;
   record(
-    "validate sends a hi request",
-    Boolean(sentBody) &&
-      sentBody.input &&
-      sentBody.input[0] &&
-      sentBody.input[0].text === "hi",
-    sentBody ? JSON.stringify(sentBody.input) : "no request",
+    "validate queries the Models API",
+    Boolean(capturedRequest) &&
+      capturedRequest.url ===
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          validationModelId &&
+      capturedRequest.options.method === "GET" &&
+      !capturedRequest.options.body,
+    capturedRequest
+      ? capturedRequest.options.method + " " + capturedRequest.url
+      : "no request",
   );
   record(
     "validate uses the configured auth header",
@@ -1576,8 +1581,8 @@ const BROWSER_TEST = String.raw`
         status: 200,
         statusText: "OK",
         body: JSON.stringify({
-          id: "bridge-interaction",
-          status: "completed",
+          name: "models/gemini-nano-banana-2.1",
+          displayName: "Gemini Nano Banana 2.1",
         }),
       };
     },
@@ -1592,7 +1597,10 @@ const BROWSER_TEST = String.raw`
   record(
     "uxp validation uses the host network bridge",
     bridgeRequest?.method === "network:fetch" &&
-      bridgeRequest.params.url.includes("/v1beta/interactions") &&
+      bridgeRequest.params.url.includes(
+        "/v1beta/models/gemini-nano-banana-2.1",
+      ) &&
+      bridgeRequest.params.method === "GET" &&
       bridgeRequest.params.headers["x-goog-api-key"] === "bridge-key" &&
       bridgeResult.httpStatus === 200,
   );

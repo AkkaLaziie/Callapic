@@ -10,6 +10,7 @@ const sandbox = {
   setTimeout,
   clearTimeout,
   AbortController,
+  URL,
   fetch: async () => {
     throw new Error("Network is not available in this test");
   },
@@ -129,5 +130,46 @@ const unknownModelRequest = gemini.buildRequestBody({
   prompt: "生成一张图",
 });
 assert.equal(unknownModelRequest.body.response_format.mime_type, "image/jpeg");
+
+assert.equal(
+  gemini.buildModelsUrl({
+    endpoint:
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+    model: "models/gemini-nano-banana-2.1",
+  }),
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-2.1",
+);
+
+let modelRequest = null;
+sandbox.fetch = async (url, options) => {
+  modelRequest = { url, options };
+  return {
+    ok: true,
+    status: 200,
+    statusText: "OK",
+    text: async () =>
+      JSON.stringify({
+        name: "models/gemini-nano-banana-2.1",
+        displayName: "Gemini Nano Banana 2.1",
+      }),
+  };
+};
+const validation = await gemini.testConnection({
+  protocol: "gemini",
+  endpoint: "https://generativelanguage.googleapis.com/v1beta/interactions",
+  model: "gemini-nano-banana-2.1",
+  apiKey: "test-key",
+  timeoutMs: 30000,
+});
+assert.equal(
+  modelRequest.url,
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-2.1",
+);
+assert.equal(modelRequest.options.method, "GET");
+assert.equal(modelRequest.options.body, undefined);
+assert.equal(modelRequest.options.headers["x-goog-api-key"], "test-key");
+assert.equal(validation.httpStatus, 200);
+assert.equal(validation.status, "available");
+assert.equal(validation.model, "models/gemini-nano-banana-2.1");
 
 console.log("Gemini thought parsing and request tests passed.");

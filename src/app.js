@@ -2809,7 +2809,8 @@
       const result = await gemini.testConnection(
         Object.assign({}, settings, { model: settings.modelId }),
       );
-      await logger.info("配置测试请求成功", {
+      await logger.info("模型配置验证成功", {
+        api: "models.get",
         model: settings.modelId,
         status: result.status,
         httpStatus: result.httpStatus,
