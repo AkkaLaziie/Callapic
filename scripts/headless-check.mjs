@@ -170,15 +170,23 @@ const BROWSER_TEST = String.raw`
   };
   const surfaceBase = themeSurface("--bg");
   const surfaceElevated = themeSurface("--bg-elevated");
+  const surfaceModal = themeSurface("--bg-modal");
   const surfaceSoft = themeSurface("--bg-soft");
   const surfaceSoftHover = themeSurface("--bg-soft-hover");
   record(
-    "background hierarchy stays dark and layered",
+    "background hierarchy uses half the blue saturation",
     surfaceBase.lightness < surfaceElevated.lightness &&
       surfaceElevated.lightness < surfaceSoft.lightness &&
       surfaceSoft.lightness < surfaceSoftHover.lightness &&
+      surfaceModal.lightness < surfaceElevated.lightness &&
+      getComputedStyle(document.querySelector(".modal-card"))
+        .backgroundColor === "rgb(53, 55, 57)" &&
       surfaceBase.lightness >= 50 &&
-      surfaceBase.lightness <= 66,
+      surfaceBase.lightness <= 66 &&
+      [surfaceBase, surfaceElevated, surfaceSoft, surfaceSoftHover].every(
+        (surface) =>
+          Math.max(...surface.channels) - Math.min(...surface.channels) <= 5,
+      ),
   );
   const thinkingLabel = Array.from(
     document.querySelectorAll("#view-generate .parameter-label"),
@@ -422,8 +430,8 @@ const BROWSER_TEST = String.raw`
     "reference and result backgrounds use solid dark grey",
     sourceThumbStyle.backgroundImage === "none" &&
       resultImageStyle.backgroundImage === "none" &&
-      sourceThumbStyle.backgroundColor === "rgb(69, 73, 78)" &&
-      resultImageStyle.backgroundColor === "rgb(69, 73, 78)",
+      sourceThumbStyle.backgroundColor === "rgb(71, 73, 76)" &&
+      resultImageStyle.backgroundColor === "rgb(71, 73, 76)",
     sourceThumbStyle.backgroundColor + " / " + resultImageStyle.backgroundColor,
   );
   record(
@@ -1663,9 +1671,12 @@ const BROWSER_TEST = String.raw`
     ).fontWeight === "500",
   );
   record(
-    "preset modal backdrop stays light",
-    getComputedStyle($("presetModal")).backgroundColor ===
-      "rgba(18, 20, 23, 0.36)",
+    "all modal overlays use the unified color",
+    Array.from(document.querySelectorAll(".modal-backdrop")).every(
+      (modal) =>
+        getComputedStyle(modal).backgroundColor ===
+        "rgba(8, 9, 10, 0.62)",
+    ),
   );
   record(
     "preset header buttons are 28px high",
