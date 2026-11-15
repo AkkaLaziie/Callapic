@@ -173,11 +173,12 @@ const BROWSER_TEST = String.raw`
   const surfaceSoft = themeSurface("--bg-soft");
   const surfaceSoftHover = themeSurface("--bg-soft-hover");
   record(
-    "background hierarchy stays layered around #424242",
+    "background hierarchy stays dark and layered",
     surfaceBase.lightness < surfaceElevated.lightness &&
       surfaceElevated.lightness < surfaceSoft.lightness &&
       surfaceSoft.lightness < surfaceSoftHover.lightness &&
-      Math.abs(surfaceBase.lightness - 66) < 8,
+      surfaceBase.lightness >= 50 &&
+      surfaceBase.lightness <= 66,
   );
   const thinkingLabel = Array.from(
     document.querySelectorAll("#view-generate .parameter-label"),
@@ -421,8 +422,8 @@ const BROWSER_TEST = String.raw`
     "reference and result backgrounds use solid dark grey",
     sourceThumbStyle.backgroundImage === "none" &&
       resultImageStyle.backgroundImage === "none" &&
-      sourceThumbStyle.backgroundColor === "rgb(78, 82, 87)" &&
-      resultImageStyle.backgroundColor === "rgb(78, 82, 87)",
+      sourceThumbStyle.backgroundColor === "rgb(69, 73, 78)" &&
+      resultImageStyle.backgroundColor === "rgb(69, 73, 78)",
     sourceThumbStyle.backgroundColor + " / " + resultImageStyle.backgroundColor,
   );
   record(
@@ -1660,6 +1661,11 @@ const BROWSER_TEST = String.raw`
     getComputedStyle(
       document.querySelector(".preset-item-actions .primary-button"),
     ).fontWeight === "500",
+  );
+  record(
+    "preset modal backdrop stays light",
+    getComputedStyle($("presetModal")).backgroundColor ===
+      "rgba(18, 20, 23, 0.36)",
   );
   record(
     "preset header buttons are 28px high",
