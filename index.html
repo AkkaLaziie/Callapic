@@ -109,8 +109,9 @@
               </div>
 
               <div class="parameter-row">
-                <span class="parameter-label">图片大小</span>
+                <span class="parameter-label" id="imageSizeLabel">图片大小</span>
                 <div class="segment-group" id="imageSizeGroup">
+                  <button class="segment-button" type="button" data-value="auto" hidden>auto</button>
                   <button class="segment-button" type="button" data-value="512">512</button>
                   <button class="segment-button is-selected" type="button" data-value="1K">1K</button>
                   <button class="segment-button" type="button" data-value="2K">2K</button>
@@ -118,16 +119,29 @@
                 </div>
               </div>
 
-              <div class="parameter-row">
-                <span class="parameter-label">思考等级</span>
+              <div class="parameter-row" id="thinkingLevelRow">
+                <span class="parameter-label" id="thinkingLevelLabel">思考等级</span>
                 <div class="segment-group" id="thinkingLevelGroup">
+                  <button class="segment-button" type="button" data-value="auto" hidden>auto</button>
+                  <button class="segment-button" type="button" data-value="low" hidden>low</button>
                   <button class="segment-button" type="button" data-value="minimal">minimal</button>
                   <button class="segment-button" type="button" data-value="medium" hidden>medium</button>
+                  <button class="segment-button is-selected" type="button" data-value="high">high</button>
+                  <button class="segment-button" type="button" data-value="xhigh" hidden>xhigh</button>
+                  <button class="segment-button" type="button" data-value="max" hidden>max</button>
+                </div>
+              </div>
+
+              <div class="parameter-row" id="complexityRow">
+                <span class="parameter-label">复杂度</span>
+                <div class="segment-group" id="complexityGroup" hidden>
+                  <button class="segment-button" type="button" data-value="low">low</button>
+                  <button class="segment-button" type="button" data-value="medium">medium</button>
                   <button class="segment-button is-selected" type="button" data-value="high">high</button>
                 </div>
               </div>
 
-              <div class="parameter-row">
+              <div class="parameter-row" id="thinkingSummariesRow">
                 <span class="parameter-label">思考过程</span>
                 <div class="segment-group" id="thinkingSummariesGroup">
                   <button class="segment-button is-selected" type="button" data-value="none">关闭</button>
@@ -150,6 +164,22 @@
                   <label class="field">
                     <span>最大输出 tokens</span>
                     <input id="maxOutputTokensInput" type="number" min="1" step="1" placeholder="自动" />
+                  </label>
+                  <label class="field field-full gpt-only-setting">
+                    <span>自定义输出尺寸</span>
+                    <input id="customOutputSizeInput" type="text" placeholder="例如 1536x864，留空使用预设" />
+                  </label>
+                  <label class="field gpt-only-setting">
+                    <span>背景</span>
+                    <select id="backgroundSelect"></select>
+                  </label>
+                  <label class="field gpt-only-setting">
+                    <span>输出格式</span>
+                    <select id="outputFormatSelect"></select>
+                  </label>
+                  <label class="field gpt-only-setting">
+                    <span>压缩率（0-100）</span>
+                    <input id="outputCompressionInput" type="number" min="0" max="100" step="1" placeholder="仅 JPEG/WebP" />
                   </label>
                 </div>
                 <label class="switch-row">
@@ -241,6 +271,17 @@
             <div class="settings-body">
               <div class="settings-grid">
                 <label class="field field-full">
+                  <span>连接</span>
+                  <span class="input-with-button">
+                    <select id="settingConnection"></select>
+                    <button class="secondary-button compact" type="button" id="addConnectionButton">新增连接</button>
+                  </span>
+                </label>
+                <label class="field">
+                  <span>连接名称</span>
+                  <input id="settingConnectionName" type="text" maxlength="32" />
+                </label>
+                <label class="field field-full">
                   <span>接口地址</span>
                   <input id="settingEndpoint" type="url" autocomplete="off" />
                 </label>
@@ -256,12 +297,17 @@
                 </label>
 
                 <label class="field">
-                  <span>模型 ID</span>
+                  <span>图像模型 ID</span>
                   <input id="settingModelId" type="text" />
+                  <select id="settingModelSelect" aria-label="已发现的图像模型"></select>
                 </label>
                 <label class="field">
                   <span>供应商</span>
                   <select id="settingProtocol"></select>
+                </label>
+                <label class="field field-full">
+                  <span>Responses 主模型</span>
+                  <input id="settingControllerModel" type="text" placeholder="gpt-6-astra" />
                 </label>
 
                 <label class="field">
@@ -433,23 +479,15 @@
                 <span class="model-theme-preview" id="newModelThemePreview" aria-hidden="true"></span>
               </label>
             </div>
-            <label class="field">
-              <span>接口地址</span>
-              <input id="newModelEndpoint" type="url" autocomplete="off" />
-            </label>
-            <label class="field">
-              <span>API Key</span>
-              <span class="input-with-button">
-                <input id="newModelApiKey" class="api-key-value is-masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
-                <button class="api-key-toggle" type="button" id="toggleNewModelApiKey" title="显示 API Key" aria-label="显示 API Key" aria-pressed="false">
-                  <svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10.5c1.8 2.6 4.1 3.9 7 3.9s5.2-1.3 7-3.9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="m7 13.1-1.2 2M12 14.4v2.3M17 13.1l1.2 2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
-                </button>
-              </span>
-            </label>
             <div class="model-modal-row">
               <label class="field">
-                <span>模型 ID</span>
+                <span>连接</span>
+                <select id="newModelConnection"></select>
+              </label>
+              <label class="field">
+                <span>图像模型 ID</span>
                 <input id="newModelId" type="text" placeholder="填写模型 ID" />
+                <select id="newModelSelect" aria-label="已发现的图像模型"></select>
               </label>
               <label class="field">
                 <span>供应商</span>

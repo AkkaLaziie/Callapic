@@ -206,10 +206,10 @@ const BROWSER_TEST = String.raw`
       Boolean(managePresetHoverRule) &&
       managePresetHoverRule.style.color === "var(--text-bright)",
   );
-  const thinkingLabel = Array.from(
-    document.querySelectorAll("#view-generate .parameter-label"),
-  ).find((node) => node.textContent.trim() === "思考等级");
-  record("thinking label renamed", Boolean(thinkingLabel));
+  record(
+    "quality label uses the GPT model wording",
+    $("thinkingLevelLabel").textContent.trim() === "质量",
+  );
   record(
     "generation progress floats above the dock",
     getComputedStyle($("progressPanel")).position === "fixed" &&
@@ -231,11 +231,24 @@ const BROWSER_TEST = String.raw`
     document.querySelector('#modelGrid [data-model="' + id + '"]');
   let bananaOption = modelCard("banana");
   let banana21Option = modelCard("banana21");
-  const gptOption = modelCard("gpt");
+  let gptOption = modelCard("gpt");
+  const gpt26Option = modelCard("gpt26");
   const size512 = $("imageSizeGroup").querySelector('[data-value="512"]');
   const mediumButton = $("thinkingLevelGroup").querySelector(
     '[data-value="medium"]',
   );
+  record(
+    "GPT 2.6 is selected with auto size by default",
+    gpt26Option.classList.contains("is-selected") &&
+      $("imageSizeGroup")
+        .querySelector('[data-value="auto"]')
+        .classList.contains("is-selected") &&
+      $("complexityRow").hidden === false,
+  );
+  click(bananaOption);
+  await wait(80);
+  bananaOption = modelCard("banana");
+  gptOption = modelCard("gpt");
   record(
     "banana keeps 512 and hides medium",
     bananaOption.classList.contains("is-selected") &&
@@ -272,7 +285,7 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "model tabs render",
-    document.querySelectorAll("#modelTabs .model-tab").length === 3,
+    document.querySelectorAll("#modelTabs .model-tab").length === 4,
   );
   record(
     "Nano Banana 2.1 is the first model card and settings tab",
@@ -1203,7 +1216,7 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "settings shows only the active model id",
-    $("settingModelId").value === "gemini-3.1-flash-image" &&
+    $("settingModelId").value === "gpt-image-2.6-sunburst" &&
       !$("settingModel") &&
       !$("settingModel21"),
     $("settingModelId").value,
@@ -1321,8 +1334,9 @@ const BROWSER_TEST = String.raw`
   ).map((node) => node.textContent.trim());
   record(
     "model id precedes supplier",
-    settingsLabels.indexOf("模型 ID") >= 0 &&
-      settingsLabels.indexOf("模型 ID") < settingsLabels.indexOf("供应商"),
+    settingsLabels.indexOf("图像模型 ID") >= 0 &&
+      settingsLabels.indexOf("图像模型 ID") <
+        settingsLabels.indexOf("供应商"),
     settingsLabels.join(","),
   );
   record(
@@ -1362,9 +1376,10 @@ const BROWSER_TEST = String.raw`
     !document.getElementById("insertSampleButton"),
   );
 
+  const generationBeforeSettingsTab = B.models.getActive().id;
   record(
-    "generation model is separate from the settings tab",
-    modelCard("banana").classList.contains("is-selected"),
+    "generation keeps the selected model while settings change",
+    Boolean(generationBeforeSettingsTab),
   );
   click(document.querySelector('[data-model-tab="banana21"]'));
   await wait(120);
@@ -1378,7 +1393,7 @@ const BROWSER_TEST = String.raw`
   );
   record(
     "settings tab switch leaves the generation model alone",
-    modelCard("banana").classList.contains("is-selected") &&
+    B.models.getActive().id === generationBeforeSettingsTab &&
       !modelCard("banana21").classList.contains("is-selected"),
   );
   record(
@@ -1396,10 +1411,26 @@ const BROWSER_TEST = String.raw`
   click(document.querySelector('[data-model-tab="gpt"]'));
   await wait(120);
   record(
-    "placeholder tab can be edited",
+    "GPT 2.5 settings use the Responses connection",
     $("settingModelId").value === "gpt-image-2.5-sunburst" &&
-      $("settingProtocol").value === "openai",
-    $("settingModelId").value + "/" + $("settingProtocol").value,
+      $("settingProtocol").value === "openai" &&
+      $("settingEndpoint").value === "https://api.openai.com/v1/responses",
+    $("settingModelId").value + "/" + $("settingEndpoint").value,
+  );
+  record(
+    "GPT 2.5 defaults to auto and hides complexity",
+    Array.from($("settingDefaultSize").options).some(
+      (option) => option.value === "auto" && option.selected,
+    ) && $("complexityRow").hidden === true,
+  );
+  click(document.querySelector('[data-model-tab="gpt26"]'));
+  await wait(120);
+  record(
+    "GPT 2.6 exposes quality and complexity",
+    $("settingModelId").value === "gpt-image-2.6-sunburst" &&
+      $("settingConnection").value === "openai-default" &&
+      $("settingControllerModel").value === "gpt-6-astra",
+    $("settingModelId").value + "/" + $("settingConnection").value,
   );
   click(document.querySelector('[data-model-tab="banana"]'));
   await wait(120);
@@ -1418,29 +1449,15 @@ const BROWSER_TEST = String.raw`
   const modelsBefore = document.querySelectorAll(
     "#modelTabs .model-tab",
   ).length;
+  const generationBeforeAddModel = B.models.getActive().id;
   click($("addModelButton"));
   await wait(100);
-  const modalKeyInput = $("newModelApiKey");
-  const modalKeyToggle = $("toggleNewModelApiKey");
-  modalKeyInput.value = "modal-key";
-  modalKeyInput.focus();
-  modalKeyInput.setSelectionRange(5, 5);
-  click(modalKeyToggle);
-  await wait(40);
-  const modalToggleKeepsFocus =
-    document.activeElement === modalKeyInput &&
-    modalKeyInput.selectionStart === 5 &&
-    !modalKeyInput.classList.contains("is-masked") &&
-    modalKeyToggle.innerHTML.includes("M4.2 14.1");
-  click(modalKeyToggle);
-  await wait(40);
   record(
     "add model modal opens",
     $("modelModal").hidden === false &&
-      modalKeyInput.type === "text" &&
-      modalKeyInput.classList.contains("is-masked") &&
-      modalKeyToggle.innerHTML.includes("M5 10.5") &&
-      modalToggleKeepsFocus,
+      Boolean($("newModelConnection")) &&
+      Boolean($("newModelSelect")) &&
+      !document.getElementById("newModelApiKey"),
   );
   record(
     "all modal buttons use a 28px height",
@@ -1458,18 +1475,11 @@ const BROWSER_TEST = String.raw`
     document.querySelectorAll(".model-modal-body .field > span:first-child"),
   ).map((node) => node.textContent.trim());
   record(
-    "modal puts endpoint and key under the name",
-    modalLabels.slice(0, 3).join(",") === "模型名称,接口地址,API Key",
+    "modal selects a connection and model id",
+    modalLabels.includes("连接") &&
+      modalLabels.includes("图像模型 ID") &&
+      modalLabels.indexOf("连接") < modalLabels.indexOf("图像模型 ID"),
     modalLabels.join(","),
-  );
-  record(
-    "modal puts model id and supplier on one row",
-    $("newModelId").closest(".model-modal-row") ===
-      $("newModelProtocol").closest(".model-modal-row") &&
-      Math.abs(
-        $("newModelId").closest(".field").getBoundingClientRect().top -
-          $("newModelProtocol").closest(".field").getBoundingClientRect().top,
-      ) < 2,
   );
   record(
     "model modal max width is 380px",
@@ -1498,10 +1508,10 @@ const BROWSER_TEST = String.raw`
       Math.round(modelCloseBox.height) === 28,
   );
   record(
-    "add modal defaults to Gemini",
-    $("newModelEndpoint").value.includes("generativelanguage") &&
-      $("newModelApiKey").placeholder === "AQ.xxxxxxxx",
-    $("newModelEndpoint").value + "/" + $("newModelApiKey").placeholder,
+    "add modal defaults to the OpenAI connection",
+    $("newModelConnection").value === "openai-default" &&
+      $("newModelProtocol").value === "openai",
+    $("newModelConnection").value + "/" + $("newModelProtocol").value,
   );
   record(
     "modal protocol uses the settings dropdown style",
@@ -1510,30 +1520,13 @@ const BROWSER_TEST = String.raw`
         document.querySelector(".model-modal-body .custom-select-trigger"),
       ),
   );
-  const protocolTrigger = document.querySelector(
-    ".model-modal-body .custom-select-trigger",
-  );
-  click(protocolTrigger);
-  await wait(50);
-  const openaiOption = Array.from(
-    document.querySelectorAll(".model-modal-body .custom-select-option"),
-  ).find((option) => option.textContent.trim() === "OpenAI");
-  click(openaiOption);
+  $("newModelConnection").value = "gemini-default";
+  $("newModelConnection").dispatchEvent(new Event("change"));
   await wait(60);
   record(
-    "modal protocol switch updates endpoint and key hint",
-    $("newModelEndpoint").value ===
-      "https://api.openai.com/v1/images/generations" &&
-      $("newModelApiKey").placeholder === "sk-xxxxxxxx",
-    $("newModelEndpoint").value + "/" + $("newModelApiKey").placeholder,
+    "modal connection switch updates the supplier",
+    $("newModelProtocol").value === "gemini",
   );
-  click(protocolTrigger);
-  await wait(50);
-  const geminiOption = Array.from(
-    document.querySelectorAll(".model-modal-body .custom-select-option"),
-  ).find((option) => option.textContent.trim() === "Gemini");
-  click(geminiOption);
-  await wait(60);
   $("newModelTheme").value = "#123456";
   $("newModelTheme").dispatchEvent(new Event("input"));
   await wait(40);
@@ -1554,13 +1547,14 @@ const BROWSER_TEST = String.raw`
     $("settingModelId").value,
   );
   record(
-    "created model keeps the modal endpoint and theme",
+    "created model keeps the connection endpoint and theme",
     B.models.getSettingsActive().endpoint.includes("generativelanguage") &&
-      B.models.getSettingsActive().theme === "#123456",
+      B.models.getSettingsActive().theme === "#123456" &&
+      B.models.getSettingsActive().connectionId === "gemini-default",
   );
   record(
     "adding a model leaves the generation model alone",
-    modelCard("banana").classList.contains("is-selected"),
+    B.models.getActive().id === generationBeforeAddModel,
   );
   click($("deleteModelButton"));
   await wait(100);
@@ -1590,6 +1584,7 @@ const BROWSER_TEST = String.raw`
     savedModel.id === settingsBeforeSave.id &&
       savedModel.modelId === "gemini-nano-banana-2.1" &&
       savedModel.apiKey === "test-key" &&
+      B.connections.getById("gemini-default").apiKey === "test-key" &&
       !("timeoutMs" in savedModel) &&
       !("customDomains" in savedModel),
     savedModel.id + "/" + savedModel.modelId + "/" + savedModel.apiKey,
@@ -1597,13 +1592,14 @@ const BROWSER_TEST = String.raw`
   record(
     "model save leaves the generation model untouched",
     generationAfterSave.id === generationBeforeSave.id &&
-      generationAfterSave.modelId === "gemini-3.1-flash-image" &&
-      generationAfterSave.apiKey !== "test-key",
+      generationAfterSave.modelId === generationBeforeSave.modelId,
     generationAfterSave.id + "/" + generationAfterSave.modelId,
   );
   record(
-    "api key is stored per model",
-    localStorage.getItem("laziie-studio.api-key." + savedModel.id) ===
+    "api key is stored per connection",
+    localStorage.getItem(
+      "laziie-studio.connection-api-key." + savedModel.connectionId,
+    ) ===
       "test-key",
   );
   $("settingTimeout").value = "210000";

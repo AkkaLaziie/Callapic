@@ -4,6 +4,7 @@
   const root = window.Laziie;
   const bridge = root.webviewBridge;
   const gemini = root.gemini;
+  const openaiResponses = root.openaiResponses;
   const utils = root.utils;
 
   const localAssets = new Map();
@@ -35,7 +36,11 @@
       );
       return bridgeCall("asset:generate", params, timeoutMs + 120000);
     }
-    const result = await gemini.generate(params || {});
+    const options = params || {};
+    const provider =
+      options.settings?.protocol === "openai" ? openaiResponses : gemini;
+    if (!provider) throw new Error("模型供应商适配器不可用");
+    const result = await provider.generate(options);
     const dimensions = await utils.getImageDimensions(
       result.image.base64,
       result.image.mimeType,
@@ -64,6 +69,8 @@
       thoughtSummaries: result.thoughtSummaries || [],
       thoughtAssets,
       usage: result.usage || null,
+      revisedPrompt: result.revisedPrompt || "",
+      responseId: result.responseId || result.interactionId || "",
     };
   }
 

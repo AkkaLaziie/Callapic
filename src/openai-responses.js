@@ -40,6 +40,15 @@
     return headers;
   }
 
+  function validateSettings(settings) {
+    if (!settings || !/^https?:\/\//i.test(text(settings.endpoint))) {
+      throw new Error("请先设置有效的 API 地址");
+    }
+    if (!text(settings.model).trim()) throw new Error("模型 ID 不能为空");
+    if (!text(settings.apiKey).trim()) throw new Error("请先填写 API Key");
+    return settings;
+  }
+
   function parseAspectRatio(value) {
     const match = text(value).match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/);
     if (!match) return null;
@@ -227,8 +236,10 @@
       tools: [tool],
       store: settings.store !== false,
     };
-    if (resolved.previousResponseId) {
-      body.previous_response_id = resolved.previousResponseId;
+    const previousResponseId =
+      resolved.previousResponseId || resolved.previousInteractionId;
+    if (previousResponseId) {
+      body.previous_response_id = previousResponseId;
     }
     return {
       body,
@@ -465,6 +476,7 @@
   root.openaiResponses = {
     getProtocolDefaults,
     buildHeaders,
+    validateSettings,
     buildRequestBody,
     parseCustomSize,
     derivePresetSize,

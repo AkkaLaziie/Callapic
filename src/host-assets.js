@@ -6,6 +6,7 @@
   const utils = root.utils;
   const logger = root.logger;
   const gemini = root.gemini;
+  const openaiResponses = root.openaiResponses;
   const photoshop = root.photoshop;
 
   const ASSET_INDEX_KEY = "laziie-studio.asset-index.v1";
@@ -408,13 +409,18 @@
 
   async function generate(params) {
     const options = params || {};
-    const result = await gemini.generate({
+    const provider =
+      options.settings?.protocol === "openai" ? openaiResponses : gemini;
+    if (!provider) throw new Error("模型供应商适配器不可用");
+    const result = await provider.generate({
       settings: options.settings || {},
       prompt: options.prompt || "",
       sources: options.sources || [],
       mode: options.mode || "free",
       modeInstruction: options.modeInstruction || "",
       previousInteractionId: options.previousInteractionId || "",
+      maskFileId: options.maskFileId || "",
+      onRetry: options.onRetry,
     });
     const dimensions = await utils.getImageDimensions(
       result.image.base64,
@@ -454,6 +460,8 @@
       thoughtSummaries: result.thoughtSummaries || [],
       thoughtAssets,
       usage: result.usage || null,
+      revisedPrompt: result.revisedPrompt || "",
+      responseId: result.responseId || result.interactionId || "",
     };
   }
 
