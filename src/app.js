@@ -260,6 +260,40 @@
     return model ? connections.getById(model.connectionId) : null;
   }
 
+  function getModelUiOptions(model, isOpenAI) {
+    const defaults = model?.defaults || {};
+    const sizes =
+      Array.isArray(model?.sizes) && model.sizes.length
+        ? model.sizes
+        : isOpenAI
+          ? ["auto", "1K", "2K", "4K"]
+          : ["512", "1K", "2K", "4K"];
+    const thinkingLevels =
+      Array.isArray(model?.thinkingLevels) && model.thinkingLevels.length
+        ? model.thinkingLevels
+        : ["minimal", "medium", "high"];
+    const qualityLevels =
+      Array.isArray(model?.qualityLevels) && model.qualityLevels.length
+        ? model.qualityLevels
+        : ["auto", "low", "medium", "high", "xhigh", "max"];
+    const complexityLevels = Array.isArray(model?.complexityLevels)
+      ? model.complexityLevels
+      : [];
+    const aspectRatios =
+      Array.isArray(model?.capabilities?.aspectRatios) &&
+      model.capabilities.aspectRatios.length
+        ? model.capabilities.aspectRatios
+        : constants.ASPECT_RATIOS.map((item) => item.value);
+    return {
+      defaults,
+      sizes,
+      thinkingLevels,
+      qualityLevels,
+      complexityLevels,
+      aspectRatios,
+    };
+  }
+
   function discoveredImageModels(connection) {
     if (!connection) return [];
     const seen = new Set();
@@ -1238,6 +1272,7 @@
       connection ? connection.id : "",
     );
     const protocolId = connection?.protocol || model.protocol || "gemini";
+    const uiOptions = getModelUiOptions(model, protocolId === "openai");
     setSelectValue(dom.settingProtocol, protocolId);
     dom.settingConnectionName.value = connection?.name || "";
     dom.settingEndpoint.value = connection?.endpoint || model.endpoint || "";
@@ -1257,24 +1292,24 @@
     if (controllerRow) controllerRow.hidden = protocolId !== "openai";
 
     const sizeOptions = constants.IMAGE_SIZES.filter((option) =>
-      model.sizes.includes(option.value),
+      uiOptions.sizes.includes(option.value),
     );
     fillSelect(
       dom.settingDefaultSize,
       sizeOptions,
-      model.defaults.imageSize,
+      uiOptions.defaults.imageSize,
     );
     const defaultLevel =
       protocolId === "openai"
-        ? model.defaults.quality
-        : model.defaults.thinkingLevel;
+        ? uiOptions.defaults.quality
+        : uiOptions.defaults.thinkingLevel;
     const levelOptions =
       protocolId === "openai"
         ? constants.QUALITY_LEVELS.filter((option) =>
-            (model.qualityLevels || []).includes(option.value),
+            uiOptions.qualityLevels.includes(option.value),
           )
         : constants.THINKING_LEVELS.filter((option) =>
-            model.thinkingLevels.includes(option.value),
+            uiOptions.thinkingLevels.includes(option.value),
           );
     fillSelect(
       dom.settingDefaultThinking,
@@ -1314,17 +1349,12 @@
     const connection = getModelConnection(model);
     const protocolId = connection?.protocol || model.protocol || "gemini";
     const isOpenAI = protocolId === "openai";
-    const sizes = model.sizes.length
-      ? model.sizes
-      : isOpenAI
-        ? ["auto", "1K", "2K", "4K"]
-        : ["512", "1K", "2K", "4K"];
+    const uiOptions = getModelUiOptions(model, isOpenAI);
+    const sizes = uiOptions.sizes;
     const levels = isOpenAI
-      ? model.qualityLevels || ["auto", "low", "medium", "high", "xhigh", "max"]
-      : model.thinkingLevels.length
-        ? model.thinkingLevels
-        : ["minimal", "medium", "high"];
-    const complexityLevels = isOpenAI ? model.complexityLevels || [] : [];
+      ? uiOptions.qualityLevels
+      : uiOptions.thinkingLevels;
+    const complexityLevels = isOpenAI ? uiOptions.complexityLevels : [];
     if (dom.imageSizeLabel) {
       dom.imageSizeLabel.textContent = isOpenAI ? "输出尺寸" : "图片大小";
     }
@@ -1359,11 +1389,11 @@
     );
     let size = getSegmentValue(
       dom.imageSizeGroup,
-      state.settings.imageSize || model.defaults.imageSize,
+      state.settings.imageSize || uiOptions.defaults.imageSize,
     );
     if (resetDefaults || !sizes.includes(size)) {
-      size = sizes.includes(model.defaults.imageSize)
-        ? model.defaults.imageSize
+      size = sizes.includes(uiOptions.defaults.imageSize)
+        ? uiOptions.defaults.imageSize
         : sizes.includes("1K")
           ? "1K"
           : sizes[0];
@@ -1373,13 +1403,13 @@
     let level = getSegmentValue(
       dom.thinkingLevelGroup,
       isOpenAI
-        ? state.settings.quality || model.defaults.quality
-        : state.settings.thinkingLevel || model.defaults.thinkingLevel,
+        ? state.settings.quality || uiOptions.defaults.quality
+        : state.settings.thinkingLevel || uiOptions.defaults.thinkingLevel,
     );
     if (resetDefaults || !levels.includes(level)) {
       const defaultLevel = isOpenAI
-        ? model.defaults.quality
-        : model.defaults.thinkingLevel;
+        ? uiOptions.defaults.quality
+        : uiOptions.defaults.thinkingLevel;
       level = levels.includes(defaultLevel)
         ? defaultLevel
         : levels[0];
@@ -1392,8 +1422,7 @@
       state.settings.thinkingLevel = level;
       state.settings.quality = "auto";
     }
-    const allowedRatios =
-      model.capabilities?.aspectRatios || constants.ASPECT_RATIO_VALUES;
+    const allowedRatios = uiOptions.aspectRatios;
     Array.from(dom.aspectPages.querySelectorAll("[data-ratio]")).forEach(
       (button) => {
         button.hidden = !allowedRatios.includes(button.dataset.ratio);
@@ -1404,7 +1433,7 @@
     }
     const complexity = getSegmentValue(
       dom.complexityGroup,
-      state.settings.complexity || model.defaults.complexity || "high",
+      state.settings.complexity || uiOptions.defaults.complexity || "high",
     );
     state.settings.complexity = complexityLevels.includes(complexity)
       ? complexity
@@ -3159,6 +3188,11 @@
       });
       showToast("设置已保存", "success");
     } catch (error) {
+      console.error("保存模型设置失败", error);
+      await logger.error("保存模型设置失败", {
+        message: utils.normalizeError(error),
+        stack: error?.stack || "",
+      });
       showToast(utils.normalizeError(error), "error");
     }
   }
@@ -3854,6 +3888,13 @@
     enhanceCustomSelects();
     renderAspectOptions();
     bindEvents();
+    state.generationMode = sessions.getMode();
+    updateModeButton();
+    renderSources();
+    requestAnimationFrame(() => {
+      renderSources();
+      updateModeButton();
+    });
     if (typeof ResizeObserver === "function" && dom.sourceList) {
       sourceGridObserver = new ResizeObserver(updateSourceGridLayout);
       sourceGridObserver.observe(dom.sourceList);

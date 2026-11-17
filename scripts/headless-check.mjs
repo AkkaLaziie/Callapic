@@ -93,6 +93,10 @@ const BROWSER_TEST = String.raw`
     getComputedStyle($("sessionModeButton")).justifyContent === "center",
   );
   record(
+    "initial reference slots are rendered",
+    document.querySelectorAll("#sourceList .source-slot").length === 5,
+  );
+  record(
     "mode button shows a known label",
     modeLabelNow() === "单次指令模式" || modeLabelNow() === "多轮迭代模式",
     modeLabelNow(),
@@ -1602,6 +1606,37 @@ const BROWSER_TEST = String.raw`
     ) ===
       "test-key",
   );
+  B.models.setActive(savedModel.id);
+  const savedArrays = {
+    sizes: savedModel.sizes,
+    thinkingLevels: savedModel.thinkingLevels,
+    qualityLevels: savedModel.qualityLevels,
+    complexityLevels: savedModel.complexityLevels,
+    capabilities: savedModel.capabilities,
+  };
+  savedModel.sizes = undefined;
+  savedModel.thinkingLevels = undefined;
+  savedModel.qualityLevels = undefined;
+  savedModel.complexityLevels = undefined;
+  savedModel.capabilities = { aspectRatios: undefined };
+  click($("saveSettingsButton"));
+  await wait(250);
+  record(
+    "saving an active legacy model tolerates missing option arrays",
+    !$("toastRegion").textContent.includes(
+      "Cannot read properties of undefined",
+    ),
+    $("toastRegion").textContent.trim() +
+      " | " +
+      JSON.stringify(
+        B.logger
+          .getAll()
+          .filter((entry) => entry.message === "保存模型设置失败")
+          .slice(-1),
+      ),
+  );
+  Object.assign(savedModel, savedArrays);
+  B.models.persist();
   $("settingTimeout").value = "210000";
   $("settingAssetMaxAgeDays").value = "90";
   $("settingAssetMaxTotalMB").value = "256";
