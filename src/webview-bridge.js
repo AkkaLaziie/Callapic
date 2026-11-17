@@ -285,6 +285,7 @@
       "src/models.js",
       "src/logger.js",
       "src/gemini.js",
+      "src/openai-files.js",
       "src/openai-responses.js",
       isWebView ? "src/webview-photoshop.js" : "src/photoshop.js",
       "src/webview-assets.js",

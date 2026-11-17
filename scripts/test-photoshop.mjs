@@ -51,6 +51,20 @@ vm.runInContext(
   sandbox,
 );
 const photoshop = sandbox.window.Laziie.photoshop;
+assert.equal(typeof photoshop.captureLocalEditPair, "function");
+assert.equal(typeof photoshop.deleteLocalEditChannel, "function");
+const scaledLocalEdit = photoshop.localEditTargetSize(6000, 5000);
+assert.equal(scaledLocalEdit.resized, true);
+assert.equal(
+  scaledLocalEdit.width * scaledLocalEdit.height <= 16777216,
+  true,
+);
+assert.equal(
+  Math.abs(
+    scaledLocalEdit.width / scaledLocalEdit.height - 6000 / 5000,
+  ) < 0.001,
+  true,
+);
 
 nextSelection = {
   name: "reference.png",

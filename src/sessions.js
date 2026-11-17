@@ -38,6 +38,7 @@
       width: number(raw.width, 0),
       height: number(raw.height, 0),
       thumbnail: text(raw.thumbnail),
+      providerFileIds: idList(raw.providerFileIds),
     };
   }
 
@@ -65,6 +66,7 @@
       createdAt: number(turn.createdAt, Date.now()),
       interactionId: text(turn.interactionId),
       parentInteractionId: text(turn.parentInteractionId),
+      revisedPrompt: text(turn.revisedPrompt),
       settingsSnapshot:
         turn.settingsSnapshot && typeof turn.settingsSnapshot === "object"
           ? Object.assign({}, turn.settingsSnapshot)
@@ -303,6 +305,7 @@
         createdAt: Date.now(),
         interactionId: payload.interactionId,
         parentInteractionId: payload.parentInteractionId,
+        revisedPrompt: payload.revisedPrompt,
         settingsSnapshot: payload.settingsSnapshot,
         sourceRefs: payload.sourceRefs,
         requestSourceIds: payload.requestSourceIds,

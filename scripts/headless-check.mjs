@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.2.0",
-    $("appVersion").textContent.trim() === "v0.2.0",
+    "version is v0.2.1",
+    $("appVersion").textContent.trim() === "v0.2.1",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.2.0",
+    B.constants.VERSION === "0.2.1",
     B.constants.VERSION,
   );
   const secureBytes = new TextEncoder().encode("key-测试");
@@ -1861,6 +1861,120 @@ const BROWSER_TEST = String.raw`
     "generation requests use JPEG for Gemini 3.1 Flash Image",
     generatedRequestBody?.response_format?.mime_type === "image/jpeg",
   );
+
+  click(modelCard("gpt26"));
+  await wait(120);
+  click($("imageSizeGroup").querySelector('[data-value="auto"]'));
+  await wait(60);
+  click(document.querySelector('#modeGrid [data-mode="free"]'));
+  await wait(80);
+  B.connections.getById("openai-default").apiKey = "openai-test-key";
+  const openaiPointerResponse = {
+    id: "resp-image-test",
+    status: "completed",
+    output: [
+      {
+        id: "ig-test",
+        type: "image_generation_call",
+        status: "completed",
+        revised_prompt: "revised image prompt",
+        result:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      },
+    ],
+  };
+  let openaiRequest = null;
+  window.fetch = async (url, options) => {
+    openaiRequest = { url, options };
+    return new Response(JSON.stringify(openaiPointerResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  record(
+    "GPT generation uses the Responses model settings",
+    B.models.getActive().id === "gpt26" &&
+      B.models.getActive().placeholder !== true &&
+      Boolean(B.connections.getById("openai-default").apiKey),
+    B.models.getActive().id +
+      "/" +
+      B.connections.getById("openai-default").apiKey,
+  );
+  const openaiResult = await B.openaiResponses.generate({
+    settings: {
+      protocol: "openai",
+      endpoint: "https://api.openai.com/v1/responses",
+      apiKey: "openai-test-key",
+      model: "gpt-image-2.6-sunburst",
+      controllerModel: "gpt-6-astra",
+      imageSize: "auto",
+      customOutputSize: "",
+      quality: "auto",
+      complexity: "high",
+      background: "auto",
+      outputFormat: "png",
+      store: false,
+      retryCount: 0,
+      retryDelayMs: 0,
+      timeoutMs: 30000,
+    },
+    prompt: "Responses API 回归测试",
+    mode: "free",
+    sources: [],
+  });
+  const openaiBody = openaiRequest
+    ? JSON.parse(openaiRequest.options.body)
+    : null;
+  record(
+    "GPT requests use the Responses API and Sunburst tool",
+    openaiRequest?.url === "https://api.openai.com/v1/responses" &&
+      openaiBody?.model === "gpt-6-astra" &&
+      openaiBody?.tools?.[0]?.type === "image_generation" &&
+      openaiBody?.tools?.[0]?.model === "gpt-image-2.6-sunburst" &&
+      openaiBody?.tools?.[0]?.action === "generate",
+    openaiRequest?.url + "/" + openaiBody?.tools?.[0]?.model,
+  );
+  record(
+    "Responses adapter returns the response id and revised prompt",
+    openaiResult.interactionId === "resp-image-test" &&
+      openaiResult.revisedPrompt === "revised image prompt" &&
+      openaiResult.image.base64.length > 20,
+  );
+  click(document.querySelector('#modeGrid [data-mode="inpaint"]'));
+  await wait(80);
+  let localEditRequest = null;
+  const originalPrepareLocalEdit = B.photoshop.prepareLocalEdit;
+  B.photoshop.prepareLocalEdit = async (settings) => {
+    localEditRequest = settings;
+    return {
+      fileId: "file-local-image",
+      maskFileId: "file-local-mask",
+      providerFileIds: ["file-local-image", "file-local-mask"],
+      width: 1,
+      height: 1,
+      previewDataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      documentId: 77,
+      documentName: "mask-test.psd",
+      selectionBounds: { left: 0, top: 0, right: 1, bottom: 1 },
+      selectionChannelName: "Laziie mask test",
+    };
+  };
+  click($("addSelectionSource"));
+  await wait(120);
+  record(
+    "GPT inpaint captures a Files API image and mask pair",
+    localEditRequest?.protocol === "openai" &&
+      localEditRequest?.apiKey === "openai-test-key" &&
+      document.querySelectorAll(".source-slot img").length >= 2,
+    JSON.stringify({
+      request: localEditRequest,
+      alts: Array.from(document.querySelectorAll(".source-slot img")).map(
+        (image) => image.alt,
+      ),
+    }),
+  );
+  B.photoshop.prepareLocalEdit = originalPrepareLocalEdit;
 
   const originalAssetGenerate = B.assetBridge.generate;
   const originalGetAssetDataUrl = B.assetBridge.getAssetDataUrl;

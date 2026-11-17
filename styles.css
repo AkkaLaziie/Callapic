@@ -1082,6 +1082,17 @@ svg {
   display: block;
 }
 
+.input-with-button.connection-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.connection-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .input-with-button input {
   width: 100%;
   padding-right: 36px;

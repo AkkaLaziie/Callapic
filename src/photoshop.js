@@ -417,6 +417,178 @@
     throw new Error(`未知的来源类型：${kind}`);
   }
 
+  function localEditTargetSize(width, height, requestedMaxPixels) {
+    const maxPixels = Math.max(
+      655360,
+      Math.min(16777216, Number(requestedMaxPixels) || 16777216),
+    );
+    const pixels = Math.max(1, width * height);
+    const scale = Math.min(1, Math.sqrt(maxPixels / pixels));
+    return {
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+      resized: scale < 1,
+    };
+  }
+
+  async function captureLocalEditPair(options) {
+    const original = ensureDocument();
+    const selectionBounds = original.selection?.bounds;
+    if (!selectionBounds) throw new Error("当前没有活动选区");
+    const target = localEditTargetSize(
+      original.width,
+      original.height,
+      options?.maxPixels,
+    );
+    const documentId = original.id;
+    const documentName = original.name;
+    const channelName = `Laziie Local Edit ${Date.now()}`;
+    const result = await executeModal("Laziie AI: 准备局部编辑", async () => {
+      const { app, action, constants } = getPhotoshop();
+      app.activeDocument = original;
+      await original.selection.save(channelName);
+      const duplicate = await original.duplicate("Laziie Local Edit");
+      try {
+        app.activeDocument = duplicate;
+        if (target.resized) {
+          await duplicate.resizeImage(
+            target.width,
+            target.height,
+            duplicate.resolution,
+            "bicubicSharper",
+          );
+        }
+        await action.batchPlay(
+          [
+            {
+              _obj: "deselect",
+              _target: [
+                {
+                  _ref: "channel",
+                  _property: "selection",
+                },
+              ],
+            },
+          ],
+          {},
+        );
+        const fullBounds = {
+          left: 0,
+          top: 0,
+          right: duplicate.width,
+          bottom: duplicate.height,
+        };
+        const image = await capturePixelsTask(duplicate.id, {
+          sourceBounds: fullBounds,
+          maxSize: Math.max(duplicate.width, duplicate.height),
+          format: "png",
+        });
+        await action.batchPlay(
+          [
+            {
+              _obj: "make",
+              _target: [{ _ref: "layer" }],
+              using: {
+                _obj: "layer",
+                name: "Laziie Selection Mask",
+              },
+            },
+          ],
+          {},
+        );
+        const channel = Array.from(duplicate.channels || []).find(
+          (item) => item.name === channelName,
+        );
+        if (!channel) throw new Error("无法创建选区蒙版通道");
+        await duplicate.selection.load(
+          channel,
+          constants.SelectionType.REPLACE,
+        );
+        await action.batchPlay(
+          [
+            {
+              _obj: "fill",
+              using: {
+                _enum: "fillContents",
+                _value: "color",
+              },
+              color: {
+                _obj: "RGBColor",
+                red: 255,
+                green: 255,
+                blue: 255,
+              },
+            },
+          ],
+          {},
+        );
+        const maskLayer = duplicate.activeLayers?.[0];
+        if (!maskLayer) throw new Error("无法创建选区蒙版图层");
+        const mask = await capturePixelsTask(duplicate.id, {
+          layerId: maskLayer.id,
+          sourceBounds: fullBounds,
+          maxSize: Math.max(duplicate.width, duplicate.height),
+          format: "png",
+        });
+        if (
+          image.width !== mask.width ||
+          image.height !== mask.height
+        ) {
+          throw new Error("基准图与蒙版尺寸不一致");
+        }
+        return {
+          image,
+          mask,
+          width: image.width,
+          height: image.height,
+          resized: target.resized,
+        };
+      } catch (error) {
+        app.activeDocument = original;
+        await deleteSelectionChannel(original, channelName);
+        throw error;
+      } finally {
+        try {
+          await duplicate.closeWithoutSaving();
+        } catch (error) {
+          await logger.warn("关闭局部编辑临时文档失败", {
+            message: error.message || String(error),
+          });
+        }
+      }
+    });
+    await logger.info("已生成局部编辑基准图与蒙版", {
+      documentId,
+      documentName,
+      width: result.width,
+      height: result.height,
+      resized: result.resized,
+      selectionBounds,
+    });
+    return Object.assign(result, {
+      documentId,
+      documentName,
+      selectionBounds,
+      selectionChannelName: channelName,
+    });
+  }
+
+  async function deleteLocalEditChannel(channelName) {
+    if (!channelName) return false;
+    try {
+      const document = ensureDocument();
+      await executeModal("Laziie AI: 清理局部编辑通道", () =>
+        deleteSelectionChannel(document, channelName),
+      );
+      return true;
+    } catch (error) {
+      await logger.warn("清理局部编辑通道失败", {
+        message: error.message || String(error),
+      });
+      return false;
+    }
+  }
+
   function mimeTypeFromName(name) {
     const lower = String(name || "").toLowerCase();
     if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
@@ -663,7 +835,11 @@
     if (!file) {
       file = await createTempFile(
         "laziie-result",
-        image.mimeType === "image/jpeg" ? "jpg" : "png",
+        image.mimeType === "image/jpeg"
+          ? "jpg"
+          : image.mimeType === "image/webp"
+            ? "webp"
+            : "png",
       );
       await writeFileBase64(file, image.base64);
     }
@@ -763,7 +939,11 @@
   }
 
   async function revealImage(base64, mimeType, name) {
-    const extension = String(mimeType || "").includes("jpeg") ? "jpg" : "png";
+    const extension = String(mimeType || "").includes("jpeg")
+      ? "jpg"
+      : String(mimeType || "").includes("webp")
+        ? "webp"
+        : "png";
     const safeName = String(name || `laziie-${Date.now()}.${extension}`)
       .replace(/[^\w.-]+/g, "-")
       .slice(-120);
@@ -861,7 +1041,10 @@
 
   root.photoshop = {
     getPhotoshop,
+    localEditTargetSize,
     captureSource,
+    captureLocalEditPair,
+    deleteLocalEditChannel,
     revealImage,
     revealFile,
     pickLocalImages,

@@ -5,6 +5,7 @@
   const storage = root.storage;
   const photoshop = root.photoshop;
   const assetManager = root.assetManager;
+  const openaiFiles = root.openaiFiles;
   const view = document.getElementById("pluginWebview");
   const incomingRequests = new Map();
   const BRIDGE_PROTOCOL = 2;
@@ -82,6 +83,113 @@
       if (key) result[key] = localStorage.getItem(key);
     }
     return result;
+  }
+
+  async function prepareLocalEdit(params) {
+    const settings = params?.settings || {};
+    if (!openaiFiles) throw new Error("Files API 适配器不可用");
+    const maxBase64Length = Math.ceil((50 * 1024 * 1024 * 4) / 3);
+    let pair = null;
+    let maxPixels = 16777216;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      pair = await photoshop.captureLocalEditPair({ maxPixels });
+      const fits =
+        pair.image.base64.length <= maxBase64Length &&
+        pair.mask.base64.length <= maxBase64Length;
+      if (fits) break;
+      await photoshop.deleteLocalEditChannel(pair.selectionChannelName);
+      maxPixels = Math.max(
+        655360,
+        Math.floor(pair.width * pair.height * 0.65),
+      );
+      pair = null;
+    }
+    if (!pair) {
+      throw new Error("局部编辑图片或蒙版无法压缩到 50 MB 以内");
+    }
+    let imageFile = null;
+    let maskFile = null;
+    try {
+      imageFile = await openaiFiles.uploadFile({
+        endpoint: settings.endpoint,
+        apiKey: settings.apiKey,
+        base64: pair.image.base64,
+        mimeType: "image/png",
+        filename: `laziie-local-${Date.now()}.png`,
+      });
+      maskFile = await openaiFiles.uploadFile({
+        endpoint: settings.endpoint,
+        apiKey: settings.apiKey,
+        base64: pair.mask.base64,
+        mimeType: "image/png",
+        filename: `laziie-mask-${Date.now()}.png`,
+      });
+      let previewDataUrl = "";
+      try {
+        previewDataUrl = await root.utils.createThumbnail(
+          pair.image.base64,
+          "image/png",
+          180,
+          0.72,
+        );
+      } catch (error) {
+        await root.logger.warn("局部编辑预览生成失败", {
+          message: error.message || String(error),
+        });
+      }
+      return {
+        fileId: imageFile.id,
+        maskFileId: maskFile.id,
+        providerFileIds: [imageFile.id, maskFile.id],
+        width: pair.width,
+        height: pair.height,
+        mimeType: "image/png",
+        previewDataUrl,
+        resized: pair.resized,
+        documentId: pair.documentId,
+        documentName: pair.documentName,
+        selectionBounds: pair.selectionBounds,
+        selectionChannelName: pair.selectionChannelName,
+      };
+    } catch (error) {
+      if (imageFile?.id) {
+        await openaiFiles
+          .deleteFile({
+            endpoint: settings.endpoint,
+            apiKey: settings.apiKey,
+            fileId: imageFile.id,
+          })
+          .catch(() => {});
+      }
+      if (maskFile?.id) {
+        await openaiFiles
+          .deleteFile({
+            endpoint: settings.endpoint,
+            apiKey: settings.apiKey,
+            fileId: maskFile.id,
+          })
+          .catch(() => {});
+      }
+      throw error;
+    }
+  }
+
+  async function deleteOpenAIFiles(params) {
+    const settings = params?.settings || {};
+    const ids = Array.isArray(params?.fileIds) ? params.fileIds : [];
+    if (!openaiFiles) return false;
+    const results = await Promise.all(
+      ids.map((fileId) =>
+        openaiFiles
+          .deleteFile({
+            endpoint: settings.endpoint,
+            apiKey: settings.apiKey,
+            fileId,
+          })
+          .catch(() => false),
+      ),
+    );
+    return results.every(Boolean);
   }
 
   function parseMessageData(data) {
@@ -191,6 +299,10 @@
           String(params.dataUrl || ""),
           params.options || {},
         );
+      case "openai:prepareLocalEdit":
+        return prepareLocalEdit(params);
+      case "openai:deleteFiles":
+        return deleteOpenAIFiles(params);
       case "photoshop:captureSource":
         return photoshop.captureSource(String(params.kind));
       case "photoshop:pickLocalImages":

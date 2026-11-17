@@ -52,6 +52,14 @@
       return call("photoshop:pickLocalImages");
     },
 
+    prepareLocalEdit(settings) {
+      return call("openai:prepareLocalEdit", { settings });
+    },
+
+    deleteOpenAIFiles(settings, fileIds) {
+      return call("openai:deleteFiles", { settings, fileIds });
+    },
+
     placeImage(image, options) {
       return call("photoshop:placeImage", { image, options });
     },

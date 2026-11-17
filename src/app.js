@@ -151,7 +151,9 @@
       "saveGlobalSettingsButton",
       "settingDefaultAspect",
       "settingDefaultSize",
+      "settingDefaultSizeLabel",
       "settingDefaultThinking",
+      "settingDefaultThinkingLabel",
       "settingDefaultSummary",
       "modelGrid",
       "modelTabs",
@@ -1247,6 +1249,10 @@
     fillModelSelect(dom.settingModelSelect, connection, model.modelId);
     dom.settingControllerModel.value =
       model.controllerModel || constants.OPENAI_CONTROLLER_MODEL;
+    dom.settingDefaultSizeLabel.textContent =
+      protocolId === "openai" ? "默认输出尺寸" : "默认图片大小";
+    dom.settingDefaultThinkingLabel.textContent =
+      protocolId === "openai" ? "默认质量" : "默认思考等级";
     const controllerRow = dom.settingControllerModel?.closest(".field");
     if (controllerRow) controllerRow.hidden = protocolId !== "openai";
 
@@ -1337,6 +1343,9 @@
     }
     document.querySelectorAll(".gpt-only-setting").forEach((element) => {
       element.hidden = !isOpenAI;
+    });
+    document.querySelectorAll(".gemini-only-setting").forEach((element) => {
+      element.hidden = isOpenAI;
     });
     Array.from(dom.imageSizeGroup.querySelectorAll("[data-value]")).forEach(
       (button) => {
@@ -1647,14 +1656,30 @@
   function settingsSummary(snapshot) {
     const settings = snapshot || {};
     const parts = [];
+    const isGpt = String(settings.model || "").startsWith("gpt-image-");
     parts.push(settings.aspectRatio || "auto");
-    parts.push(settings.imageSize || "512");
-    parts.push(settings.thinkingLevel || "minimal");
     parts.push(
-      (settings.thinkingSummaries || "none") === "auto"
-        ? "思考展示"
-        : "思考关闭",
+      isGpt
+        ? settings.customOutputSize || settings.imageSize || "auto"
+        : settings.imageSize || "512",
     );
+    if (isGpt) {
+      parts.push(`质量 ${settings.quality || "auto"}`);
+      if (
+        String(settings.model).includes("2.6") &&
+        settings.complexity
+      ) {
+        parts.push(`复杂度 ${settings.complexity}`);
+      }
+      parts.push(String(settings.outputFormat || "png").toUpperCase());
+    } else {
+      parts.push(settings.thinkingLevel || "minimal");
+      parts.push(
+        (settings.thinkingSummaries || "none") === "auto"
+          ? "思考展示"
+          : "思考关闭",
+      );
+    }
     if (settings.seed) parts.push(`种子 ${settings.seed}`);
     if (settings.googleSearch) parts.push("联网");
     if (settings.store === false) parts.push("不保存");
@@ -1720,6 +1745,9 @@
         width: source.width || 0,
         height: source.height || 0,
         thumbnail,
+        providerFileIds: Array.isArray(source.providerFileIds)
+          ? source.providerFileIds.slice()
+          : [],
       });
     }
     return refs;
@@ -1899,6 +1927,40 @@
     syncActiveSessionContext();
   }
 
+  function cleanupSessionProviderFiles(session) {
+    const fileIds = Array.from(
+      new Set(
+        (session?.turns || []).flatMap((turn) =>
+          (turn.sourceRefs || []).flatMap((source) =>
+            Array.isArray(source.providerFileIds)
+              ? source.providerFileIds
+              : [],
+          ),
+        ),
+      ),
+    ).filter(Boolean);
+    if (!fileIds.length || !session?.turns?.length) return;
+    const lastSnapshot =
+      session.turns[session.turns.length - 1].settingsSnapshot || {};
+    const connection =
+      connections.getById(lastSnapshot.connectionId) ||
+      connections.getDefaultForProtocol("openai");
+    if (!connection?.apiKey || connection.protocol !== "openai") return;
+    photoshopBridge
+      .deleteOpenAIFiles(
+        {
+          endpoint: connection.endpoint,
+          apiKey: connection.apiKey,
+        },
+        fileIds,
+      )
+      .catch((error) => {
+        logger.warn("清理会话 Provider 文件失败", {
+          message: error.message || String(error),
+        });
+      });
+  }
+
   function cancelUndo() {
     if (state.undoState && state.undoState.timer) {
       clearTimeout(state.undoState.timer);
@@ -1937,7 +1999,11 @@
     toast.appendChild(action);
     toast.appendChild(track);
     dom.undoRegion.appendChild(toast);
-    const timer = setTimeout(() => cancelUndo(), 8000);
+    const timer = setTimeout(() => {
+      const pending = state.undoState;
+      cancelUndo();
+      if (pending?.session) cleanupSessionProviderFiles(pending.session);
+    }, 8000);
     state.undoState = { session, index, timer };
   }
 
@@ -2521,6 +2587,42 @@
       let added = [];
       if (kind === "file") {
         added = await photoshopBridge.pickLocalImages();
+      } else if (
+        kind === "selection" &&
+        getModelConnection(models.getActive())?.protocol === "openai" &&
+        ["inpaint", "remove"].includes(state.mode) &&
+        typeof photoshopBridge.prepareLocalEdit === "function"
+      ) {
+        const settings = readGenerationSettings();
+        const prepared = await photoshopBridge.prepareLocalEdit({
+          endpoint: settings.endpoint,
+          apiKey: settings.apiKey,
+          protocol: "openai",
+          timeoutMs: settings.timeoutMs,
+        });
+        added = [
+          {
+            id: utils.uid("source"),
+            kind: "selection",
+            label: "选区蒙版",
+            slotName: "选区局部编辑",
+            mimeType: "image/png",
+            base64: "",
+            url: prepared.previewDataUrl,
+            thumbnail: prepared.previewDataUrl,
+            width: prepared.width,
+            height: prepared.height,
+            fileId: prepared.fileId,
+            maskFileId: prepared.maskFileId,
+            providerFileIds: prepared.providerFileIds || [],
+            documentId: prepared.documentId,
+            documentName: prepared.documentName,
+            selectionBounds: prepared.selectionBounds,
+            selectionChannelName: prepared.selectionChannelName,
+            resized: prepared.resized,
+            createdAt: Date.now(),
+          },
+        ];
       } else {
         added = [await photoshopBridge.captureSource(kind)];
       }
@@ -2562,7 +2664,44 @@
     }
   }
 
+  function cleanupProviderFiles(sources) {
+    const fileIds = Array.from(
+      new Set(
+        (sources || []).flatMap((source) =>
+          Array.isArray(source.providerFileIds)
+            ? source.providerFileIds
+            : [],
+        ),
+      ),
+    ).filter(Boolean);
+    if (
+      !fileIds.length ||
+      typeof photoshopBridge.deleteOpenAIFiles !== "function"
+    ) {
+      return;
+    }
+    const settings = readGenerationSettings();
+    if (settings.protocol !== "openai") return;
+    photoshopBridge
+      .deleteOpenAIFiles(
+        {
+          endpoint: settings.endpoint,
+          apiKey: settings.apiKey,
+        },
+        fileIds,
+      )
+      .catch((error) => {
+        logger.warn("清理临时 Provider 文件失败", {
+          message: error.message || String(error),
+        });
+      });
+  }
+
   function removeSource(sourceId) {
+    const removed = state.sources.filter(
+      (source) => source.id === sourceId,
+    );
+    cleanupProviderFiles(removed);
     state.sources = state.sources.filter((source) => source.id !== sourceId);
     normalizeSourceSlots();
     renderSources();
@@ -2570,6 +2709,7 @@
 
   function performClearSources() {
     if (!state.sources.length) return;
+    cleanupProviderFiles(state.sources);
     state.sources = [];
     state.selectionBounds = null;
     state.selectionDocumentId = null;
@@ -2663,6 +2803,7 @@
       confirmLabel: "清空",
       danger: true,
       onConfirm: () => {
+        unpinned.forEach(cleanupSessionProviderFiles);
         const result = sessions.clearUnpinned();
         cancelUndo();
         state.expandedSessionId = "";
@@ -2684,7 +2825,9 @@
   }
 
   function getRequestSources() {
-    const usable = state.sources.filter((source) => source.base64);
+    const usable = state.sources.filter(
+      (source) => source.base64 || source.fileId,
+    );
     if (currentSessionMode() === "single") return usable;
     return usable.filter((source) => source.state !== "context");
   }
@@ -2727,6 +2870,14 @@
       showToast("功能模式无效", "error");
       return;
     }
+    if (
+      settingsForRequest.protocol === "openai" &&
+      mode.id !== "free" &&
+      !getRequestSources().length
+    ) {
+      showToast("当前编辑模式至少需要一张输入图", "error");
+      return;
+    }
 
     try {
       const adapter =
@@ -2735,10 +2886,29 @@
           : gemini;
       adapter.validateSettings?.(settingsForRequest);
       if (settingsForRequest.protocol === "openai") {
-        openaiResponses.resolveOutputSize(settingsForRequest);
+        const outputSize = openaiResponses.resolveOutputSize(
+          settingsForRequest,
+        );
+        if (
+          settingsForRequest.model.includes("2.5") &&
+          /^\d+x\d+$/.test(outputSize)
+        ) {
+          const [width, height] = outputSize.split("x").map(Number);
+          if (width > 2560 || height > 1440) {
+            await logger.warn("GPT-Image-2.5 使用实验性高分辨率", {
+              outputSize,
+            });
+            showToast("GPT-Image-2.5 该尺寸属于实验性功能");
+          }
+        }
       }
     } catch (error) {
-      showToast(utils.normalizeError(error), "error");
+      const message = utils.normalizeError(error);
+      showToast(message, "error");
+      if (message.includes("尺寸")) {
+        dom.advancedPanel.open = true;
+        dom.customOutputSizeInput.focus();
+      }
       return;
     }
 
@@ -3119,6 +3289,7 @@
       dom.newModelProtocol,
       defaultConnection?.protocol || "openai",
     );
+    dom.newModelProtocol.disabled = true;
     fillModelSelect(dom.newModelSelect, defaultConnection, "");
     dom.modelModal.hidden = false;
     dom.newModelName.focus();

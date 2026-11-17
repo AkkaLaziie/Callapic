@@ -126,6 +126,7 @@
   class ModelStore {
     constructor() {
       let parsed = null;
+      let requiresUpgrade = false;
       try {
         parsed = utils.parseJson(
           root.storage.local.getItem(constants.STORAGE_KEYS.models) || "null",
@@ -135,6 +136,12 @@
         parsed = null;
       }
       if (parsed && Array.isArray(parsed.models) && parsed.models.length) {
+        const oldGpt = parsed.models.find((model) => model.id === "gpt");
+        requiresUpgrade =
+          Number(parsed.version) < 2 ||
+          !parsed.models.some((model) => model.id === "gpt26") ||
+          oldGpt?.name !== "GPT-Image-2.5" ||
+          Boolean(oldGpt?.placeholder);
         this.models = upgradeBuiltInModels(parsed.models.map(normalizeModel));
         this.activeId = text(parsed.activeId);
         this.settingsActiveId = text(parsed.settingsActiveId);
@@ -151,8 +158,10 @@
         this.settingsActiveId = this.activeId;
         this.fresh = true;
       }
-      this.activeId = "gpt26";
-      this.settingsActiveId = "gpt26";
+      if (this.fresh || requiresUpgrade) {
+        this.activeId = "gpt26";
+        this.settingsActiveId = "gpt26";
+      }
       if (!this.getById(this.activeId)) {
         this.activeId = this.models[0]?.id || "";
       }
@@ -182,6 +191,7 @@
         root.storage.local.setItem(
           constants.STORAGE_KEYS.models,
           JSON.stringify({
+            version: 2,
             activeId: this.activeId,
             settingsActiveId: this.settingsActiveId,
             models: this.models.map((model) => {

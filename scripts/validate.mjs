@@ -34,6 +34,7 @@ const requiredFiles = [
   "src/logger.js",
   "src/connections.js",
   "src/gemini.js",
+  "src/openai-files.js",
   "src/openai-responses.js",
   "src/photoshop.js",
   "src/sessions.js",
@@ -79,6 +80,9 @@ if (manifest) {
   const domains = manifest.requiredPermissions?.network?.domains || [];
   if (!domains.includes("https://generativelanguage.googleapis.com")) {
     fail("manifest.json 缺少 Gemini API 网络权限");
+  }
+  if (!domains.includes("https://api.openai.com")) {
+    fail("manifest.json 缺少 OpenAI API 网络权限");
   }
   if (manifest.requiredPermissions?.webview?.allow !== "yes") {
     fail("manifest.json 缺少 WebView 权限");

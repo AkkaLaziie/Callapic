@@ -157,11 +157,11 @@
               </summary>
               <div class="advanced-content">
                 <div class="parameter-grid">
-                  <label class="field">
+                  <label class="field gemini-only-setting">
                     <span>随机种子</span>
                     <input id="seedInput" type="number" step="1" placeholder="留空则随机" />
                   </label>
-                  <label class="field">
+                  <label class="field gemini-only-setting">
                     <span>最大输出 tokens</span>
                     <input id="maxOutputTokensInput" type="number" min="1" step="1" placeholder="自动" />
                   </label>
@@ -196,7 +196,7 @@
                   </span>
                   <input id="autoPlaceToggle" type="checkbox" checked />
                 </label>
-                <label class="switch-row">
+                <label class="switch-row gemini-only-setting">
                   <span>
                     <strong>联网搜索</strong>
                     <small>tools: google_search</small>
@@ -272,7 +272,7 @@
               <div class="settings-grid">
                 <label class="field field-full">
                   <span>连接</span>
-                  <span class="input-with-button">
+                  <span class="input-with-button connection-row">
                     <select id="settingConnection"></select>
                     <button class="secondary-button compact" type="button" id="addConnectionButton">新增连接</button>
                   </span>
@@ -315,12 +315,12 @@
                   <select id="settingDefaultAspect"></select>
                 </label>
                 <label class="field">
-                  <span>默认图片大小</span>
+                  <span id="settingDefaultSizeLabel">默认图片大小</span>
                   <select id="settingDefaultSize"></select>
                 </label>
 
                 <label class="field">
-                  <span>默认思考等级</span>
+                  <span id="settingDefaultThinkingLabel">默认思考等级</span>
                   <select id="settingDefaultThinking"></select>
                 </label>
                 <label class="field">

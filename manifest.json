@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.local.laziie-studio",
   "name": "Laziie AI",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "main": "host.html",
   "host": {
     "app": "PS",
@@ -60,7 +60,8 @@
       "extensions": [
         "",
         ".jpg",
-        ".png"
+        ".png",
+        ".webp"
       ]
     },
     "webview": {

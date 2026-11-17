@@ -258,6 +258,9 @@
         let connection =
           (model.connectionId && this.getById(model.connectionId)) || null;
         const key = text(model.apiKey);
+        if (connection?.apiKey && key && connection.apiKey !== key) {
+          connection = null;
+        }
         if (!connection) {
           connection = this.findCompatible(
             model.protocol,
@@ -287,15 +290,10 @@
           await this.saveApiKey(connection.id, key);
           changed = true;
         }
-        if (
-          key &&
-          model.id === "banana" &&
-          connection.id === "gemini-default" &&
-          !connection.apiKey
-        ) {
-          connection.apiKey = key;
-          await this.saveApiKey(connection.id, key);
-          changed = true;
+        if (key && connection.apiKey === key) {
+          await storage.secureRemove(
+            constants.STORAGE_KEYS.apiKeyPrefix + model.id,
+          );
         }
       }
       if (changed && root.models) root.models.persist();
