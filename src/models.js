@@ -27,6 +27,12 @@
       imageSize: text(defaults.imageSize) || "1K",
       thinkingLevel: text(defaults.thinkingLevel) || "minimal",
       thinkingSummaries: text(defaults.thinkingSummaries) || "none",
+      customOutputSize: text(defaults.customOutputSize),
+      quality: text(defaults.quality) || "auto",
+      complexity: text(defaults.complexity) || "high",
+      background: text(defaults.background) || "auto",
+      outputFormat: text(defaults.outputFormat) || "png",
+      outputCompression: text(defaults.outputCompression),
     };
   }
 
@@ -43,8 +49,12 @@
         ? text(model.theme)
         : "#9bb6ff",
       protocol,
+      connectionId: text(model.connectionId),
       endpoint: text(model.endpoint) || protocolDefaultEndpoint(protocol),
       modelId: text(model.modelId),
+      controllerModel:
+        text(model.controllerModel) ||
+        (protocol === "openai" ? constants.OPENAI_CONTROLLER_MODEL : ""),
       defaults: normalizeDefaults(model.defaults),
       sizes:
         Array.isArray(model.sizes) && model.sizes.length
@@ -54,10 +64,63 @@
         Array.isArray(model.thinkingLevels) && model.thinkingLevels.length
           ? model.thinkingLevels.slice()
           : ["minimal", "medium", "high"],
+      qualityLevels:
+        Array.isArray(model.qualityLevels) && model.qualityLevels.length
+          ? model.qualityLevels.slice()
+          : ["auto", "low", "medium", "high", "xhigh", "max"],
+      complexityLevels: Array.isArray(model.complexityLevels)
+        ? model.complexityLevels.slice()
+        : [],
+      capabilities:
+        model.capabilities && typeof model.capabilities === "object"
+          ? Object.assign({}, model.capabilities)
+          : {
+              kind: protocol === "openai" ? "openai-image" : "gemini-image",
+              imageSizeMode: protocol === "openai" ? "openai" : "preset",
+            },
       placeholder: Boolean(model.placeholder),
       builtin: Boolean(model.builtin),
       apiKey: text(model.apiKey),
     };
+  }
+
+  function defaultConnectionId(protocol) {
+    return protocol === "openai" ? "openai-default" : "gemini-default";
+  }
+
+  function upgradeBuiltInModels(models) {
+    const list = models.slice();
+    const gpt = list.find((model) => model.id === "gpt");
+    if (gpt) {
+      gpt.name = "GPT-Image-2.5";
+      gpt.icon = "GPT 2.5";
+      gpt.protocol = "openai";
+      gpt.connectionId = gpt.connectionId || "openai-default";
+      gpt.endpoint = "https://api.openai.com/v1/responses";
+      gpt.modelId = "gpt-image-2.5-sunburst";
+      gpt.controllerModel =
+        gpt.controllerModel || constants.OPENAI_CONTROLLER_MODEL;
+      gpt.defaults.imageSize = "auto";
+      gpt.defaults.quality = gpt.defaults.quality || "auto";
+      gpt.defaults.outputFormat = gpt.defaults.outputFormat || "png";
+      gpt.placeholder = false;
+    }
+    if (!list.some((model) => model.id === "gpt26")) {
+      const definition = constants.DEFAULT_MODELS.find(
+        (model) => model.id === "gpt26",
+      );
+      if (definition) {
+        list.push(
+          normalizeModel(JSON.parse(JSON.stringify(definition))),
+        );
+      }
+    }
+    list.forEach((model) => {
+      if (!model.connectionId) {
+        model.connectionId = defaultConnectionId(model.protocol);
+      }
+    });
+    return list;
   }
 
   class ModelStore {
@@ -72,18 +135,24 @@
         parsed = null;
       }
       if (parsed && Array.isArray(parsed.models) && parsed.models.length) {
-        this.models = parsed.models.map(normalizeModel);
+        this.models = upgradeBuiltInModels(parsed.models.map(normalizeModel));
         this.activeId = text(parsed.activeId);
         this.settingsActiveId = text(parsed.settingsActiveId);
         this.fresh = false;
       } else {
-        this.models = constants.DEFAULT_MODELS.map((model) =>
-          normalizeModel(JSON.parse(JSON.stringify(model))),
+        this.models = upgradeBuiltInModels(
+          constants.DEFAULT_MODELS.map((model) =>
+            normalizeModel(JSON.parse(JSON.stringify(model))),
+          ),
         );
-        this.activeId = this.models[0].id;
-        this.settingsActiveId = this.models[0].id;
+        this.activeId = this.getById("gpt26")
+          ? "gpt26"
+          : this.models[0].id;
+        this.settingsActiveId = this.activeId;
         this.fresh = true;
       }
+      this.activeId = "gpt26";
+      this.settingsActiveId = "gpt26";
       if (!this.getById(this.activeId)) {
         this.activeId = this.models[0]?.id || "";
       }
@@ -194,17 +263,41 @@
         icon: name.slice(0, 6),
         theme,
         protocol,
+        connectionId:
+          text(config.connectionId) || defaultConnectionId(protocol),
         endpoint:
           text(config.endpoint) || protocolDefaultEndpoint(protocol),
         modelId,
+        controllerModel:
+          protocol === "openai"
+            ? text(config.controllerModel) ||
+              constants.OPENAI_CONTROLLER_MODEL
+            : "",
         defaults: {
           aspectRatio: "auto",
-          imageSize: protocol === "gemini" ? "1K" : "512",
+          imageSize: protocol === "gemini" ? "1K" : "auto",
           thinkingLevel: "minimal",
           thinkingSummaries: "none",
+          customOutputSize: "",
+          quality: "auto",
+          complexity: "high",
+          background: "auto",
+          outputFormat: "png",
+          outputCompression: "",
         },
-        sizes: ["512", "1K", "2K", "4K"],
+        sizes:
+          protocol === "gemini"
+            ? ["512", "1K", "2K", "4K"]
+            : ["auto", "1K", "2K", "4K"],
         thinkingLevels: ["minimal", "medium", "high"],
+        qualityLevels: ["auto", "low", "medium", "high", "xhigh", "max"],
+        complexityLevels: protocol === "openai" ? ["low", "medium", "high"] : [],
+        capabilities: {
+          kind: protocol === "openai" ? "openai-image" : "gemini-image",
+          supportsMask: protocol === "openai",
+          supportsTransparent: protocol === "openai",
+          imageSizeMode: protocol === "openai" ? "openai" : "preset",
+        },
         apiKey: text(config.apiKey),
       });
       this.models.push(model);
@@ -261,6 +354,21 @@
         );
       }
       return true;
+    }
+
+    async loadConnectionApiKeys(connectionStore) {
+      for (const model of this.models) {
+        const connection =
+          connectionStore && connectionStore.getById(model.connectionId);
+        model.apiKey = connection ? connection.apiKey : "";
+      }
+    }
+
+    getConnection(modelId) {
+      const model = this.getById(modelId);
+      return model && root.connections
+        ? root.connections.getById(model.connectionId)
+        : null;
     }
   }
 
