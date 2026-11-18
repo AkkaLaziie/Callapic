@@ -271,19 +271,12 @@
             <div class="settings-body">
               <div class="settings-grid">
                 <label class="field field-full">
-                  <span>连接</span>
-                  <span class="input-with-button connection-row">
-                    <select id="settingConnection"></select>
-                    <button class="secondary-button compact" type="button" id="addConnectionButton">新增连接</button>
+                  <span>URL</span>
+                  <span class="combo-field">
+                    <input id="settingEndpoint" type="url" autocomplete="off" />
+                    <button class="combo-toggle" type="button" id="settingEndpointToggle" aria-label="选择 URL" aria-expanded="false">▾</button>
+                    <span class="combo-menu" id="settingEndpointMenu" hidden></span>
                   </span>
-                </label>
-                <label class="field">
-                  <span>连接名称</span>
-                  <input id="settingConnectionName" type="text" maxlength="32" />
-                </label>
-                <label class="field field-full">
-                  <span>接口地址</span>
-                  <input id="settingEndpoint" type="url" autocomplete="off" />
                 </label>
 
                 <label class="field field-full">
@@ -298,8 +291,11 @@
 
                 <label class="field">
                   <span>图像模型 ID</span>
-                  <input id="settingModelId" type="text" />
-                  <select id="settingModelSelect" aria-label="已发现的图像模型"></select>
+                  <span class="combo-field">
+                    <input id="settingModelId" type="text" autocomplete="off" />
+                    <button class="combo-toggle" type="button" id="settingModelToggle" aria-label="选择模型 ID" aria-expanded="false">▾</button>
+                    <span class="combo-menu" id="settingModelMenu" hidden></span>
+                  </span>
                 </label>
                 <label class="field">
                   <span>供应商</span>
@@ -332,7 +328,11 @@
               <div class="settings-footer">
                 <button class="danger-button" type="button" id="deleteModelButton">删除模型</button>
                 <div class="settings-footer-actions">
-                  <button class="secondary-button" type="button" id="validateSettingsButton">验证配置</button>
+                  <label class="model-theme-picker settings-theme-picker" title="模型主题色" aria-label="模型主题色">
+                    <input id="settingModelTheme" type="color" value="#9bb6ff" />
+                    <span class="model-theme-preview" id="settingModelThemePreview" aria-hidden="true"></span>
+                  </label>
+                  <button class="secondary-button" type="button" id="validateSettingsButton">测试</button>
                   <button class="primary-button" type="button" id="saveSettingsButton">保存</button>
                 </div>
               </div>
@@ -481,22 +481,45 @@
             </div>
             <div class="model-modal-row">
               <label class="field">
-                <span>连接</span>
-                <select id="newModelConnection"></select>
-              </label>
-              <label class="field">
-                <span>图像模型 ID</span>
-                <input id="newModelId" type="text" placeholder="填写模型 ID" />
-                <select id="newModelSelect" aria-label="已发现的图像模型"></select>
-              </label>
-              <label class="field">
                 <span>供应商</span>
                 <select id="newModelProtocol"></select>
               </label>
+              <label class="field">
+                <span>图像模型 ID</span>
+                <span class="combo-field">
+                  <input id="newModelId" type="text" placeholder="填写模型 ID" autocomplete="off" />
+                  <button class="combo-toggle" type="button" id="newModelToggle" aria-label="选择模型 ID" aria-expanded="false">▾</button>
+                  <span class="combo-menu" id="newModelMenu" hidden></span>
+                </span>
+              </label>
             </div>
+            <label class="field">
+              <span>URL</span>
+              <span class="combo-field">
+                <input id="newModelEndpoint" type="url" autocomplete="off" />
+                <button class="combo-toggle" type="button" id="newModelEndpointToggle" aria-label="选择 URL" aria-expanded="false">▾</button>
+                <span class="combo-menu" id="newModelEndpointMenu" hidden></span>
+              </span>
+            </label>
+            <label class="field">
+              <span>API Key</span>
+              <span class="input-with-button">
+                <input id="newModelApiKey" class="api-key-value is-masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                <button class="api-key-toggle" type="button" id="toggleNewModelApiKey" title="显示 API Key" aria-label="显示 API Key" aria-pressed="false">
+                  <svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10.5c1.8 2.6 4.1 3.9 7 3.9s5.2-1.3 7-3.9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="m7 13.1-1.2 2M12 14.4v2.3M17 13.1l1.2 2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
+                </button>
+              </span>
+            </label>
+            <label class="field" id="newModelControllerField" hidden>
+              <span>主模型</span>
+              <input id="newModelController" type="text" placeholder="gpt-6-astra" />
+            </label>
             <div class="model-modal-actions">
-              <button class="secondary-button" type="button" id="cancelModelButton">取消</button>
-              <button class="primary-button" type="button" id="createModelButton">创建</button>
+              <button class="secondary-button" type="button" id="testNewModelButton">测试</button>
+              <div class="model-modal-actions-right">
+                <button class="secondary-button" type="button" id="cancelModelButton">取消</button>
+                <button class="primary-button" type="button" id="createModelButton">创建</button>
+              </div>
             </div>
           </div>
         </section>

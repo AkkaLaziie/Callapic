@@ -246,6 +246,94 @@
     return `${endpoint.origin}${basePath}/models/${encodeURIComponent(modelId)}`;
   }
 
+  function buildModelsListUrl(settings) {
+    const endpoint = new URL(String(settings.endpoint || ""));
+    const basePath = endpoint.pathname
+      .replace(/\/+$/, "")
+      .replace(/\/interactions$/, "");
+    return `${endpoint.origin}${basePath}/models`;
+  }
+
+  async function requestModelsList(settings, timeoutMs) {
+    const bridge = root.webviewBridge;
+    const url = buildModelsListUrl(settings);
+    if (bridge && bridge.isWebView) {
+      return bridge.request(
+        "network:fetch",
+        {
+          url,
+          method: "GET",
+          headers: buildHeaders(settings),
+          timeoutMs,
+        },
+        timeoutMs + 5000,
+      );
+    }
+    const controller =
+      typeof AbortController === "function" ? new AbortController() : null;
+    let timer = null;
+    if (controller) {
+      timer = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        headers: buildHeaders(settings),
+        signal: controller ? controller.signal : undefined,
+      });
+      return {
+        ok: Boolean(response.ok),
+        status: Number(response.status) || 0,
+        statusText: String(response.statusText || ""),
+        body: await response.text(),
+      };
+    } finally {
+      if (timer != null) clearTimeout(timer);
+    }
+  }
+
+  async function listModels(settings) {
+    const resolved = applyProtocolDefaults(settings || {});
+    if (!resolved.endpoint) throw new Error("请先设置有效的 API 地址");
+    if (!resolved.apiKey && resolved.protocol === "gemini") {
+      throw new Error("请先填写 API Key");
+    }
+    const started = Date.now();
+    const timeoutMs = Math.max(10000, Number(resolved.timeoutMs) || 30000);
+    const response = await requestModelsList(resolved, timeoutMs);
+    const text = String(response.body || "");
+    if (!response.ok) {
+      throw utils.buildApiError(
+        response.status,
+        response.statusText,
+        text,
+      );
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      throw new Error("Models API 返回了无效 JSON");
+    }
+    const models = (Array.isArray(data.models) ? data.models : [])
+      .map((model) => {
+        const id = String(model.name || "")
+          .replace(/^models\//, "")
+          .trim();
+        return {
+          id,
+          displayName: model.displayName || id,
+        };
+      })
+      .filter((model) => model.id);
+    return {
+      models,
+      httpStatus: response.status,
+      status: "available",
+      ms: Date.now() - started,
+    };
+  }
+
   async function requestModel(settings, timeoutMs) {
     const bridge = root.webviewBridge;
     const url = buildModelsUrl(settings);
@@ -695,6 +783,8 @@
     buildRequestBody,
     buildHeaders,
     buildModelsUrl,
+    buildModelsListUrl,
+    listModels,
     resolveOutputMime,
     fetchInteraction,
     fetchWithRetries,

@@ -8,9 +8,10 @@
   const sessions = root.sessions;
   const presets = root.presets;
   const models = root.models;
-  const connections = root.connections;
+  const modelCatalog = root.modelCatalog;
   const gemini = root.gemini;
   const openaiResponses = root.openaiResponses;
+  const openaiImages = root.openaiImages;
   const photoshopBridge = root.photoshop;
   const assetBridge = root.assetBridge;
   const SettingsStore = root.storage.SettingsStore;
@@ -136,13 +137,16 @@
       "currentSessionLabel",
       "sessionList",
       "settingProtocol",
-      "settingConnection",
-      "settingConnectionName",
       "settingEndpoint",
+      "settingEndpointToggle",
+      "settingEndpointMenu",
       "settingApiKey",
       "toggleApiKey",
       "settingModelId",
-      "settingModelSelect",
+      "settingModelToggle",
+      "settingModelMenu",
+      "settingModelTheme",
+      "settingModelThemePreview",
       "settingControllerModel",
       "settingCustomDomains",
       "settingAssetMaxAgeDays",
@@ -158,7 +162,6 @@
       "modelGrid",
       "modelTabs",
       "addModelButton",
-      "addConnectionButton",
       "deleteModelButton",
       "modelModal",
       "newModelName",
@@ -166,8 +169,16 @@
       "newModelTheme",
       "newModelThemePreview",
       "newModelProtocol",
-      "newModelConnection",
-      "newModelSelect",
+      "newModelEndpoint",
+      "newModelEndpointToggle",
+      "newModelEndpointMenu",
+      "newModelApiKey",
+      "toggleNewModelApiKey",
+      "newModelToggle",
+      "newModelMenu",
+      "newModelControllerField",
+      "newModelController",
+      "testNewModelButton",
       "createModelButton",
       "cancelModelButton",
       "closeModelModalButton",
@@ -215,10 +226,6 @@
     dom.settingSelects = [
       dom.settingProtocol,
       dom.newModelProtocol,
-      dom.settingConnection,
-      dom.newModelConnection,
-      dom.settingModelSelect,
-      dom.newModelSelect,
       dom.settingDefaultAspect,
       dom.settingDefaultSize,
       dom.settingDefaultThinking,
@@ -249,15 +256,11 @@
     }));
   }
 
-  function connectionOptions() {
-    return connections.getAll().map((connection) => ({
-      value: connection.id,
-      label: `${connection.name} · ${connection.protocol === "openai" ? "OpenAI" : "Gemini"}`,
-    }));
-  }
-
-  function getModelConnection(model) {
-    return model ? connections.getById(model.connectionId) : null;
+  function providerForSettings(settings) {
+    if (settings?.protocol !== "openai") return gemini;
+    return String(settings.endpoint || "").includes("/images/")
+      ? openaiImages
+      : openaiResponses;
   }
 
   function getModelUiOptions(model, isOpenAI) {
@@ -294,13 +297,12 @@
     };
   }
 
-  function discoveredImageModels(connection) {
-    if (!connection) return [];
+  function discoveredImageModels(protocol, url) {
     const seen = new Set();
-    return (connection.discoveredModels || []).filter((model) => {
+    return modelCatalog.getModels(protocol, url).filter((model) => {
       if (seen.has(model.id)) return false;
       seen.add(model.id);
-      if (connection.protocol === "openai") {
+      if (protocol === "openai") {
         return (
           /^gpt-image-/i.test(model.id) ||
           /^chatgpt-image-/i.test(model.id)
@@ -313,16 +315,108 @@
     });
   }
 
-  function fillModelSelect(select, connection, selectedValue) {
-    if (!select) return;
-    const options = discoveredImageModels(connection).map((model) => ({
+  function protocolUrls(protocol, includeOpenAIDefaults) {
+    const urls = [];
+    models
+      .getAll()
+      .filter((model) => model.protocol === protocol)
+      .forEach((model) => {
+        if (model.endpoint) urls.push(model.endpoint);
+      });
+    modelCatalog.getUrls(protocol).forEach((url) => urls.push(url));
+    if (includeOpenAIDefaults && protocol === "openai") {
+      urls.unshift(
+        constants.OPENAI_RESPONSES_URL,
+        constants.OPENAI_IMAGE_URL,
+      );
+    } else {
+      const defaults = gemini.getProtocolDefaults(protocol);
+      if (defaults?.defaultEndpoint) urls.push(defaults.defaultEndpoint);
+    }
+    return Array.from(new Set(urls.filter(Boolean)));
+  }
+
+  function closeCombo(menu, toggle) {
+    if (menu) menu.hidden = true;
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+  }
+
+  function closeAllCombos(except) {
+    [
+      [dom.settingEndpointMenu, dom.settingEndpointToggle],
+      [dom.settingModelMenu, dom.settingModelToggle],
+      [dom.newModelEndpointMenu, dom.newModelEndpointToggle],
+      [dom.newModelMenu, dom.newModelToggle],
+    ].forEach(([menu, toggle]) => {
+      if (menu !== except) closeCombo(menu, toggle);
+    });
+  }
+
+  function fillComboMenu(menu, input, options) {
+    if (!menu || !input) return;
+    menu.innerHTML = "";
+    const unique = [];
+    const seen = new Set();
+    options.forEach((option) => {
+      if (!option || !option.value || seen.has(option.value)) return;
+      seen.add(option.value);
+      unique.push(option);
+    });
+    if (!unique.length) {
+      const empty = document.createElement("span");
+      empty.className = "combo-option";
+      empty.textContent = "暂无缓存，请先点击“测试”";
+      menu.appendChild(empty);
+      return;
+    }
+    unique.forEach((option) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "combo-option";
+      button.textContent = option.label || option.value;
+      button.title = option.value;
+      button.addEventListener("click", () => {
+        input.value = option.value;
+        closeCombo(menu, menu.__toggle);
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        input.focus();
+      });
+      menu.appendChild(button);
+    });
+  }
+
+  function openCombo(menu, toggle, input, options) {
+    if (!menu || !toggle || !input) return;
+    closeAllCombos(menu);
+    fillComboMenu(menu, input, options);
+    menu.__toggle = toggle;
+    menu.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+  }
+
+  function toggleCombo(menu, toggle, input, options) {
+    if (!menu) return;
+    if (!menu.hidden) closeCombo(menu, toggle);
+    else openCombo(menu, toggle, input, options);
+  }
+
+  function modelComboOptions(protocol, url) {
+    return discoveredImageModels(protocol, url).map((model) => ({
       value: model.id,
       label: model.displayName || model.id,
     }));
-    if (!options.length) {
-      options.push({ value: "", label: "测试连接后选择模型" });
-    }
-    fillSelect(select, options, selectedValue || options[0].value);
+  }
+
+  function urlComboOptions(protocol, includeOpenAIDefaults) {
+    return protocolUrls(protocol, includeOpenAIDefaults).map((url) => {
+      if (protocol === "openai" && url === constants.OPENAI_RESPONSES_URL) {
+        return { value: url, label: `Responses API · ${url}` };
+      }
+      if (protocol === "openai" && url === constants.OPENAI_IMAGE_URL) {
+        return { value: url, label: `Images API · ${url}` };
+      }
+      return { value: url, label: url };
+    });
   }
 
   function setSelectValue(select, value) {
@@ -1265,31 +1359,30 @@
   function renderSettingsForm() {
     const model = models.getSettingsActive();
     if (!model) return;
-    const connection = getModelConnection(model);
-    fillSelect(
-      dom.settingConnection,
-      connectionOptions(),
-      connection ? connection.id : "",
-    );
-    const protocolId = connection?.protocol || model.protocol || "gemini";
+    const protocolId = model.protocol || "gemini";
     const uiOptions = getModelUiOptions(model, protocolId === "openai");
     setSelectValue(dom.settingProtocol, protocolId);
-    dom.settingConnectionName.value = connection?.name || "";
-    dom.settingEndpoint.value = connection?.endpoint || model.endpoint || "";
-    dom.settingApiKey.value = connection?.apiKey || model.apiKey || "";
+    dom.settingEndpoint.value = model.endpoint || "";
+    dom.settingApiKey.value = model.apiKey || "";
     const protocol = gemini.getProtocolDefaults(protocolId);
     dom.settingApiKey.placeholder =
       protocol.apiKeyPlaceholder || "填写 API Key";
     dom.settingModelId.value = model.modelId || "";
-    fillModelSelect(dom.settingModelSelect, connection, model.modelId);
     dom.settingControllerModel.value =
       model.controllerModel || constants.OPENAI_CONTROLLER_MODEL;
+    dom.settingModelTheme.value = model.theme || "#9bb6ff";
+    dom.settingModelThemePreview.style.background =
+      model.theme || "#9bb6ff";
     dom.settingDefaultSizeLabel.textContent =
       protocolId === "openai" ? "默认输出尺寸" : "默认图片大小";
     dom.settingDefaultThinkingLabel.textContent =
       protocolId === "openai" ? "默认质量" : "默认思考等级";
     const controllerRow = dom.settingControllerModel?.closest(".field");
-    if (controllerRow) controllerRow.hidden = protocolId !== "openai";
+    if (controllerRow) {
+      controllerRow.hidden =
+        protocolId !== "openai" ||
+        !String(model.endpoint || "").includes("/responses");
+    }
 
     const sizeOptions = constants.IMAGE_SIZES.filter((option) =>
       uiOptions.sizes.includes(option.value),
@@ -1346,10 +1439,53 @@
 
   function applyModelConstraints(model, options) {
     const resetDefaults = Boolean(options && options.resetDefaults);
-    const connection = getModelConnection(model);
-    const protocolId = connection?.protocol || model.protocol || "gemini";
+    const protocolId = model.protocol || "gemini";
     const isOpenAI = protocolId === "openai";
     const uiOptions = getModelUiOptions(model, isOpenAI);
+    const defaults = uiOptions.defaults;
+    if (resetDefaults) {
+      state.settings.aspectRatio = defaults.aspectRatio || "auto";
+      state.settings.imageSize =
+        defaults.imageSize || (isOpenAI ? "auto" : "1K");
+      state.settings.thinkingLevel =
+        defaults.thinkingLevel || "minimal";
+      state.settings.thinkingSummaries =
+        defaults.thinkingSummaries || "none";
+      state.settings.quality = defaults.quality || "auto";
+      state.settings.complexity = defaults.complexity || "high";
+      state.settings.background = defaults.background || "auto";
+      state.settings.outputFormat = defaults.outputFormat || "png";
+      state.settings.customOutputSize = defaults.customOutputSize || "";
+      state.settings.outputCompression =
+        defaults.outputCompression || "";
+      setAspectRatio(state.settings.aspectRatio);
+      setSegmentValue(
+        dom.thinkingSummariesGroup,
+        state.settings.thinkingSummaries,
+      );
+      dom.customOutputSizeInput.value =
+        state.settings.customOutputSize;
+      setSelectValue(
+        dom.backgroundSelect,
+        state.settings.background,
+      );
+      setSelectValue(
+        dom.outputFormatSelect,
+        state.settings.outputFormat,
+      );
+      dom.outputCompressionInput.value =
+        state.settings.outputCompression;
+      dom.seedInput.value = defaults.seed || "";
+      dom.maxOutputTokensInput.value =
+        defaults.maxOutputTokens || "";
+      dom.googleSearchToggle.checked = Boolean(
+        defaults.googleSearch,
+      );
+      state.settings.seed = defaults.seed || "";
+      state.settings.maxOutputTokens =
+        defaults.maxOutputTokens || "";
+      state.settings.googleSearch = Boolean(defaults.googleSearch);
+    }
     const sizes = uiOptions.sizes;
     const levels = isOpenAI
       ? uiOptions.qualityLevels
@@ -1441,9 +1577,57 @@
     setSegmentValue(dom.complexityGroup, state.settings.complexity);
   }
 
+  function captureModelGenerationDefaults() {
+    const model = models.getActive();
+    if (!model) return null;
+    const protocol = model.protocol || "gemini";
+    const isOpenAI = protocol === "openai";
+    return {
+      aspectRatio: state.settings.aspectRatio || "auto",
+      imageSize: getSegmentValue(
+        dom.imageSizeGroup,
+        state.settings.imageSize || "auto",
+      ),
+      thinkingLevel: isOpenAI
+        ? "minimal"
+        : getSegmentValue(
+            dom.thinkingLevelGroup,
+            state.settings.thinkingLevel || "minimal",
+          ),
+      quality: isOpenAI
+        ? getSegmentValue(
+            dom.thinkingLevelGroup,
+            state.settings.quality || "auto",
+          )
+        : "auto",
+      complexity: getSegmentValue(
+        dom.complexityGroup,
+        state.settings.complexity || "high",
+      ),
+      thinkingSummaries: getSegmentValue(
+        dom.thinkingSummariesGroup,
+        state.settings.thinkingSummaries || "none",
+      ),
+      customOutputSize: dom.customOutputSizeInput.value.trim(),
+      background: dom.backgroundSelect.value || "auto",
+      outputFormat: dom.outputFormatSelect.value || "png",
+      outputCompression: dom.outputCompressionInput.value.trim(),
+      seed: dom.seedInput.value.trim(),
+      maxOutputTokens: dom.maxOutputTokensInput.value.trim(),
+      googleSearch: dom.googleSearchToggle.checked,
+    };
+  }
+
   function selectModel(modelId, options) {
     const model = models.getById(modelId);
     if (!model) return;
+    const previous = models.getActive();
+    if (previous && previous.id !== model.id) {
+      const savedDefaults = captureModelGenerationDefaults();
+      if (savedDefaults) {
+        models.update(previous.id, { defaults: savedDefaults });
+      }
+    }
     models.setActive(model.id);
     renderModelCards();
     applyModelConstraints(model, options);
@@ -1479,21 +1663,19 @@
     dom.autoPlaceToggle.checked = settings.autoPlace !== false;
     renderModelCards();
     const active = models.getActive();
-    if (active) applyModelConstraints(active, { resetDefaults: false });
+    if (active) applyModelConstraints(active, { resetDefaults: true });
   }
 
   function readGenerationSettings() {
     const model = models.getActive();
-    const connection = getModelConnection(model);
-    const protocolId = connection?.protocol || model?.protocol || "gemini";
+    const protocolId = model?.protocol || "gemini";
     return Object.assign({}, state.settings, {
       model: model ? model.modelId : "",
       modelRecordId: model ? model.id : "",
       controllerModel: model ? model.controllerModel : "",
-      connectionId: connection ? connection.id : "",
-      endpoint: connection ? connection.endpoint : model?.endpoint || "",
+      endpoint: model?.endpoint || "",
       protocol: protocolId,
-      apiKey: connection ? connection.apiKey : model?.apiKey || "",
+      apiKey: model?.apiKey || "",
       aspectRatio:
         state.settings.aspectRatio ||
         constants.DEFAULT_SETTINGS.aspectRatio,
@@ -1539,12 +1721,12 @@
 
   function readSettingsForm() {
     const protocol = dom.settingProtocol.value || "gemini";
+    const model = models.getSettingsActive();
     return {
-      connectionId: dom.settingConnection.value || "",
-      connectionName: dom.settingConnectionName.value.trim(),
       protocol,
       endpoint: dom.settingEndpoint.value.trim(),
       apiKey: dom.settingApiKey.value.trim(),
+      theme: dom.settingModelTheme.value,
       modelId: dom.settingModelId.value.trim(),
       controllerModel:
         protocol === "openai"
@@ -1562,11 +1744,15 @@
           protocol === "openai"
             ? dom.settingDefaultThinking.value
             : "auto",
-        complexity: state.settings.complexity || "high",
-        customOutputSize: state.settings.customOutputSize || "",
-        background: state.settings.background || "auto",
-        outputFormat: state.settings.outputFormat || "png",
-        outputCompression: state.settings.outputCompression || "",
+        complexity: model?.defaults?.complexity || "high",
+        customOutputSize: model?.defaults?.customOutputSize || "",
+        background: model?.defaults?.background || "auto",
+        outputFormat: model?.defaults?.outputFormat || "png",
+        outputCompression:
+          model?.defaults?.outputCompression || "",
+        seed: model?.defaults?.seed || "",
+        maxOutputTokens: model?.defaults?.maxOutputTokens || "",
+        googleSearch: Boolean(model?.defaults?.googleSearch),
         thinkingSummaries: dom.settingDefaultSummary.value,
       },
     };
@@ -1971,15 +2157,20 @@
     if (!fileIds.length || !session?.turns?.length) return;
     const lastSnapshot =
       session.turns[session.turns.length - 1].settingsSnapshot || {};
-    const connection =
-      connections.getById(lastSnapshot.connectionId) ||
-      connections.getDefaultForProtocol("openai");
-    if (!connection?.apiKey || connection.protocol !== "openai") return;
+    const sourceModel = models.getById(lastSnapshot.modelRecordId);
+    const apiKey = sourceModel?.apiKey || "";
+    if (
+      lastSnapshot.protocol !== "openai" ||
+      !apiKey ||
+      !lastSnapshot.endpoint
+    ) {
+      return;
+    }
     photoshopBridge
       .deleteOpenAIFiles(
         {
-          endpoint: connection.endpoint,
-          apiKey: connection.apiKey,
+          endpoint: lastSnapshot.endpoint,
+          apiKey,
         },
         fileIds,
       )
@@ -2618,7 +2809,7 @@
         added = await photoshopBridge.pickLocalImages();
       } else if (
         kind === "selection" &&
-        getModelConnection(models.getActive())?.protocol === "openai" &&
+        models.getActive()?.protocol === "openai" &&
         ["inpaint", "remove"].includes(state.mode) &&
         typeof photoshopBridge.prepareLocalEdit === "function"
       ) {
@@ -2867,7 +3058,6 @@
       "model",
       "modelRecordId",
       "controllerModel",
-      "connectionId",
       "endpoint",
       "protocol",
       "apiKey",
@@ -2909,15 +3099,10 @@
     }
 
     try {
-      const adapter =
-        settingsForRequest.protocol === "openai"
-          ? openaiResponses
-          : gemini;
+      const adapter = providerForSettings(settingsForRequest);
       adapter.validateSettings?.(settingsForRequest);
       if (settingsForRequest.protocol === "openai") {
-        const outputSize = openaiResponses.resolveOutputSize(
-          settingsForRequest,
-        );
+        const outputSize = adapter.resolveOutputSize(settingsForRequest);
         if (
           settingsForRequest.model.includes("2.5") &&
           /^\d+x\d+$/.test(outputSize)
@@ -2954,7 +3139,8 @@
     const previousCompatible =
       !previousInteractionId ||
       (lastSnapshot.modelRecordId === settingsForRequest.modelRecordId &&
-        lastSnapshot.connectionId === settingsForRequest.connectionId);
+        lastSnapshot.protocol === settingsForRequest.protocol &&
+        lastSnapshot.endpoint === settingsForRequest.endpoint);
     const previousResponseId = previousCompatible
       ? previousInteractionId
       : "";
@@ -3058,7 +3244,8 @@
         model: settingsForRequest.model,
         modelRecordId: settingsForRequest.modelRecordId,
         controllerModel: settingsForRequest.controllerModel,
-        connectionId: settingsForRequest.connectionId,
+        protocol: settingsForRequest.protocol,
+        endpoint: settingsForRequest.endpoint,
         aspectRatio: settingsForRequest.aspectRatio,
         imageSize: settingsForRequest.imageSize,
         customOutputSize: settingsForRequest.customOutputSize,
@@ -3144,8 +3331,7 @@
       if (!settings.modelId) {
         throw new Error("模型 ID 不能为空");
       }
-      const adapter =
-        settings.protocol === "openai" ? openaiResponses : gemini;
+      const adapter = providerForSettings(settings);
       adapter.validateSettings(
         Object.assign({}, settings, { model: settings.modelId }),
       );
@@ -3156,23 +3342,15 @@
     try {
       const model = models.getSettingsActive();
       if (!model) throw new Error("未找到当前设置模型");
-      const connection = connections.getById(settings.connectionId);
-      if (!connection) throw new Error("请选择有效连接");
-      connections.update(connection.id, {
-        name: settings.connectionName || connection.name,
-        protocol: settings.protocol,
-        endpoint: settings.endpoint,
-      });
-      await connections.saveApiKey(connection.id, settings.apiKey);
       models.update(model.id, {
-        connectionId: connection.id,
         protocol: settings.protocol,
         endpoint: settings.endpoint,
         modelId: settings.modelId,
         controllerModel: settings.controllerModel,
+        theme: settings.theme,
         defaults: settings.defaults,
       });
-      model.apiKey = settings.apiKey;
+      await models.saveApiKey(model.id, settings.apiKey);
       renderSettingsForm();
       if (models.getActive()?.id === model.id) {
         applySettingsToGenerate();
@@ -3182,7 +3360,6 @@
       await logger.info("API 设置已保存", {
         protocol: settings.protocol,
         endpoint: settings.endpoint,
-        connection: settings.connectionName,
         model: settings.modelId,
         modelName: model.name,
       });
@@ -3238,62 +3415,46 @@
     }
   }
 
+  async function runConnectionTest(settings, button) {
+    if (!settings.endpoint) throw new Error("请先填写 URL");
+    if (!settings.apiKey) throw new Error("请先填写 API Key");
+    const adapter = providerForSettings(settings);
+    const result = await adapter.listModels(
+      Object.assign({}, state.settings, settings, {
+        model: settings.modelId || "",
+        controllerModel: settings.controllerModel || "",
+      }),
+    );
+    const discovered = result.models || [];
+    modelCatalog.remember({
+      protocol: settings.protocol,
+      url: settings.endpoint,
+      models: discovered,
+      testedAt: Date.now(),
+    });
+    return Object.assign({}, result, { models: discovered });
+  }
+
   async function handleValidateSettings() {
-    let settings;
-    try {
-      settings = Object.assign({}, state.settings, readSettingsForm());
-      if (!settings.modelId) {
-        throw new Error("模型 ID 不能为空");
-      }
-      const adapter =
-        settings.protocol === "openai" ? openaiResponses : gemini;
-      adapter.validateSettings(
-        Object.assign({}, settings, { model: settings.modelId }),
-      );
-    } catch (error) {
-      showToast(utils.normalizeError(error), "error");
-      return;
-    }
+    const settings = Object.assign({}, state.settings, readSettingsForm());
     const button = dom.validateSettingsButton;
     const label = button.textContent;
     button.disabled = true;
     button.textContent = "测试中…";
     try {
-      const adapter =
-        settings.protocol === "openai" ? openaiResponses : gemini;
-      const result = await adapter.testConnection(
-        Object.assign({}, settings, {
-          model: settings.modelId,
-          controllerModel: settings.controllerModel,
-        }),
-      );
-      if (settings.connectionId) {
-        const discovered =
-          result.models ||
-          (result.model ? [result.model] : []);
-        connections.setDiscoveredModels(
-          settings.connectionId,
-          discovered,
-        );
-        fillModelSelect(
-          dom.settingModelSelect,
-          connections.getById(settings.connectionId),
-          settings.modelId,
-        );
-        fillModelSelect(
-          dom.newModelSelect,
-          connections.getById(settings.connectionId),
-          "",
-        );
-      }
+      const result = await runConnectionTest(settings, button);
       await logger.info("模型配置验证成功", {
         api: settings.protocol === "openai" ? "responses.models" : "models.get",
-        model: settings.modelId,
+        url: settings.endpoint,
+        modelCount: result.models.length,
         status: result.status,
         httpStatus: result.httpStatus,
         ms: result.ms,
       });
-      showToast(`测试成功（HTTP ${result.httpStatus}）`, "success");
+      showToast(
+        `测试成功，返回 ${result.models.length} 个模型`,
+        "success",
+      );
     } catch (error) {
       await logger.error("配置测试请求失败", {
         message: utils.normalizeError(error),
@@ -3307,33 +3468,96 @@
 
   function openModelModal() {
     if (!dom.modelModal) return;
+    const current = models.getSettingsActive();
+    const theme = current?.theme || "#9bb6ff";
     dom.newModelName.value = "";
     dom.newModelId.value = "";
-    dom.newModelTheme.value = "#9bb6ff";
-    dom.newModelThemePreview.style.background = "#9bb6ff";
-    const defaultConnection =
-      connections.getDefaultForProtocol("openai") ||
-      connections.getAll()[0];
+    dom.newModelTheme.value = theme;
+    dom.newModelThemePreview.style.background = theme;
     fillSelect(
-      dom.newModelConnection,
-      connectionOptions(),
-      defaultConnection ? defaultConnection.id : "",
-    );
-    setSelectValue(
       dom.newModelProtocol,
-      defaultConnection?.protocol || "openai",
+      protocolOptions(),
+      current?.protocol || "gemini",
     );
-    dom.newModelProtocol.disabled = true;
-    fillModelSelect(dom.newModelSelect, defaultConnection, "");
+    dom.newModelEndpoint.value = current?.endpoint || "";
+    dom.newModelApiKey.value = current?.apiKey || "";
+    dom.newModelApiKey.classList.add("is-masked");
+    updateApiKeyToggle(dom.newModelApiKey, dom.toggleNewModelApiKey);
+    dom.newModelController.value =
+      current?.controllerModel || constants.OPENAI_CONTROLLER_MODEL;
+    applyNewModelProtocolDefaults();
     dom.modelModal.hidden = false;
     dom.newModelName.focus();
   }
 
-  function applyNewModelConnectionDefaults() {
-    const connection = connections.getById(dom.newModelConnection.value);
-    if (!connection) return;
-    setSelectValue(dom.newModelProtocol, connection.protocol);
-    fillModelSelect(dom.newModelSelect, connection, "");
+  function syncControllerVisibility(protocol, endpoint, field) {
+    if (!field) return;
+    field.hidden =
+      protocol !== "openai" ||
+      !String(endpoint || "").includes("/responses");
+  }
+
+  function applyNewModelProtocolDefaults() {
+    const protocolId = dom.newModelProtocol.value || "gemini";
+    const protocol = gemini.getProtocolDefaults(protocolId);
+    const current = models.getSettingsActive();
+    const knownEndpoints = protocolUrls(protocolId, true);
+    if (
+      !dom.newModelEndpoint.value.trim() ||
+      !knownEndpoints.includes(dom.newModelEndpoint.value.trim())
+    ) {
+      dom.newModelEndpoint.value =
+        protocolId === "openai"
+          ? constants.OPENAI_RESPONSES_URL
+          : protocol.defaultEndpoint || "";
+    }
+    dom.newModelApiKey.placeholder =
+      protocol.apiKeyPlaceholder || "填写 API Key";
+    if (protocolId === "openai" && !dom.newModelController.value) {
+      dom.newModelController.value =
+        current?.controllerModel || constants.OPENAI_CONTROLLER_MODEL;
+    }
+    syncControllerVisibility(
+      protocolId,
+      dom.newModelEndpoint.value,
+      dom.newModelControllerField,
+    );
+  }
+
+  function handleNewModelEndpointChange() {
+    syncControllerVisibility(
+      dom.newModelProtocol.value,
+      dom.newModelEndpoint.value,
+      dom.newModelControllerField,
+    );
+  }
+
+  async function handleNewModelTest() {
+    const button = dom.testNewModelButton;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "测试中…";
+    try {
+      const result = await runConnectionTest(
+        {
+          protocol: dom.newModelProtocol.value || "gemini",
+          endpoint: dom.newModelEndpoint.value.trim(),
+          apiKey: dom.newModelApiKey.value,
+          modelId: dom.newModelId.value.trim(),
+          controllerModel: dom.newModelController.value.trim(),
+        },
+        button,
+      );
+      showToast(
+        `测试成功，返回 ${result.models.length} 个模型`,
+        "success",
+      );
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
   }
 
   function closeModelModal() {
@@ -3343,7 +3567,9 @@
   async function createModelFromModal() {
     const name = dom.newModelName.value.trim();
     const modelId = dom.newModelId.value.trim();
-    const connection = connections.getById(dom.newModelConnection.value);
+    const protocol = dom.newModelProtocol.value || "gemini";
+    const endpoint = dom.newModelEndpoint.value.trim();
+    const apiKey = dom.newModelApiKey.value;
     if (!name) {
       showToast("请填写模型名称", "error");
       dom.newModelName.focus();
@@ -3354,31 +3580,36 @@
       dom.newModelId.focus();
       return;
     }
-    if (!connection) {
-      showToast("请选择连接", "error");
-      dom.newModelConnection.focus();
+    if (!endpoint) {
+      showToast("请填写 URL", "error");
+      dom.newModelEndpoint.focus();
       return;
     }
     const model = models.add({
       name,
       modelId,
       theme: dom.newModelTheme.value,
-      protocol: connection.protocol,
-      connectionId: connection.id,
-      endpoint: connection.endpoint,
-      apiKey: connection.apiKey,
+      protocol,
+      endpoint,
+      apiKey,
+      controllerModel:
+        protocol === "openai" && endpoint.includes("/responses")
+          ? dom.newModelController.value.trim() ||
+            constants.OPENAI_CONTROLLER_MODEL
+          : "",
     });
     if (!model) {
       showToast("新增模型失败", "error");
       return;
     }
+    await models.saveApiKey(model.id, apiKey);
     closeModelModal();
     renderSettingsForm();
     renderModelCards();
     await logger.info(`已新增模型：${model.name}`, {
       modelId: model.modelId,
       protocol: model.protocol,
-      connectionId: model.connectionId,
+      endpoint: model.endpoint,
     });
     showToast(`已新增模型「${model.name}」`, "success");
   }
@@ -3462,53 +3693,44 @@
     }
   }
 
-  function handleSettingConnectionChange() {
-    const connection = connections.getById(dom.settingConnection.value);
-    if (!connection) return;
-    dom.settingConnectionName.value = connection.name;
-    setSelectValue(dom.settingProtocol, connection.protocol);
-    dom.settingEndpoint.value = connection.endpoint;
-    dom.settingApiKey.value = connection.apiKey || "";
-    const protocol = gemini.getProtocolDefaults(connection.protocol);
+  function handleSettingProtocolChange() {
+    const protocolId = dom.settingProtocol.value || "gemini";
+    const protocol = gemini.getProtocolDefaults(protocolId);
+    const knownEndpoints = protocolUrls(protocolId, true);
+    if (
+      !dom.settingEndpoint.value.trim() ||
+      !knownEndpoints.includes(dom.settingEndpoint.value.trim())
+    ) {
+      dom.settingEndpoint.value =
+        protocolId === "openai"
+          ? constants.OPENAI_RESPONSES_URL
+          : protocol.defaultEndpoint || "";
+    }
     dom.settingApiKey.placeholder =
       protocol.apiKeyPlaceholder || "填写 API Key";
-    fillModelSelect(
-      dom.settingModelSelect,
-      connection,
-      models.getSettingsActive()?.modelId || "",
+    syncControllerVisibility(
+      protocolId,
+      dom.settingEndpoint.value,
+      dom.settingControllerModel.closest(".field"),
     );
-    const controllerRow = dom.settingControllerModel?.closest(".field");
-    if (controllerRow) controllerRow.hidden = connection.protocol !== "openai";
   }
 
-  function handleAddConnection() {
-    const connection = connections.add({
-      name: `OpenAI ${connections.getAll().length + 1}`,
-      protocol: "openai",
-    });
-    fillSelect(dom.settingConnection, connectionOptions(), connection.id);
-    handleSettingConnectionChange();
-    showToast("已新增连接，请填写地址与 API Key", "success");
+  function handleSettingEndpointChange() {
+    syncControllerVisibility(
+      dom.settingProtocol.value,
+      dom.settingEndpoint.value,
+      dom.settingControllerModel.closest(".field"),
+    );
   }
 
-  function handleSettingModelSelect() {
-    const value = dom.settingModelSelect.value;
-    if (value) dom.settingModelId.value = value;
-  }
-
-  function handleNewModelConnectionChange() {
-    applyNewModelConnectionDefaults();
-  }
-
-  function handleNewModelSelect() {
-    const id = dom.newModelSelect.value;
+  function handleNewModelIdChange() {
+    const id = dom.newModelId.value.trim();
     if (!id) return;
-    dom.newModelId.value = id;
     if (!dom.newModelName.value.trim()) {
-      const connection = connections.getById(dom.newModelConnection.value);
-      const candidate = discoveredImageModels(connection).find(
-        (model) => model.id === id,
-      );
+      const candidate = discoveredImageModels(
+        dom.newModelProtocol.value,
+        dom.newModelEndpoint.value.trim(),
+      ).find((model) => model.id === id);
       dom.newModelName.value = candidate?.displayName || id;
     }
   }
@@ -3620,8 +3842,7 @@
       const button = event.target.closest("[data-value]");
       if (button) {
         setSegmentValue(dom.thinkingLevelGroup, button.dataset.value);
-        const connection = getModelConnection(models.getActive());
-        if (connection?.protocol === "openai") {
+        if (models.getActive()?.protocol === "openai") {
           state.settings.quality = button.dataset.value;
         } else {
           state.settings.thinkingLevel = button.dataset.value;
@@ -3735,22 +3956,73 @@
     );
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
     bindApiKeyToggle(dom.settingApiKey, dom.toggleApiKey);
-    dom.settingConnection.addEventListener(
+    bindApiKeyToggle(dom.newModelApiKey, dom.toggleNewModelApiKey);
+    dom.settingProtocol.addEventListener(
       "change",
-      handleSettingConnectionChange,
+      handleSettingProtocolChange,
     );
-    dom.settingModelSelect.addEventListener(
+    dom.settingEndpoint.addEventListener(
       "change",
-      handleSettingModelSelect,
+      handleSettingEndpointChange,
     );
-    dom.addConnectionButton.addEventListener("click", handleAddConnection);
+    dom.settingEndpointToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCombo(
+        dom.settingEndpointMenu,
+        dom.settingEndpointToggle,
+        dom.settingEndpoint,
+        urlComboOptions(dom.settingProtocol.value, true),
+      );
+    });
+    dom.settingModelToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCombo(
+        dom.settingModelMenu,
+        dom.settingModelToggle,
+        dom.settingModelId,
+        modelComboOptions(
+          dom.settingProtocol.value,
+          dom.settingEndpoint.value.trim(),
+        ),
+      );
+    });
+    dom.settingModelTheme.addEventListener("input", () => {
+      dom.settingModelThemePreview.style.background =
+        dom.settingModelTheme.value;
+    });
     dom.addModelButton.addEventListener("click", openModelModal);
     dom.deleteModelButton.addEventListener("click", deleteActiveModel);
-    dom.newModelConnection.addEventListener(
+    dom.newModelProtocol.addEventListener(
       "change",
-      handleNewModelConnectionChange,
+      applyNewModelProtocolDefaults,
     );
-    dom.newModelSelect.addEventListener("change", handleNewModelSelect);
+    dom.newModelEndpoint.addEventListener(
+      "change",
+      handleNewModelEndpointChange,
+    );
+    dom.newModelEndpointToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCombo(
+        dom.newModelEndpointMenu,
+        dom.newModelEndpointToggle,
+        dom.newModelEndpoint,
+        urlComboOptions(dom.newModelProtocol.value, true),
+      );
+    });
+    dom.newModelToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCombo(
+        dom.newModelMenu,
+        dom.newModelToggle,
+        dom.newModelId,
+        modelComboOptions(
+          dom.newModelProtocol.value,
+          dom.newModelEndpoint.value.trim(),
+        ),
+      );
+    });
+    dom.newModelId.addEventListener("change", handleNewModelIdChange);
+    dom.testNewModelButton.addEventListener("click", handleNewModelTest);
     dom.newModelTheme.addEventListener("input", () => {
       dom.newModelThemePreview.style.background = dom.newModelTheme.value;
     });
@@ -3862,6 +4134,7 @@
     document.addEventListener("pointerup", handlePointerUp);
     document.addEventListener("pointerdown", (event) => {
       if (!event.target.closest(".custom-select")) closeAllCustomSelects();
+      if (!event.target.closest(".combo-field")) closeAllCombos();
     });
     window.addEventListener("resize", () => {
       updateSourceGridLayout();
@@ -3879,8 +4152,6 @@
     }
     fillSelect(dom.settingProtocol, protocolOptions(), "gemini");
     fillSelect(dom.newModelProtocol, protocolOptions(), "gemini");
-    fillSelect(dom.settingConnection, connectionOptions(), "");
-    fillSelect(dom.newModelConnection, connectionOptions(), "");
     fillSelect(dom.settingDefaultAspect, constants.ASPECT_RATIOS, "auto");
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
     fillSelect(dom.backgroundSelect, constants.BACKGROUNDS, "auto");
@@ -3936,8 +4207,6 @@
       models.persist();
     }
     await models.loadApiKeys(legacyApiKey);
-    await connections.loadApiKeys();
-    await connections.migrateFromModels(models.getAll());
     const migration = await sessions.migrateImages((dataUrl, options) =>
       assetBridge.importDataUrl(dataUrl, options),
     );

@@ -172,4 +172,35 @@ assert.equal(validation.httpStatus, 200);
 assert.equal(validation.status, "available");
 assert.equal(validation.model, "models/gemini-nano-banana-2.1");
 
+modelRequest = null;
+sandbox.fetch = async (url, options) => {
+  modelRequest = { url, options };
+  return {
+    ok: true,
+    status: 200,
+    statusText: "OK",
+    text: async () =>
+      JSON.stringify({
+        models: [
+          {
+            name: "models/gemini-3.1-flash-image",
+            displayName: "Gemini 3.1 Flash Image",
+          },
+        ],
+      }),
+  };
+};
+const listed = await gemini.listModels({
+  protocol: "gemini",
+  endpoint:
+    "https://generativelanguage.googleapis.com/v1beta/interactions",
+  apiKey: "test-key",
+  timeoutMs: 30000,
+});
+assert.equal(
+  modelRequest.url,
+  "https://generativelanguage.googleapis.com/v1beta/models",
+);
+assert.equal(listed.models[0].id, "gemini-3.1-flash-image");
+
 console.log("Gemini thought parsing and request tests passed.");

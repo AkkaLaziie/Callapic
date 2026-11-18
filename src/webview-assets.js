@@ -5,6 +5,7 @@
   const bridge = root.webviewBridge;
   const gemini = root.gemini;
   const openaiResponses = root.openaiResponses;
+  const openaiImages = root.openaiImages;
   const utils = root.utils;
 
   const localAssets = new Map();
@@ -37,8 +38,15 @@
       return bridgeCall("asset:generate", params, timeoutMs + 120000);
     }
     const options = params || {};
+    const isImages =
+      options.settings?.protocol === "openai" &&
+      String(options.settings?.endpoint || "").includes("/images/");
     const provider =
-      options.settings?.protocol === "openai" ? openaiResponses : gemini;
+      options.settings?.protocol === "openai"
+        ? isImages
+          ? openaiImages
+          : openaiResponses
+        : gemini;
     if (!provider) throw new Error("模型供应商适配器不可用");
     const result = await provider.generate(options);
     const dimensions = await utils.getImageDimensions(

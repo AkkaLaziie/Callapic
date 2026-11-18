@@ -33,6 +33,9 @@
       background: text(defaults.background) || "auto",
       outputFormat: text(defaults.outputFormat) || "png",
       outputCompression: text(defaults.outputCompression),
+      seed: text(defaults.seed),
+      maxOutputTokens: text(defaults.maxOutputTokens),
+      googleSearch: Boolean(defaults.googleSearch),
     };
   }
 
@@ -49,7 +52,6 @@
         ? text(model.theme)
         : "#9bb6ff",
       protocol,
-      connectionId: text(model.connectionId),
       endpoint: text(model.endpoint) || protocolDefaultEndpoint(protocol),
       modelId: text(model.modelId),
       controllerModel:
@@ -81,11 +83,8 @@
       placeholder: Boolean(model.placeholder),
       builtin: Boolean(model.builtin),
       apiKey: text(model.apiKey),
+      legacyConnectionId: text(model.connectionId),
     };
-  }
-
-  function defaultConnectionId(protocol) {
-    return protocol === "openai" ? "openai-default" : "gemini-default";
   }
 
   function upgradeBuiltInModels(models) {
@@ -95,7 +94,6 @@
       gpt.name = "GPT-Image-2.5";
       gpt.icon = "GPT 2.5";
       gpt.protocol = "openai";
-      gpt.connectionId = gpt.connectionId || "openai-default";
       gpt.endpoint = "https://api.openai.com/v1/responses";
       gpt.modelId = "gpt-image-2.5-sunburst";
       gpt.controllerModel =
@@ -115,11 +113,6 @@
         );
       }
     }
-    list.forEach((model) => {
-      if (!model.connectionId) {
-        model.connectionId = defaultConnectionId(model.protocol);
-      }
-    });
     return list;
   }
 
@@ -197,6 +190,7 @@
             models: this.models.map((model) => {
               const copy = Object.assign({}, model);
               delete copy.apiKey;
+              delete copy.legacyConnectionId;
               return copy;
             }),
           }),
@@ -273,8 +267,6 @@
         icon: name.slice(0, 6),
         theme,
         protocol,
-        connectionId:
-          text(config.connectionId) || defaultConnectionId(protocol),
         endpoint:
           text(config.endpoint) || protocolDefaultEndpoint(protocol),
         modelId,
@@ -294,6 +286,9 @@
           background: "auto",
           outputFormat: "png",
           outputCompression: "",
+          seed: "",
+          maxOutputTokens: "",
+          googleSearch: false,
         },
         sizes:
           protocol === "gemini"
@@ -332,6 +327,24 @@
     }
 
     async loadApiKeys(legacyKey) {
+      let migrated = false;
+      let legacyConnections = [];
+      const usedLegacyConnections = new Set();
+      try {
+        legacyConnections = utils.parseJson(
+          root.storage.local.getItem(constants.STORAGE_KEYS.connections) ||
+            "[]",
+          [],
+        );
+        if (!Array.isArray(legacyConnections)) {
+          legacyConnections =
+            legacyConnections && Array.isArray(legacyConnections.connections)
+              ? legacyConnections.connections
+              : [];
+        }
+      } catch (error) {
+        legacyConnections = [];
+      }
       for (const model of this.models) {
         let key = "";
         try {
@@ -345,7 +358,42 @@
           key = legacyKey;
           await this.saveApiKey(model.id, key);
         }
+        if (model.legacyConnectionId) {
+          usedLegacyConnections.add(model.legacyConnectionId);
+        }
+        if (!key && model.legacyConnectionId) {
+          const legacyConnection = legacyConnections.find(
+            (connection) => connection.id === model.legacyConnectionId,
+          );
+          if (legacyConnection) {
+            model.protocol =
+              legacyConnection.protocol === "openai" ? "openai" : "gemini";
+            model.endpoint =
+              text(legacyConnection.endpoint) || model.endpoint;
+            try {
+              key =
+                (await storage.secureGet(
+                  constants.STORAGE_KEYS.connectionApiKeyPrefix +
+                    model.legacyConnectionId,
+                )) || "";
+            } catch (error) {
+              key = "";
+            }
+            if (key) await this.saveApiKey(model.id, key);
+          }
+          delete model.legacyConnectionId;
+          migrated = true;
+        }
         model.apiKey = key || "";
+      }
+      if (migrated) {
+        for (const connectionId of usedLegacyConnections) {
+          await storage.secureRemove(
+            constants.STORAGE_KEYS.connectionApiKeyPrefix + connectionId,
+          );
+        }
+        storage.local.removeItem(constants.STORAGE_KEYS.connections);
+        this.persist();
       }
     }
 
@@ -364,21 +412,6 @@
         );
       }
       return true;
-    }
-
-    async loadConnectionApiKeys(connectionStore) {
-      for (const model of this.models) {
-        const connection =
-          connectionStore && connectionStore.getById(model.connectionId);
-        model.apiKey = connection ? connection.apiKey : "";
-      }
-    }
-
-    getConnection(modelId) {
-      const model = this.getById(modelId);
-      return model && root.connections
-        ? root.connections.getById(model.connectionId)
-        : null;
     }
   }
 

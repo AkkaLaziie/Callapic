@@ -7,6 +7,7 @@
   const logger = root.logger;
   const gemini = root.gemini;
   const openaiResponses = root.openaiResponses;
+  const openaiImages = root.openaiImages;
   const photoshop = root.photoshop;
 
   const ASSET_INDEX_KEY = "laziie-studio.asset-index.v1";
@@ -409,8 +410,15 @@
 
   async function generate(params) {
     const options = params || {};
+    const isImages =
+      options.settings?.protocol === "openai" &&
+      String(options.settings?.endpoint || "").includes("/images/");
     const provider =
-      options.settings?.protocol === "openai" ? openaiResponses : gemini;
+      options.settings?.protocol === "openai"
+        ? isImages
+          ? openaiImages
+          : openaiResponses
+        : gemini;
     if (!provider) throw new Error("模型供应商适配器不可用");
     const result = await provider.generate({
       settings: options.settings || {},
