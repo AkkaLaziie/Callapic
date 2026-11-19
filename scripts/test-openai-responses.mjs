@@ -27,6 +27,10 @@ const sandbox = {
         ],
         GPT_IMAGE_26: "gpt-image-2.6-sunburst",
         OPENAI_CONTROLLER_MODEL: "gpt-6-astra",
+        OPENAI_IMAGE_URL:
+          "https://api.openai.com/v1/images/generations",
+        OPENAI_RESPONSES_URL:
+          "https://api.openai.com/v1/responses",
       },
       utils: {
         detectImageMime: (value, fallback) => fallback || "image/png",
@@ -52,6 +56,30 @@ vm.runInContext(
 const responses = sandbox.window.Laziie.openaiResponses;
 
 assert.equal(responses.resolveOutputSize({ imageSize: "auto" }), "auto");
+assert.equal(
+  responses.resolveApiSelection(
+    {
+      protocol: "openai",
+      openaiApiMode: "auto",
+      imagesEndpoint: "https://api.openai.com/v1/images/generations",
+      responsesEndpoint: "https://api.openai.com/v1/responses",
+    },
+    "single",
+  ).apiUsed,
+  "images",
+);
+assert.equal(
+  responses.resolveApiSelection(
+    {
+      protocol: "openai",
+      openaiApiMode: "auto",
+      imagesEndpoint: "https://api.openai.com/v1/images/generations",
+      responsesEndpoint: "https://api.openai.com/v1/responses",
+    },
+    "multi",
+  ).apiUsed,
+  "responses",
+);
 assert.equal(
   responses.resolveOutputSize({
     imageSize: "1K",

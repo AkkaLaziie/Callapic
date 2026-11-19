@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.2.1",
-    $("appVersion").textContent.trim() === "v0.2.1",
+    "version is v0.2.2",
+    $("appVersion").textContent.trim() === "v0.2.2",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.2.1",
+    B.constants.VERSION === "0.2.2",
     B.constants.VERSION,
   );
   const secureBytes = new TextEncoder().encode("key-测试");
@@ -1424,10 +1424,14 @@ const BROWSER_TEST = String.raw`
   click(document.querySelector('[data-model-tab="gpt"]'));
   await wait(120);
   record(
-    "GPT 2.5 settings use its Responses URL",
+    "GPT 2.5 settings use the dual OpenAI endpoints",
     $("settingModelId").value === "gpt-image-2.5-sunburst" &&
       $("settingProtocol").value === "openai" &&
-      $("settingEndpoint").value === "https://api.openai.com/v1/responses",
+      $("settingOpenAIMode").value === "auto" &&
+      $("settingEndpoint").value ===
+        "https://api.openai.com/v1/images/generations" &&
+      $("settingResponsesEndpoint").value ===
+        "https://api.openai.com/v1/responses",
     $("settingModelId").value + "/" + $("settingEndpoint").value,
   );
   record(
@@ -1471,6 +1475,13 @@ const BROWSER_TEST = String.raw`
       Boolean($("newModelApiKey")) &&
       Boolean($("newModelToggle")) &&
       Boolean($("newModelEndpointToggle")),
+    JSON.stringify({
+      hidden: $("modelModal").hidden,
+      endpoint: Boolean($("newModelEndpoint")),
+      key: Boolean($("newModelApiKey")),
+      modelToggle: Boolean($("newModelToggle")),
+      endpointToggle: Boolean($("newModelEndpointToggle")),
+    }),
   );
   record(
     "new model test button sits on the lower left",
@@ -1528,6 +1539,7 @@ const BROWSER_TEST = String.raw`
     "model modal close is 28px",
     Math.round(modelCloseBox.width) === 28 &&
       Math.round(modelCloseBox.height) === 28,
+    Math.round(modelCloseBox.width) + "x" + Math.round(modelCloseBox.height),
   );
   record(
     "add modal inherits the current model credentials",
@@ -1546,9 +1558,12 @@ const BROWSER_TEST = String.raw`
   $("newModelProtocol").dispatchEvent(new Event("change"));
   await wait(60);
   record(
-    "OpenAI defaults to the Responses API and shows the main model",
+    "OpenAI defaults to dual auto and shows the main model",
     $("newModelProtocol").value === "openai" &&
+      $("newModelOpenAIMode").value === "auto" &&
       $("newModelEndpoint").value ===
+        "https://api.openai.com/v1/images/generations" &&
+      $("newModelResponsesEndpoint").value ===
         "https://api.openai.com/v1/responses" &&
       !$("newModelControllerField").hidden,
   );
@@ -1558,12 +1573,25 @@ const BROWSER_TEST = String.raw`
     document.querySelectorAll("#newModelEndpointMenu .combo-option"),
   ).map((item) => item.textContent.trim());
   record(
-    "OpenAI URL dropdown offers Images and Responses APIs",
-    newUrlOptions.some((label) => label.startsWith("Responses API")) &&
-      newUrlOptions.some((label) => label.startsWith("Images API")),
+    "OpenAI Images URL dropdown offers the Images endpoint",
+    newUrlOptions.some((label) => label.startsWith("Images API")),
     newUrlOptions.join(" | "),
   );
   $("newModelEndpointMenu").hidden = true;
+  click($("newModelResponsesEndpointToggle"));
+  await wait(40);
+  record(
+    "OpenAI Responses URL dropdown offers the Responses endpoint",
+    Array.from(
+      document.querySelectorAll(
+        "#newModelResponsesEndpointMenu .combo-option",
+      ),
+    ).some((item) => item.textContent.startsWith("Responses API")),
+  );
+  $("newModelResponsesEndpointMenu").hidden = true;
+  $("newModelOpenAIMode").value = "images";
+  $("newModelOpenAIMode").dispatchEvent(new Event("change"));
+  await wait(40);
   $("newModelEndpoint").value =
     "https://api.openai.com/v1/images/generations";
   $("newModelEndpoint").dispatchEvent(new Event("change"));
@@ -1763,7 +1791,7 @@ const BROWSER_TEST = String.raw`
     Array.from(
       document.querySelectorAll("#settingModelMenu .combo-option"),
     ).some((item) =>
-      item.textContent.includes("Gemini 3.1 Flash Image"),
+      item.textContent.includes("gemini-3.1-flash-image"),
     ),
   );
   record(

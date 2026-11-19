@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.local.laziie-studio",
   "name": "Laziie AI",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "main": "host.html",
   "host": {
     "app": "PS",

@@ -8,6 +8,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sandbox = {
   console,
   URL,
+  Uint8Array,
+  Blob,
+  FormData,
   fetch: async () => {
     throw new Error("Network is not available in this test");
   },
@@ -16,6 +19,7 @@ const sandbox = {
       constants: {},
       utils: {
         detectImageMime: (value, fallback) => fallback || "image/png",
+        base64ToUint8Array: () => new Uint8Array([1, 2, 3]),
         buildApiError: (status, statusText, body) => {
           const error = new Error(body || statusText);
           error.status = status;
@@ -51,16 +55,28 @@ const body = images.buildRequestBody({
 assert.equal(body.model, "gpt-image-2.6-sunburst");
 assert.equal(body.size, "1536x864");
 assert.equal(body.n, 1);
-assert.throws(
-  () =>
-    images.buildRequestBody({
-      settings: { model: "gpt-image-2.6-sunburst" },
-      prompt: "编辑",
-      mode: "inpaint",
-      sources: [{ base64: "A".repeat(160) }],
-    }),
-  /切换为 Responses API/,
+assert.equal(
+  images.editEndpoint(
+    "https://api.openai.com/v1/images/generations",
+  ),
+  "https://api.openai.com/v1/images/edits",
 );
+const editForm = images.buildEditForm({
+  settings: {
+    model: "gpt-image-2.6-sunburst",
+    quality: "high",
+    background: "auto",
+    outputFormat: "png",
+  },
+  prompt: "让背景变成蓝色",
+  mode: "inpaint",
+  sources: [
+    { base64: "A".repeat(160), mimeType: "image/png" },
+    { base64: "B".repeat(160), mimeType: "image/png" },
+  ],
+});
+assert.equal(editForm.get("prompt"), "让背景变成蓝色");
+assert.equal(editForm.getAll("image[]").length, 2);
 
 const parsed = images.parseResponse({
   data: [

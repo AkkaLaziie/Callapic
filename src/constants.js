@@ -116,6 +116,12 @@
     { value: "webp", label: "WebP" },
   ];
 
+  const OPENAI_API_MODES = [
+    { value: "auto", label: "自动：单次 Images / 多轮 Responses" },
+    { value: "images", label: "仅 Images API" },
+    { value: "responses", label: "仅 Responses API" },
+  ];
+
   const THINKING_LEVELS = [
     { value: "minimal", label: "minimal" },
     { value: "medium", label: "medium" },
@@ -176,6 +182,9 @@
       theme: "#4467ed",
       protocol: "openai",
       endpoint: "https://api.openai.com/v1/responses",
+      openaiApiMode: "auto",
+      imagesEndpoint: "https://api.openai.com/v1/images/generations",
+      responsesEndpoint: "https://api.openai.com/v1/responses",
       modelId: "gpt-image-2.5-sunburst",
       controllerModel: "gpt-6-astra",
       defaults: {
@@ -221,6 +230,9 @@
       theme: "#5f78ff",
       protocol: "openai",
       endpoint: "https://api.openai.com/v1/responses",
+      openaiApiMode: "auto",
+      imagesEndpoint: "https://api.openai.com/v1/images/generations",
+      responsesEndpoint: "https://api.openai.com/v1/responses",
       modelId: "gpt-image-2.6-sunburst",
       controllerModel: "gpt-6-astra",
       defaults: {
@@ -349,7 +361,7 @@
 
   root.constants = {
     APP_NAME: "Laziie AI",
-    VERSION: "0.2.1",
+    VERSION: "0.2.2",
     DEFAULT_SETTINGS,
     PROTOCOLS,
     ASPECT_RATIO_ROWS,
@@ -359,6 +371,7 @@
     COMPLEXITY_LEVELS,
     BACKGROUNDS,
     OUTPUT_FORMATS,
+    OPENAI_API_MODES,
     THINKING_LEVELS,
     DEFAULT_MODELS,
     THINKING_SUMMARIES,

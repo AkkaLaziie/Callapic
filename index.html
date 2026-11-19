@@ -271,13 +271,27 @@
             <div class="settings-body">
               <div class="settings-grid">
                 <label class="field field-full">
-                  <span>URL</span>
+                  <span id="settingEndpointLabel">URL</span>
                   <span class="combo-field">
                     <input id="settingEndpoint" type="url" autocomplete="off" />
                     <button class="combo-toggle" type="button" id="settingEndpointToggle" aria-label="选择 URL" aria-expanded="false">
                       <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </button>
                     <span class="combo-menu" id="settingEndpointMenu" hidden></span>
+                  </span>
+                </label>
+                <label class="field openai-only-setting">
+                  <span>OpenAI 接口模式</span>
+                  <select id="settingOpenAIMode"></select>
+                </label>
+                <label class="field openai-only-setting" id="settingResponsesEndpointField">
+                  <span>Responses URL</span>
+                  <span class="combo-field">
+                    <input id="settingResponsesEndpoint" type="url" autocomplete="off" />
+                    <button class="combo-toggle" type="button" id="settingResponsesEndpointToggle" aria-label="选择 Responses URL" aria-expanded="false">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <span class="combo-menu" id="settingResponsesEndpointMenu" hidden></span>
                   </span>
                 </label>
 
@@ -499,7 +513,7 @@
                 </span>
               </label>
             </div>
-            <label class="field">
+            <label class="field" id="newModelEndpointField">
               <span>URL</span>
               <span class="combo-field">
                 <input id="newModelEndpoint" type="url" autocomplete="off" />
@@ -507,6 +521,20 @@
                   <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <span class="combo-menu" id="newModelEndpointMenu" hidden></span>
+              </span>
+            </label>
+            <label class="field openai-only-setting">
+              <span>OpenAI 接口模式</span>
+              <select id="newModelOpenAIMode"></select>
+            </label>
+            <label class="field openai-only-setting" id="newModelResponsesEndpointField">
+              <span>Responses URL</span>
+              <span class="combo-field">
+                <input id="newModelResponsesEndpoint" type="url" autocomplete="off" />
+                <button class="combo-toggle" type="button" id="newModelResponsesEndpointToggle" aria-label="选择 Responses URL" aria-expanded="false">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <span class="combo-menu" id="newModelResponsesEndpointMenu" hidden></span>
               </span>
             </label>
             <label class="field">

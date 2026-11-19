@@ -41,6 +41,17 @@
     const protocol = ["gemini", "openai"].includes(model.protocol)
       ? model.protocol
       : "gemini";
+    const legacyEndpoint = text(model.endpoint);
+    const imagesEndpoint =
+      text(model.imagesEndpoint) ||
+      (legacyEndpoint.includes("/images/")
+        ? legacyEndpoint
+        : constants.OPENAI_IMAGE_URL);
+    const responsesEndpoint =
+      text(model.responsesEndpoint) ||
+      (legacyEndpoint.includes("/responses")
+        ? legacyEndpoint
+        : constants.OPENAI_RESPONSES_URL);
     return {
       id: text(model.id) || utils.uid("model"),
       name: text(model.name) || "未命名模型",
@@ -50,6 +61,13 @@
         : "#9bb6ff",
       protocol,
       endpoint: text(model.endpoint) || protocolDefaultEndpoint(protocol),
+      openaiApiMode: ["auto", "images", "responses"].includes(
+        model.openaiApiMode,
+      )
+        ? model.openaiApiMode
+        : "auto",
+      imagesEndpoint,
+      responsesEndpoint,
       modelId: text(model.modelId),
       controllerModel:
         text(model.controllerModel) ||
@@ -258,6 +276,17 @@
       const theme = /^#[0-9a-f]{6}$/i.test(text(config.theme))
         ? text(config.theme)
         : "#9bb6ff";
+      const legacyEndpoint = text(config.endpoint);
+      const imagesEndpoint =
+        text(config.imagesEndpoint) ||
+        (legacyEndpoint.includes("/images/")
+          ? legacyEndpoint
+          : constants.OPENAI_IMAGE_URL);
+      const responsesEndpoint =
+        text(config.responsesEndpoint) ||
+        (legacyEndpoint.includes("/responses")
+          ? legacyEndpoint
+          : constants.OPENAI_RESPONSES_URL);
       const model = normalizeModel({
         id: utils.uid("model"),
         name,
@@ -266,6 +295,13 @@
         protocol,
         endpoint:
           text(config.endpoint) || protocolDefaultEndpoint(protocol),
+        openaiApiMode:
+          protocol === "openai"
+            ? text(config.openaiApiMode) || "auto"
+            : "",
+        imagesEndpoint: protocol === "openai" ? imagesEndpoint : "",
+        responsesEndpoint:
+          protocol === "openai" ? responsesEndpoint : "",
         modelId,
         controllerModel:
           protocol === "openai"

@@ -43,11 +43,6 @@
 
   function buildRequestBody(options) {
     const settings = options.settings || {};
-    if ((options.sources || []).length) {
-      throw new Error(
-        "Images API 暂不支持带参考图的编辑，请把 URL 切换为 Responses API",
-      );
-    }
     const transparent =
       options.mode === "cutout" ||
       options.mode === "translucent" ||
@@ -78,16 +73,72 @@
     return body;
   }
 
-  async function request(settings, body) {
+  function editEndpoint(endpoint) {
+    return text(endpoint).replace(
+      /\/images\/generations\/?$/,
+      "/images/edits",
+    );
+  }
+
+  function buildEditForm(options) {
+    if (typeof FormData !== "function" || typeof Blob !== "function") {
+      throw new Error("当前环境不支持 Images API 图片编辑上传");
+    }
+    const sources = Array.isArray(options.sources) ? options.sources : [];
+    if (!sources.length) throw new Error("Images 编辑至少需要一张输入图");
+    const body = buildRequestBody(options);
+    const form = new FormData();
+    form.append("model", body.model);
+    form.append("prompt", body.prompt);
+    form.append("n", String(body.n));
+    form.append("quality", body.quality);
+    form.append("size", body.size);
+    form.append("background", body.background);
+    form.append("output_format", body.output_format);
+    if (body.output_compression != null) {
+      form.append("output_compression", String(body.output_compression));
+    }
+    const fieldName = sources.length > 1 ? "image[]" : "image";
+    sources.forEach((source, index) => {
+      if (!source.base64) {
+        throw new Error(`参考图 ${index + 1} 缺少 Base64 图片数据`);
+      }
+      const mimeType = source.mimeType || "image/png";
+      const extension = mimeType.includes("jpeg")
+        ? "jpg"
+        : mimeType.includes("webp")
+          ? "webp"
+          : "png";
+      form.append(
+        fieldName,
+        new Blob([utils.base64ToUint8Array(source.base64)], {
+          type: mimeType,
+        }),
+        `reference-${index + 1}.${extension}`,
+      );
+    });
+    return form;
+  }
+
+  async function request(settings, endpoint, body, multipart) {
     const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
+    const headers = multipart
+      ? {
+          Accept: "application/json",
+          Authorization: `Bearer ${settings.apiKey}`,
+        }
+      : buildHeaders(settings);
     const bridge = root.webviewBridge;
     if (bridge && bridge.isWebView) {
+      if (multipart) {
+        throw new Error("Images 编辑请求需要通过宿主网络执行");
+      }
       return bridge.request(
         "network:fetch",
         {
-          url: settings.endpoint,
+          url: endpoint,
           method: "POST",
-          headers: buildHeaders(settings),
+          headers,
           body: JSON.stringify(body),
           timeoutMs,
         },
@@ -101,10 +152,10 @@
       timer = setTimeout(() => controller.abort(), timeoutMs);
     }
     try {
-      const response = await fetch(settings.endpoint, {
+      const response = await fetch(endpoint, {
         method: "POST",
-        headers: buildHeaders(settings),
-        body: JSON.stringify(body),
+        headers,
+        body: multipart ? body : JSON.stringify(body),
         signal: controller ? controller.signal : undefined,
       });
       return {
@@ -145,13 +196,24 @@
 
   async function generate(options) {
     const settings = validateSettings(options.settings || {});
-    const body = buildRequestBody(options);
+    const hasSources = Array.isArray(options.sources) && options.sources.length;
+    const body = hasSources
+      ? buildEditForm(options)
+      : buildRequestBody(options);
+    const endpoint = hasSources
+      ? editEndpoint(settings.endpoint)
+      : settings.endpoint;
     let attempt = 0;
     const retryCount = Math.max(0, Number(settings.retryCount) || 0);
     const retryDelayMs = Math.max(0, Number(settings.retryDelayMs) || 0);
     while (true) {
       try {
-        const response = await request(settings, body);
+        const response = await request(
+          settings,
+          endpoint,
+          body,
+          hasSources,
+        );
         const textBody = text(response.body);
         if (!response.ok) {
           const error = utils.buildApiError(
@@ -190,6 +252,8 @@
     validateSettings,
     buildHeaders,
     buildRequestBody,
+    buildEditForm,
+    editEndpoint,
     parseResponse,
     generate,
     listModels: responses.listModels,

@@ -132,6 +132,35 @@
     );
   }
 
+  function resolveApiSelection(settings, sessionMode) {
+    const resolved = settings || {};
+    if (resolved.protocol !== "openai") {
+      return {
+        apiUsed: resolved.protocol || "gemini",
+        endpoint: resolved.endpoint || "",
+      };
+    }
+    const apiMode = ["auto", "images", "responses"].includes(
+      resolved.openaiApiMode,
+    )
+      ? resolved.openaiApiMode
+      : "auto";
+    const apiUsed =
+      apiMode === "auto"
+        ? sessionMode === "multi"
+          ? "responses"
+          : "images"
+        : apiMode;
+    return {
+      apiUsed,
+      endpoint:
+        apiUsed === "images"
+          ? resolved.imagesEndpoint || constants.OPENAI_IMAGE_URL
+          : resolved.responsesEndpoint ||
+            constants.OPENAI_RESPONSES_URL,
+    };
+  }
+
   function resolveAction(mode, sourceCount) {
     if (mode === "free") return sourceCount ? "auto" : "generate";
     return "edit";
@@ -481,6 +510,7 @@
     parseCustomSize,
     derivePresetSize,
     resolveOutputSize,
+    resolveApiSelection,
     resolveAction,
     parseResponse,
     generate,
