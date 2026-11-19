@@ -281,6 +281,7 @@
       "src/constants.js",
       "src/utils.js",
       "src/storage.js",
+      "src/model-capabilities.js",
       "src/models.js",
       "src/model-catalog.js",
       "src/logger.js",

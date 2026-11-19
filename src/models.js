@@ -5,6 +5,7 @@
   const constants = root.constants;
   const utils = root.utils;
   const storage = root.storage;
+  const modelCapabilities = root.modelCapabilities;
 
   function text(value) {
     return String(value == null ? "" : value);
@@ -52,6 +53,21 @@
       (legacyEndpoint.includes("/responses")
         ? legacyEndpoint
         : constants.OPENAI_RESPONSES_URL);
+    const inferred = modelCapabilities.inferCapabilities({
+      protocol,
+      modelId: text(model.modelId),
+    });
+    const capabilities = Object.assign(
+      {},
+      inferred,
+      model.capabilities && typeof model.capabilities === "object"
+        ? model.capabilities
+        : {},
+    );
+    const defaults = modelCapabilities.applyCapabilitiesToDefaults(
+      normalizeDefaults(model.defaults),
+      capabilities,
+    );
     return {
       id: text(model.id) || utils.uid("model"),
       name: text(model.name) || "未命名模型",
@@ -72,29 +88,23 @@
       controllerModel:
         text(model.controllerModel) ||
         (protocol === "openai" ? constants.OPENAI_CONTROLLER_MODEL : ""),
-      defaults: normalizeDefaults(model.defaults),
+      defaults,
       sizes:
         Array.isArray(model.sizes) && model.sizes.length
           ? model.sizes.slice()
-          : ["512", "1K", "2K", "4K"],
+          : inferred.sizes.slice(),
       thinkingLevels:
         Array.isArray(model.thinkingLevels) && model.thinkingLevels.length
           ? model.thinkingLevels.slice()
-          : ["minimal", "medium", "high"],
+          : inferred.thinkingLevels.slice(),
       qualityLevels:
         Array.isArray(model.qualityLevels) && model.qualityLevels.length
           ? model.qualityLevels.slice()
-          : ["auto", "low", "medium", "high", "xhigh", "max"],
+          : inferred.qualityLevels.slice(),
       complexityLevels: Array.isArray(model.complexityLevels)
         ? model.complexityLevels.slice()
-        : [],
-      capabilities:
-        model.capabilities && typeof model.capabilities === "object"
-          ? Object.assign({}, model.capabilities)
-          : {
-              kind: protocol === "openai" ? "openai-image" : "gemini-image",
-              imageSizeMode: protocol === "openai" ? "openai" : "preset",
-            },
+        : inferred.complexityLevels.slice(),
+      capabilities,
       placeholder: Boolean(model.placeholder),
       builtin: Boolean(model.builtin),
       apiKey: text(model.apiKey),
@@ -254,12 +264,24 @@
       const model = this.getById(modelId);
       if (!model) return null;
       const next = Object.assign({}, patch);
-      if (next.defaults) {
-        model.defaults = normalizeDefaults(
-          Object.assign({}, model.defaults, next.defaults),
-        );
-        delete next.defaults;
-      }
+      const nextProtocol = next.protocol || model.protocol;
+      const nextModelId = next.modelId || model.modelId;
+      const inferred = modelCapabilities.inferCapabilities({
+        protocol: nextProtocol,
+        modelId: nextModelId,
+      });
+      model.sizes = inferred.sizes;
+      model.thinkingLevels = inferred.thinkingLevels;
+      model.qualityLevels = inferred.qualityLevels;
+      model.complexityLevels = inferred.complexityLevels;
+      model.capabilities = Object.assign({}, inferred);
+      model.defaults = normalizeDefaults(
+        modelCapabilities.applyCapabilitiesToDefaults(
+          Object.assign({}, model.defaults, next.defaults || {}),
+          inferred,
+        ),
+      );
+      delete next.defaults;
       Object.assign(model, next);
       this.persist();
       return model;
@@ -287,6 +309,25 @@
         (legacyEndpoint.includes("/responses")
           ? legacyEndpoint
           : constants.OPENAI_RESPONSES_URL);
+      const inferred = modelCapabilities.inferCapabilities({
+        protocol,
+        modelId,
+      });
+      const initialDefaults = modelCapabilities.applyCapabilitiesToDefaults(
+        {
+          aspectRatio: "auto",
+          imageSize: protocol === "gemini" ? "1K" : "auto",
+          thinkingLevel: "minimal",
+          thinkingSummaries: "none",
+          customOutputSize: "",
+          quality: "auto",
+          complexity: "high",
+          background: "auto",
+          outputFormat: "png",
+          outputCompression: "",
+        },
+        inferred,
+      );
       const model = normalizeModel({
         id: utils.uid("model"),
         name,
@@ -308,31 +349,12 @@
             ? text(config.controllerModel) ||
               constants.OPENAI_CONTROLLER_MODEL
             : "",
-        defaults: {
-          aspectRatio: "auto",
-          imageSize: protocol === "gemini" ? "1K" : "auto",
-          thinkingLevel: "minimal",
-          thinkingSummaries: "none",
-          customOutputSize: "",
-          quality: "auto",
-          complexity: "high",
-          background: "auto",
-          outputFormat: "png",
-          outputCompression: "",
-        },
-        sizes:
-          protocol === "gemini"
-            ? ["512", "1K", "2K", "4K"]
-            : ["auto", "1K", "2K", "4K"],
-        thinkingLevels: ["minimal", "medium", "high"],
-        qualityLevels: ["auto", "low", "medium", "high", "xhigh", "max"],
-        complexityLevels: protocol === "openai" ? ["low", "medium", "high"] : [],
-        capabilities: {
-          kind: protocol === "openai" ? "openai-image" : "gemini-image",
-          supportsMask: protocol === "openai",
-          supportsTransparent: protocol === "openai",
-          imageSizeMode: protocol === "openai" ? "openai" : "preset",
-        },
+        defaults: initialDefaults,
+        sizes: inferred.sizes,
+        thinkingLevels: inferred.thinkingLevels,
+        qualityLevels: inferred.qualityLevels,
+        complexityLevels: inferred.complexityLevels,
+        capabilities: inferred,
         apiKey: text(config.apiKey),
       });
       this.models.push(model);

@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.2.2",
-    $("appVersion").textContent.trim() === "v0.2.2",
+    "version is v0.2.3",
+    $("appVersion").textContent.trim() === "v0.2.3",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.2.2",
+    B.constants.VERSION === "0.2.3",
     B.constants.VERSION,
   );
   const secureBytes = new TextEncoder().encode("key-测试");
@@ -119,6 +119,44 @@ const BROWSER_TEST = String.raw`
     modeLabelNow() === "单次指令模式",
     modeLabelNow(),
   );
+  record(
+    "auto OpenAI mode shows the API slider with Image selected in single mode",
+    !$("apiModeSlider").hidden &&
+      document
+        .querySelector('[data-api-mode="images"]')
+        .classList.contains("is-selected"),
+  );
+  click(document.querySelector('[data-api-mode="responses"]'));
+  await wait(40);
+  record(
+    "dock API slider can force Responses API",
+    document
+      .querySelector('[data-api-mode="responses"]')
+      .classList.contains("is-selected"),
+  );
+  click($("sessionModeButton"));
+  await wait(40);
+  record(
+    "session mode change clears the dock API override",
+    modeLabelNow() === "多轮迭代模式" &&
+      document
+        .querySelector('[data-api-mode="responses"]')
+        .classList.contains("is-selected"),
+  );
+  click($("sessionModeButton"));
+  await wait(40);
+  const gpt26ModeForSlider = B.models.getById("gpt26").openaiApiMode;
+  B.models.getById("gpt26").openaiApiMode = "images";
+  click(document.querySelector('#modelGrid [data-model="gpt26"]'));
+  await wait(40);
+  record(
+    "Images-only mode hides the dock API slider and stays single",
+    $("apiModeSlider").hidden &&
+      modeLabelNow() === "单次指令模式",
+  );
+  B.models.getById("gpt26").openaiApiMode = gpt26ModeForSlider;
+  click(document.querySelector('#modelGrid [data-model="gpt26"]'));
+  await wait(40);
   record(
     "generate keeps an 84px base",
     Math.round($("generateButton").getBoundingClientRect().width) === 84,
@@ -211,8 +249,8 @@ const BROWSER_TEST = String.raw`
       managePresetHoverRule.style.color === "var(--text-bright)",
   );
   record(
-    "quality label uses the GPT model wording",
-    $("thinkingLevelLabel").textContent.trim() === "质量",
+    "quality label uses the combined wording",
+    $("thinkingLevelLabel").textContent.trim() === "质量/精细度",
   );
   record(
     "generation progress floats above the dock",
@@ -1347,8 +1385,8 @@ const BROWSER_TEST = String.raw`
   ).map((node) => node.textContent.trim());
   record(
     "model id precedes supplier",
-    settingsLabels.indexOf("图像模型 ID") >= 0 &&
-      settingsLabels.indexOf("图像模型 ID") <
+    settingsLabels.indexOf("模型 ID") >= 0 &&
+      settingsLabels.indexOf("模型 ID") <
         settingsLabels.indexOf("供应商"),
     settingsLabels.join(","),
   );
@@ -1440,6 +1478,13 @@ const BROWSER_TEST = String.raw`
       (option) => option.value === "auto" && option.selected,
     ) && $("complexityRow").hidden === true,
   );
+  record(
+    "settings defaults follow OpenAI model capabilities",
+    !Array.from($("settingDefaultAspect").options).some(
+      (option) => option.value === "8:1",
+    ) &&
+      $("settingDefaultSummary").closest(".field").hidden === true,
+  );
   click(document.querySelector('[data-model-tab="gpt26"]'));
   await wait(120);
   record(
@@ -1509,7 +1554,7 @@ const BROWSER_TEST = String.raw`
   record(
     "modal exposes supplier model and URL fields",
     modalLabels.includes("供应商") &&
-      modalLabels.includes("图像模型 ID") &&
+      modalLabels.includes("模型 ID") &&
       modalLabels.includes("URL") &&
       modalLabels.includes("API Key"),
     modalLabels.join(","),
@@ -1794,6 +1839,50 @@ const BROWSER_TEST = String.raw`
       item.textContent.includes("gemini-3.1-flash-image"),
     ),
   );
+  $("settingModelMenu").hidden = true;
+  const cachedOpenAIModels = Array.from({ length: 99 }, (_, index) => ({
+    id:
+      index === 0
+        ? "gpt-image-2.6-sunburst"
+        : index === 1
+          ? "gpt-image-2.5-sunburst"
+          : "gpt-image-0." + (99 - index),
+    displayName: "Alias " + index,
+  }));
+  B.modelCatalog.remember({
+    protocol: "openai",
+    url: "https://api.openai.com/v1/responses",
+    cacheKey: "https://api.openai.com",
+    models: cachedOpenAIModels,
+    testedAt: Date.now(),
+  });
+  record(
+    "OpenAI cache lookup is shared across API URLs",
+    B.modelCatalog.getModels("openai", "https://api.openai.com").length ===
+      99,
+  );
+  const protocolBeforeCacheTest = $("settingProtocol").value;
+  const endpointBeforeCacheTest = $("settingEndpoint").value;
+  $("settingProtocol").value = "openai";
+  $("settingProtocol").dispatchEvent(new Event("change"));
+  $("settingEndpoint").value =
+    "https://api.openai.com/v1/images/generations";
+  click($("settingModelToggle"));
+  await wait(40);
+  const openAIMenuLabels = Array.from(
+    document.querySelectorAll("#settingModelMenu .combo-option"),
+  ).map((item) => item.textContent.trim());
+  record(
+    "OpenAI model menu uses IDs and sorts newest first",
+    openAIMenuLabels[0] === "gpt-image-2.6-sunburst" &&
+      openAIMenuLabels[1] === "gpt-image-2.5-sunburst" &&
+      !openAIMenuLabels.some((label) => label.startsWith("Alias")),
+    openAIMenuLabels.slice(0, 3).join(","),
+  );
+  $("settingModelMenu").hidden = true;
+  $("settingProtocol").value = protocolBeforeCacheTest;
+  $("settingProtocol").dispatchEvent(new Event("change"));
+  $("settingEndpoint").value = endpointBeforeCacheTest;
   record(
     "combo menu has an opaque elevated background",
     getComputedStyle($("settingModelMenu")).backgroundColor ===

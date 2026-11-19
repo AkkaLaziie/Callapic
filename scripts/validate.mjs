@@ -32,6 +32,7 @@ const requiredFiles = [
   "src/utils.js",
   "src/storage.js",
   "src/logger.js",
+  "src/model-capabilities.js",
   "src/model-catalog.js",
   "src/gemini.js",
   "src/openai-files.js",

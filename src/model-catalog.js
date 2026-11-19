@@ -25,6 +25,7 @@
     return {
       protocol: text(entry.protocol) || "gemini",
       url: text(entry.url).trim(),
+      cacheKey: text(entry.cacheKey).trim(),
       models: Array.isArray(entry.models)
         ? entry.models.map(normalizeModel).filter((model) => model.id)
         : [],
@@ -49,7 +50,10 @@
     entries.forEach((entry) => {
       const normalized = normalizeEntry(entry);
       if (!normalized.url) return;
-      unique.set(`${normalized.protocol}\n${normalized.url}`, normalized);
+      unique.set(
+        `${normalized.protocol}\n${normalized.cacheKey || normalized.url}`,
+        normalized,
+      );
     });
     const result = Array.from(unique.values()).sort(
       (left, right) => right.testedAt - left.testedAt,
@@ -70,8 +74,19 @@
   }
 
   function getModels(protocol, url) {
+    const key = text(url).trim();
     const entry = readAll().find(
-      (item) => item.protocol === protocol && item.url === url,
+      (item) =>
+        item.protocol === protocol &&
+        (item.cacheKey === key ||
+          item.url === key ||
+          (() => {
+            try {
+              return new URL(item.url).origin === key;
+            } catch (error) {
+              return false;
+            }
+          })()),
     );
     return entry ? entry.models.slice() : [];
   }

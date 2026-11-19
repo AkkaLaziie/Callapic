@@ -109,7 +109,7 @@
               </div>
 
               <div class="parameter-row">
-                <span class="parameter-label" id="imageSizeLabel">图片大小</span>
+                <span class="parameter-label" id="imageSizeLabel">尺寸</span>
                 <div class="segment-group" id="imageSizeGroup">
                   <button class="segment-button" type="button" data-value="auto" hidden>auto</button>
                   <button class="segment-button" type="button" data-value="512">512</button>
@@ -120,7 +120,7 @@
               </div>
 
               <div class="parameter-row" id="thinkingLevelRow">
-                <span class="parameter-label" id="thinkingLevelLabel">思考等级</span>
+                <span class="parameter-label" id="thinkingLevelLabel">思考等级/复杂度</span>
                 <div class="segment-group" id="thinkingLevelGroup">
                   <button class="segment-button" type="button" data-value="auto" hidden>auto</button>
                   <button class="segment-button" type="button" data-value="low" hidden>low</button>
@@ -133,7 +133,7 @@
               </div>
 
               <div class="parameter-row" id="complexityRow">
-                <span class="parameter-label">复杂度</span>
+                <span class="parameter-label">思考等级/复杂度</span>
                 <div class="segment-group" id="complexityGroup" hidden>
                   <button class="segment-button" type="button" data-value="low">low</button>
                   <button class="segment-button" type="button" data-value="medium">medium</button>
@@ -270,43 +270,8 @@
             <div class="model-tabs" id="modelTabs" role="tablist" aria-label="模型"></div>
             <div class="settings-body">
               <div class="settings-grid">
-                <label class="field field-full">
-                  <span id="settingEndpointLabel">URL</span>
-                  <span class="combo-field">
-                    <input id="settingEndpoint" type="url" autocomplete="off" />
-                    <button class="combo-toggle" type="button" id="settingEndpointToggle" aria-label="选择 URL" aria-expanded="false">
-                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                    <span class="combo-menu" id="settingEndpointMenu" hidden></span>
-                  </span>
-                </label>
-                <label class="field openai-only-setting">
-                  <span>OpenAI 接口模式</span>
-                  <select id="settingOpenAIMode"></select>
-                </label>
-                <label class="field openai-only-setting" id="settingResponsesEndpointField">
-                  <span>Responses URL</span>
-                  <span class="combo-field">
-                    <input id="settingResponsesEndpoint" type="url" autocomplete="off" />
-                    <button class="combo-toggle" type="button" id="settingResponsesEndpointToggle" aria-label="选择 Responses URL" aria-expanded="false">
-                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                    <span class="combo-menu" id="settingResponsesEndpointMenu" hidden></span>
-                  </span>
-                </label>
-
-                <label class="field field-full">
-                  <span>API Key</span>
-                  <span class="input-with-button">
-                    <input id="settingApiKey" class="api-key-value is-masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="填写 API Key" />
-                    <button class="api-key-toggle" type="button" id="toggleApiKey" title="显示 API Key" aria-label="显示 API Key" aria-pressed="false">
-                      <svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10.5c1.8 2.6 4.1 3.9 7 3.9s5.2-1.3 7-3.9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="m7 13.1-1.2 2M12 14.4v2.3M17 13.1l1.2 2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
-                    </button>
-                  </span>
-                </label>
-
                 <label class="field">
-                  <span>图像模型 ID</span>
+                  <span>模型 ID</span>
                   <span class="combo-field">
                     <input id="settingModelId" type="text" autocomplete="off" />
                     <button class="combo-toggle" type="button" id="settingModelToggle" aria-label="选择模型 ID" aria-expanded="false">
@@ -319,9 +284,44 @@
                   <span>供应商</span>
                   <select id="settingProtocol"></select>
                 </label>
-                <label class="field field-full">
-                  <span>Responses 主模型</span>
+                <label class="field openai-only-setting">
+                  <span>接口模式</span>
+                  <select id="settingOpenAIMode"></select>
+                </label>
+                <label class="field openai-only-setting" id="settingControllerModelField">
+                  <span>Responses 主模型 ID</span>
                   <input id="settingControllerModel" type="text" placeholder="gpt-6-astra" />
+                </label>
+
+                <label class="field field-full openai-only-setting" id="settingResponsesEndpointField">
+                  <span>Responses URL</span>
+                  <span class="combo-field">
+                    <input id="settingResponsesEndpoint" type="url" autocomplete="off" />
+                    <button class="combo-toggle" type="button" id="settingResponsesEndpointToggle" aria-label="选择 Responses URL" aria-expanded="false">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <span class="combo-menu" id="settingResponsesEndpointMenu" hidden></span>
+                  </span>
+                </label>
+                <label class="field field-full" id="settingEndpointField">
+                  <span id="settingEndpointLabel">URL</span>
+                  <span class="combo-field">
+                    <input id="settingEndpoint" type="url" autocomplete="off" />
+                    <button class="combo-toggle" type="button" id="settingEndpointToggle" aria-label="选择 URL" aria-expanded="false">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <span class="combo-menu" id="settingEndpointMenu" hidden></span>
+                  </span>
+                </label>
+
+                <label class="field field-full">
+                  <span>API Key</span>
+                  <span class="input-with-button">
+                    <input id="settingApiKey" class="api-key-value is-masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="填写 API Key" />
+                    <button class="api-key-toggle" type="button" id="toggleApiKey" title="显示 API Key" aria-label="显示 API Key" aria-pressed="false">
+                      <svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10.5c1.8 2.6 4.1 3.9 7 3.9s5.2-1.3 7-3.9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="m7 13.1-1.2 2M12 14.4v2.3M17 13.1l1.2 2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
+                    </button>
+                  </span>
                 </label>
 
                 <label class="field">
@@ -416,6 +416,10 @@
               </div>
             </div>
           </div>
+          <div class="api-mode-slider" id="apiModeSlider" role="group" aria-label="OpenAI API" hidden>
+            <button class="api-mode-option is-selected" type="button" data-api-mode="responses">Responses API</button>
+            <button class="api-mode-option" type="button" data-api-mode="images">Image API</button>
+          </div>
           <div class="action-bar-main">
             <button class="primary-button generate-button" type="button" id="generateButton">
               <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -503,7 +507,7 @@
                 <select id="newModelProtocol"></select>
               </label>
               <label class="field">
-                <span>图像模型 ID</span>
+                <span>模型 ID</span>
                 <span class="combo-field">
                   <input id="newModelId" type="text" placeholder="填写模型 ID" autocomplete="off" />
                   <button class="combo-toggle" type="button" id="newModelToggle" aria-label="选择模型 ID" aria-expanded="false">
@@ -513,20 +517,16 @@
                 </span>
               </label>
             </div>
-            <label class="field" id="newModelEndpointField">
-              <span>URL</span>
-              <span class="combo-field">
-                <input id="newModelEndpoint" type="url" autocomplete="off" />
-                <button class="combo-toggle" type="button" id="newModelEndpointToggle" aria-label="选择 URL" aria-expanded="false">
-                  <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                <span class="combo-menu" id="newModelEndpointMenu" hidden></span>
-              </span>
-            </label>
-            <label class="field openai-only-setting">
-              <span>OpenAI 接口模式</span>
-              <select id="newModelOpenAIMode"></select>
-            </label>
+            <div class="model-modal-row">
+              <label class="field openai-only-setting">
+                <span>接口模式</span>
+                <select id="newModelOpenAIMode"></select>
+              </label>
+              <label class="field openai-only-setting" id="newModelControllerField" hidden>
+                <span>Responses 主模型 ID</span>
+                <input id="newModelController" type="text" placeholder="gpt-6-astra" />
+              </label>
+            </div>
             <label class="field openai-only-setting" id="newModelResponsesEndpointField">
               <span>Responses URL</span>
               <span class="combo-field">
@@ -537,6 +537,16 @@
                 <span class="combo-menu" id="newModelResponsesEndpointMenu" hidden></span>
               </span>
             </label>
+            <label class="field" id="newModelEndpointField">
+              <span>Images URL</span>
+              <span class="combo-field">
+                <input id="newModelEndpoint" type="url" autocomplete="off" />
+                <button class="combo-toggle" type="button" id="newModelEndpointToggle" aria-label="选择 Images URL" aria-expanded="false">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <span class="combo-menu" id="newModelEndpointMenu" hidden></span>
+              </span>
+            </label>
             <label class="field">
               <span>API Key</span>
               <span class="input-with-button">
@@ -545,10 +555,6 @@
                   <svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10.5c1.8 2.6 4.1 3.9 7 3.9s5.2-1.3 7-3.9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="m7 13.1-1.2 2M12 14.4v2.3M17 13.1l1.2 2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
                 </button>
               </span>
-            </label>
-            <label class="field" id="newModelControllerField" hidden>
-              <span>主模型</span>
-              <input id="newModelController" type="text" placeholder="gpt-6-astra" />
             </label>
             <div class="model-modal-actions">
               <button class="secondary-button" type="button" id="testNewModelButton">测试</button>

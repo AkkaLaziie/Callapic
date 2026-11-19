@@ -49,6 +49,10 @@ vm.runInContext(
   fs.readFileSync(path.join(root, "src/constants.js"), "utf8"),
   sandbox,
 );
+vm.runInContext(
+  fs.readFileSync(path.join(root, "src/model-capabilities.js"), "utf8"),
+  sandbox,
+);
 
 const oldModels = {
   activeId: "banana",

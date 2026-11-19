@@ -52,6 +52,7 @@
     logHeight: 190,
     draggedSourceId: "",
     generationMode: "single",
+    openaiApiOverride: "",
     expandedSessionId: "",
     undoState: null,
     contextPreviewTimer: null,
@@ -125,6 +126,7 @@
       "progressBar",
       "sessionModeButton",
       "sessionModeLabel",
+      "apiModeSlider",
       "contextHint",
       "contextHintButton",
       "contextHintTarget",
@@ -139,6 +141,7 @@
       "settingProtocol",
       "settingOpenAIMode",
       "settingEndpointLabel",
+      "settingEndpointField",
       "settingEndpoint",
       "settingEndpointToggle",
       "settingEndpointMenu",
@@ -154,6 +157,7 @@
       "settingModelTheme",
       "settingModelThemePreview",
       "settingControllerModel",
+      "settingControllerModelField",
       "settingCustomDomains",
       "settingAssetMaxAgeDays",
       "settingAssetMaxTotalMB",
@@ -235,6 +239,9 @@
     dom.thinkingSummaryButtons = dom.thinkingSummariesGroup
       ? Array.from(dom.thinkingSummariesGroup.querySelectorAll("[data-value]"))
       : [];
+    dom.apiModeButtons = dom.apiModeSlider
+      ? Array.from(dom.apiModeSlider.querySelectorAll("[data-api-mode]"))
+      : [];
     dom.settingSelects = [
       dom.settingProtocol,
       dom.settingOpenAIMode,
@@ -279,10 +286,26 @@
   }
 
   function resolveOpenAIApi(settings, sessionMode) {
-    return openaiResponses.resolveApiSelection(
+    const resolved = openaiResponses.resolveApiSelection(
       settings,
       sessionMode,
     );
+    const mode = settings?.openaiApiMode || "auto";
+    if (
+      settings?.protocol === "openai" &&
+      mode !== "images" &&
+      ["images", "responses"].includes(state.openaiApiOverride)
+    ) {
+      return {
+        apiUsed: state.openaiApiOverride,
+        endpoint:
+          state.openaiApiOverride === "images"
+            ? settings.imagesEndpoint || constants.OPENAI_IMAGE_URL
+            : settings.responsesEndpoint ||
+              constants.OPENAI_RESPONSES_URL,
+      };
+    }
+    return resolved;
   }
 
   function getModelUiOptions(model, isOpenAI) {
@@ -319,9 +342,19 @@
     };
   }
 
+  function modelCatalogKey(protocol, url) {
+    try {
+      return new URL(url).origin;
+    } catch (error) {
+      return protocol === "openai" ? "https://api.openai.com" : url;
+    }
+  }
+
   function discoveredImageModels(protocol, url) {
     const seen = new Set();
-    return modelCatalog.getModels(protocol, url).filter((model) => {
+    return modelCatalog
+      .getModels(protocol, modelCatalogKey(protocol, url))
+      .filter((model) => {
       if (seen.has(model.id)) return false;
       seen.add(model.id);
       if (protocol === "openai") {
@@ -334,7 +367,7 @@
         /image|banana/i.test(model.id) ||
         /image|banana/i.test(model.displayName || "")
       );
-    });
+      });
   }
 
   function protocolUrls(protocol, includeOpenAIDefaults) {
@@ -435,10 +468,18 @@
   }
 
   function modelComboOptions(protocol, url) {
-    return discoveredImageModels(protocol, url).map((model) => ({
-      value: model.id,
-      label: model.id,
-    }));
+    return discoveredImageModels(protocol, url)
+      .slice()
+      .sort((left, right) =>
+        right.id.localeCompare(left.id, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      )
+      .map((model) => ({
+        value: model.id,
+        label: model.id,
+      }));
   }
 
   function urlComboOptions(protocol, includeOpenAIDefaults, apiKind) {
@@ -1470,11 +1511,18 @@
       levelOptions,
       defaultLevel,
     );
-    setSelectValue(dom.settingDefaultAspect, model.defaults.aspectRatio);
-    setSelectValue(
-      dom.settingDefaultSummary,
-      model.defaults.thinkingSummaries,
+    const aspectOptions = constants.ASPECT_RATIOS.filter((option) =>
+      uiOptions.aspectRatios.includes(option.value),
     );
+    fillSelect(
+      dom.settingDefaultAspect,
+      aspectOptions,
+      uiOptions.defaults.aspectRatio,
+    );
+    const summaryField = dom.settingDefaultSummary.closest(".field");
+    if (summaryField) {
+      summaryField.hidden = !model.capabilities?.supportsThinkingSummaries;
+    }
     if (dom.deleteModelButton) {
       dom.deleteModelButton.disabled = models.getAll().length <= 1;
     }
@@ -1509,10 +1557,12 @@
       : uiOptions.thinkingLevels;
     const complexityLevels = isOpenAI ? uiOptions.complexityLevels : [];
     if (dom.imageSizeLabel) {
-      dom.imageSizeLabel.textContent = isOpenAI ? "输出尺寸" : "图片大小";
+      dom.imageSizeLabel.textContent = "尺寸";
     }
     if (dom.thinkingLevelLabel) {
-      dom.thinkingLevelLabel.textContent = isOpenAI ? "质量" : "思考等级";
+      dom.thinkingLevelLabel.textContent = isOpenAI
+        ? "质量/精细度"
+        : "思考等级/复杂度";
     }
     if (dom.thinkingSummariesRow) dom.thinkingSummariesRow.hidden = isOpenAI;
     if (dom.complexityRow) dom.complexityRow.hidden = !complexityLevels.length;
@@ -1592,12 +1642,14 @@
       ? complexity
       : complexityLevels[0] || "high";
     setSegmentValue(dom.complexityGroup, state.settings.complexity);
+    updateApiModeSlider();
   }
 
   function selectModel(modelId, options) {
     const model = models.getById(modelId);
     if (!model) return;
     models.setActive(model.id);
+    state.openaiApiOverride = "";
     renderModelCards();
     applyModelConstraints(model, options);
     if (
@@ -1642,6 +1694,7 @@
     renderModelCards();
     const active = models.getActive();
     if (active) applyModelConstraints(active, { resetDefaults: false });
+    updateApiModeSlider();
   }
 
   function readGenerationSettings() {
@@ -1996,6 +2049,46 @@
     dom.sessionModeButton.classList.toggle("is-multi", mode === "multi");
   }
 
+  function updateApiModeSlider() {
+    if (!dom.apiModeSlider) return;
+    const model = models.getActive();
+    const available =
+      model?.protocol === "openai" &&
+      ["auto", "responses"].includes(model.openaiApiMode || "auto");
+    dom.apiModeSlider.hidden = !available;
+    if (!available) {
+      state.openaiApiOverride = "";
+      return;
+    }
+    const selected = resolveOpenAIApi(
+      model,
+      currentSessionMode(),
+    ).apiUsed;
+    dom.apiModeButtons.forEach((button) => {
+      const active = button.dataset.apiMode === selected;
+      button.classList.toggle("is-selected", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function selectDockApiMode(apiMode) {
+    const model = models.getActive();
+    if (
+      model?.protocol !== "openai" ||
+      !["auto", "responses"].includes(model.openaiApiMode || "auto")
+    ) {
+      return;
+    }
+    if (apiMode === "images" && currentSessionMode() === "multi") {
+      state.generationMode = "single";
+      sessions.setMode("single");
+      updateModeButton();
+    }
+    state.openaiApiOverride = apiMode;
+    updateApiModeSlider();
+    syncActiveSessionContext();
+  }
+
   function updateContextHint() {
     if (!dom.contextHint) return;
     const mode = currentSessionMode();
@@ -2132,6 +2225,7 @@
         : [];
     markLocalContext(contextIds);
     updateModeButton();
+    updateApiModeSlider();
     updateContextHint();
     renderSources();
   }
@@ -2588,6 +2682,7 @@
       }
     }
     state.generationMode = next;
+    state.openaiApiOverride = "";
     sessions.setMode(next);
     if (next === "multi") {
       const session = sessions.getActive();
@@ -3479,6 +3574,7 @@
     modelCatalog.remember({
       protocol: settings.protocol,
       url: settings.endpoint,
+      cacheKey: modelCatalogKey(settings.protocol, settings.endpoint),
       models: discovered,
       testedAt: Date.now(),
     });
@@ -4067,6 +4163,11 @@
     dom.historyNewSessionButton.addEventListener("click", createSession);
     dom.historyClearButton.addEventListener("click", clearSessionHistory);
     dom.sessionModeButton.addEventListener("click", toggleGenerationMode);
+    dom.apiModeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        selectDockApiMode(button.dataset.apiMode);
+      });
+    });
     dom.contextHintButton.addEventListener("click", () => {
       const session = sessions.getActive();
       switchView("sessions");
