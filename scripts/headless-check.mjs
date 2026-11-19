@@ -346,60 +346,6 @@ const BROWSER_TEST = String.raw`
         .querySelector('[data-value="minimal"]')
         .classList.contains("is-selected"),
   );
-  click(modelCard("gpt26"));
-  await wait(80);
-  click(
-    $("aspectPages").querySelector('[data-ratio="16:9"]'),
-  );
-  click($("imageSizeGroup").querySelector('[data-value="4K"]'));
-  $("customOutputSizeInput").value = "1536x864";
-  $("backgroundSelect").value = "transparent";
-  $("outputFormatSelect").value = "jpeg";
-  $("seedInput").value = "42";
-  $("maxOutputTokensInput").value = "123";
-  $("googleSearchToggle").checked = true;
-  click(modelCard("banana"));
-  await wait(80);
-  record(
-    "banana model resets GPT normal and advanced parameters",
-    $("aspectPages")
-      .querySelector('[data-ratio="auto"]')
-      .classList.contains("is-selected") &&
-      $("imageSizeGroup")
-        .querySelector('[data-value="512"]')
-        .classList.contains("is-selected") &&
-      $("customOutputSizeInput").value === "" &&
-      $("backgroundSelect").value === "auto" &&
-      $("outputFormatSelect").value === "png" &&
-      $("seedInput").value === "" &&
-      $("maxOutputTokensInput").value === "" &&
-      !$("googleSearchToggle").checked,
-  );
-  click(modelCard("banana21"));
-  await wait(80);
-  record(
-    "banana 2.1 restores its own model defaults",
-    $("imageSizeGroup")
-      .querySelector('[data-value="1K"]')
-      .classList.contains("is-selected") &&
-      $("thinkingLevelGroup")
-        .querySelector('[data-value="medium"]')
-        .classList.contains("is-selected") &&
-      $("customOutputSizeInput").value === "",
-  );
-  click(modelCard("gpt26"));
-  await wait(80);
-  record(
-    "GPT model restores its own ordinary and advanced values",
-    $("customOutputSizeInput").value === "1536x864" &&
-      $("backgroundSelect").value === "transparent" &&
-      $("outputFormatSelect").value === "jpeg" &&
-      $("seedInput").value === "42" &&
-      $("maxOutputTokensInput").value === "123" &&
-      $("googleSearchToggle").checked,
-  );
-  click(modelCard("banana"));
-  await wait(80);
   const hoverRule = Array.from(document.styleSheets)
     .flatMap((sheet) => Array.from(sheet.cssRules))
     .find(
@@ -1819,6 +1765,16 @@ const BROWSER_TEST = String.raw`
     ).some((item) =>
       item.textContent.includes("Gemini 3.1 Flash Image"),
     ),
+  );
+  record(
+    "combo menu has an opaque elevated background",
+    getComputedStyle($("settingModelMenu")).backgroundColor ===
+      "rgb(63, 63, 63)",
+    getComputedStyle($("settingModelMenu")).backgroundColor,
+  );
+  record(
+    "combo arrow matches the shared select arrow",
+    $("settingModelToggle").innerHTML.includes("m7 9 5 5 5-5"),
   );
   click($("settingEndpointToggle"));
   await wait(40);

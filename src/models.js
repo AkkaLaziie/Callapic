@@ -33,9 +33,6 @@
       background: text(defaults.background) || "auto",
       outputFormat: text(defaults.outputFormat) || "png",
       outputCompression: text(defaults.outputCompression),
-      seed: text(defaults.seed),
-      maxOutputTokens: text(defaults.maxOutputTokens),
-      googleSearch: Boolean(defaults.googleSearch),
     };
   }
 
@@ -286,9 +283,6 @@
           background: "auto",
           outputFormat: "png",
           outputCompression: "",
-          seed: "",
-          maxOutputTokens: "",
-          googleSearch: false,
         },
         sizes:
           protocol === "gemini"

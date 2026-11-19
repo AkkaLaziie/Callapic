@@ -1442,50 +1442,6 @@
     const protocolId = model.protocol || "gemini";
     const isOpenAI = protocolId === "openai";
     const uiOptions = getModelUiOptions(model, isOpenAI);
-    const defaults = uiOptions.defaults;
-    if (resetDefaults) {
-      state.settings.aspectRatio = defaults.aspectRatio || "auto";
-      state.settings.imageSize =
-        defaults.imageSize || (isOpenAI ? "auto" : "1K");
-      state.settings.thinkingLevel =
-        defaults.thinkingLevel || "minimal";
-      state.settings.thinkingSummaries =
-        defaults.thinkingSummaries || "none";
-      state.settings.quality = defaults.quality || "auto";
-      state.settings.complexity = defaults.complexity || "high";
-      state.settings.background = defaults.background || "auto";
-      state.settings.outputFormat = defaults.outputFormat || "png";
-      state.settings.customOutputSize = defaults.customOutputSize || "";
-      state.settings.outputCompression =
-        defaults.outputCompression || "";
-      setAspectRatio(state.settings.aspectRatio);
-      setSegmentValue(
-        dom.thinkingSummariesGroup,
-        state.settings.thinkingSummaries,
-      );
-      dom.customOutputSizeInput.value =
-        state.settings.customOutputSize;
-      setSelectValue(
-        dom.backgroundSelect,
-        state.settings.background,
-      );
-      setSelectValue(
-        dom.outputFormatSelect,
-        state.settings.outputFormat,
-      );
-      dom.outputCompressionInput.value =
-        state.settings.outputCompression;
-      dom.seedInput.value = defaults.seed || "";
-      dom.maxOutputTokensInput.value =
-        defaults.maxOutputTokens || "";
-      dom.googleSearchToggle.checked = Boolean(
-        defaults.googleSearch,
-      );
-      state.settings.seed = defaults.seed || "";
-      state.settings.maxOutputTokens =
-        defaults.maxOutputTokens || "";
-      state.settings.googleSearch = Boolean(defaults.googleSearch);
-    }
     const sizes = uiOptions.sizes;
     const levels = isOpenAI
       ? uiOptions.qualityLevels
@@ -1577,57 +1533,9 @@
     setSegmentValue(dom.complexityGroup, state.settings.complexity);
   }
 
-  function captureModelGenerationDefaults() {
-    const model = models.getActive();
-    if (!model) return null;
-    const protocol = model.protocol || "gemini";
-    const isOpenAI = protocol === "openai";
-    return {
-      aspectRatio: state.settings.aspectRatio || "auto",
-      imageSize: getSegmentValue(
-        dom.imageSizeGroup,
-        state.settings.imageSize || "auto",
-      ),
-      thinkingLevel: isOpenAI
-        ? "minimal"
-        : getSegmentValue(
-            dom.thinkingLevelGroup,
-            state.settings.thinkingLevel || "minimal",
-          ),
-      quality: isOpenAI
-        ? getSegmentValue(
-            dom.thinkingLevelGroup,
-            state.settings.quality || "auto",
-          )
-        : "auto",
-      complexity: getSegmentValue(
-        dom.complexityGroup,
-        state.settings.complexity || "high",
-      ),
-      thinkingSummaries: getSegmentValue(
-        dom.thinkingSummariesGroup,
-        state.settings.thinkingSummaries || "none",
-      ),
-      customOutputSize: dom.customOutputSizeInput.value.trim(),
-      background: dom.backgroundSelect.value || "auto",
-      outputFormat: dom.outputFormatSelect.value || "png",
-      outputCompression: dom.outputCompressionInput.value.trim(),
-      seed: dom.seedInput.value.trim(),
-      maxOutputTokens: dom.maxOutputTokensInput.value.trim(),
-      googleSearch: dom.googleSearchToggle.checked,
-    };
-  }
-
   function selectModel(modelId, options) {
     const model = models.getById(modelId);
     if (!model) return;
-    const previous = models.getActive();
-    if (previous && previous.id !== model.id) {
-      const savedDefaults = captureModelGenerationDefaults();
-      if (savedDefaults) {
-        models.update(previous.id, { defaults: savedDefaults });
-      }
-    }
     models.setActive(model.id);
     renderModelCards();
     applyModelConstraints(model, options);
@@ -1663,7 +1571,7 @@
     dom.autoPlaceToggle.checked = settings.autoPlace !== false;
     renderModelCards();
     const active = models.getActive();
-    if (active) applyModelConstraints(active, { resetDefaults: true });
+    if (active) applyModelConstraints(active, { resetDefaults: false });
   }
 
   function readGenerationSettings() {
@@ -1721,7 +1629,6 @@
 
   function readSettingsForm() {
     const protocol = dom.settingProtocol.value || "gemini";
-    const model = models.getSettingsActive();
     return {
       protocol,
       endpoint: dom.settingEndpoint.value.trim(),
@@ -1744,15 +1651,11 @@
           protocol === "openai"
             ? dom.settingDefaultThinking.value
             : "auto",
-        complexity: model?.defaults?.complexity || "high",
-        customOutputSize: model?.defaults?.customOutputSize || "",
-        background: model?.defaults?.background || "auto",
-        outputFormat: model?.defaults?.outputFormat || "png",
-        outputCompression:
-          model?.defaults?.outputCompression || "",
-        seed: model?.defaults?.seed || "",
-        maxOutputTokens: model?.defaults?.maxOutputTokens || "",
-        googleSearch: Boolean(model?.defaults?.googleSearch),
+        complexity: state.settings.complexity || "high",
+        customOutputSize: state.settings.customOutputSize || "",
+        background: state.settings.background || "auto",
+        outputFormat: state.settings.outputFormat || "png",
+        outputCompression: state.settings.outputCompression || "",
         thinkingSummaries: dom.settingDefaultSummary.value,
       },
     };
