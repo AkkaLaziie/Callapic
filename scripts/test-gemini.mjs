@@ -105,11 +105,19 @@ const flashRequest = gemini.buildRequestBody({
 assert.equal(flashRequest.body.generation_config.thinking_level, "high");
 assert.equal(flashRequest.body.generation_config.thinking_summaries, "auto");
 assert.equal(flashRequest.body.response_format.mime_type, "image/jpeg");
+assert.equal(flashRequest.body.input[0].text, "生成一只猫");
+
+const translucentRequest = gemini.buildRequestBody({
+  settings: {
+    protocol: "gemini",
+    model: "gemini-3.1-flash-image",
+  },
+  prompt: "提取透明材质主体",
+  mode: "translucent",
+});
 assert.equal(
-  flashRequest.body.input[0].text.includes(
-    "只返回最终图片，不要返回解释、Markdown、代码块或多余文字。",
-  ),
-  false,
+  translucentRequest.body.input[0].text,
+  "提取透明材质主体",
 );
 
 const nanoBananaRequest = gemini.buildRequestBody({

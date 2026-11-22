@@ -119,6 +119,16 @@
                 </div>
               </div>
 
+              <div class="parameter-row gpt-only-setting" id="outputFormatRow">
+                <span class="parameter-label">格式</span>
+                <div class="segment-group" id="outputFormatGroup"></div>
+              </div>
+
+              <div class="parameter-row gpt-only-setting" id="backgroundRow">
+                <span class="parameter-label">背景</span>
+                <div class="segment-group" id="backgroundGroup"></div>
+              </div>
+
               <div class="parameter-row" id="thinkingLevelRow">
                 <span class="parameter-label" id="thinkingLevelLabel">思考等级/复杂度</span>
                 <div class="segment-group" id="thinkingLevelGroup">
@@ -165,17 +175,9 @@
                     <span>最大输出 tokens</span>
                     <input id="maxOutputTokensInput" type="number" min="1" step="1" placeholder="自动" />
                   </label>
-                  <label class="field field-full gpt-only-setting">
+                  <label class="field gpt-only-setting">
                     <span>自定义输出尺寸</span>
                     <input id="customOutputSizeInput" type="text" placeholder="例如 1536x864，留空使用预设" />
-                  </label>
-                  <label class="field gpt-only-setting">
-                    <span>背景</span>
-                    <select id="backgroundSelect"></select>
-                  </label>
-                  <label class="field gpt-only-setting">
-                    <span>输出格式</span>
-                    <select id="outputFormatSelect"></select>
                   </label>
                   <label class="field gpt-only-setting">
                     <span>压缩率（0-100）</span>
@@ -215,6 +217,10 @@
                 <button class="icon-button" type="button" id="copyResultButton" title="复制图片到剪贴板">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="1.5"/></svg>
                 </button>
+              </div>
+              <div class="result-revised-prompt" id="resultRevisedPrompt" hidden>
+                <span>改写后的提示词</span>
+                <p id="resultRevisedPromptText"></p>
               </div>
               <div class="result-image-wrap">
                 <img id="resultPreview" alt="生成结果" />
@@ -289,8 +295,17 @@
                   <select id="settingOpenAIMode"></select>
                 </label>
                 <label class="field openai-only-setting" id="settingControllerModelField">
-                  <span>Responses 主模型 ID</span>
-                  <input id="settingControllerModel" type="text" placeholder="gpt-6-astra" />
+                  <span class="field-label-with-help">
+                    <span>Responses 主模型 ID</span>
+                    <span class="field-help" tabindex="0" aria-label="使用 Responses API 必填；提示词会经由主模型自动优化" data-tooltip="使用 Responses API 必填；提示词会经由主模型自动优化">?</span>
+                  </span>
+                  <span class="combo-field">
+                    <input id="settingControllerModel" type="text" placeholder="gpt-6-astra" autocomplete="off" />
+                    <button class="combo-toggle" type="button" id="settingControllerModelToggle" aria-label="选择 Responses 主模型 ID" aria-expanded="false">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <span class="combo-menu" id="settingControllerModelMenu" hidden></span>
+                  </span>
                 </label>
 
                 <label class="field field-full openai-only-setting" id="settingResponsesEndpointField">
@@ -527,8 +542,17 @@
                 <select id="newModelOpenAIMode"></select>
               </label>
               <label class="field openai-only-setting" id="newModelControllerField" hidden>
-                <span>Responses 主模型 ID</span>
-                <input id="newModelController" type="text" placeholder="gpt-6-astra" />
+                <span class="field-label-with-help">
+                  <span>Responses 主模型 ID</span>
+                  <span class="field-help" tabindex="0" aria-label="使用 Responses API 必填；提示词会经由主模型自动优化" data-tooltip="使用 Responses API 必填；提示词会经由主模型自动优化">?</span>
+                </span>
+                <span class="combo-field">
+                  <input id="newModelController" type="text" placeholder="gpt-6-astra" autocomplete="off" />
+                  <button class="combo-toggle" type="button" id="newModelControllerToggle" aria-label="选择 Responses 主模型 ID" aria-expanded="false">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 9 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <span class="combo-menu" id="newModelControllerMenu" hidden></span>
+                </span>
               </label>
             </div>
             <label class="field openai-only-setting" id="newModelResponsesEndpointField">

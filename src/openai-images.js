@@ -30,17 +30,6 @@
     return headers;
   }
 
-  function buildPrompt(options) {
-    return [
-      text(options.prompt).trim(),
-      text(options.modeInstruction).trim()
-        ? `执行要求：${text(options.modeInstruction).trim()}`
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  }
-
   function buildRequestBody(options) {
     const settings = options.settings || {};
     const transparent =
@@ -52,7 +41,7 @@
     if (transparent && outputFormat === "jpeg") outputFormat = "png";
     const body = {
       model: settings.model,
-      prompt: buildPrompt(options),
+      prompt: text(options.prompt).trim(),
       n: 1,
       quality: settings.quality || "auto",
       size: responses.resolveOutputSize(settings),

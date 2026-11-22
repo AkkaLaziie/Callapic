@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.2.3",
-    $("appVersion").textContent.trim() === "v0.2.3",
+    "version is v0.2.4",
+    $("appVersion").textContent.trim() === "v0.2.4",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.2.3",
+    B.constants.VERSION === "0.2.4",
     B.constants.VERSION,
   );
   const secureBytes = new TextEncoder().encode("key-测试");
@@ -136,9 +136,16 @@ const BROWSER_TEST = String.raw`
   const sessionButtonBox = $("sessionModeButton").getBoundingClientRect();
   const sliderBox = $("apiModeSlider").getBoundingClientRect();
   const generateButtonBox = $("generateButton").getBoundingClientRect();
+  const lastSliderButtonBox =
+    sliderButtons[sliderButtons.length - 1].getBoundingClientRect();
+  const sliderTrailingSpace =
+    sliderBox.right -
+    lastSliderButtonBox.right -
+    parseFloat(sliderStyle.paddingRight) -
+    parseFloat(sliderStyle.borderRightWidth);
   record(
-    "API slider uses 6px corners and the requested selected color",
-    sliderStyle.borderRadius === "6px" &&
+    "API slider uses a 9px outer frame with unchanged button corners",
+    sliderStyle.borderRadius === "9px" &&
       selectedSliderStyle.borderRadius === "6px" &&
       selectedSliderStyle.backgroundColor === "rgb(230, 230, 230)",
     sliderStyle.borderRadius +
@@ -148,11 +155,46 @@ const BROWSER_TEST = String.raw`
       selectedSliderStyle.backgroundColor,
   );
   record(
+    "API slider keeps responsive flex shrinking",
+    sliderStyle.flexShrink === "4" &&
+      sliderStyle.flexBasis === "auto" &&
+      sliderStyle.maxWidth === "184px",
+    sliderStyle.flexShrink +
+      "/" +
+      sliderStyle.flexBasis +
+      "/" +
+      sliderStyle.maxWidth,
+  );
+  record(
+    "API slider has no trailing empty segment",
+    Math.abs(sliderTrailingSpace) < 1,
+    sliderTrailingSpace.toFixed(2) + "px",
+  );
+  $("apiModeSlider").style.width = "120px";
+  const narrowSliderBox = $("apiModeSlider").getBoundingClientRect();
+  const narrowSliderButtonBoxes = sliderButtons.map((button) =>
+    button.getBoundingClientRect(),
+  );
+  record(
+    "API slider shrinks both options together",
+    Math.abs(
+      narrowSliderButtonBoxes[0].width -
+        narrowSliderButtonBoxes[1].width,
+    ) < 1 &&
+      narrowSliderButtonBoxes[1].right <= narrowSliderBox.right - 3,
+    narrowSliderButtonBoxes
+      .map((box) => Math.round(box.width))
+      .join("/"),
+  );
+  $("apiModeSlider").style.removeProperty("width");
+  record(
     "API slider fits beside the session button without covering Generate",
     sliderBox.left >= sessionButtonBox.right - 1 &&
       sliderBox.right <= generateButtonBox.left + 1 &&
-      sliderButtons[0].getBoundingClientRect().width !==
-        sliderButtons[1].getBoundingClientRect().width,
+      Math.abs(
+        sliderButtons[0].getBoundingClientRect().width -
+          sliderButtons[1].getBoundingClientRect().width,
+      ) < 1,
     Math.round(sliderBox.left) +
       "-" +
       Math.round(sliderBox.right) +
@@ -319,6 +361,42 @@ const BROWSER_TEST = String.raw`
         .querySelector('[data-value="auto"]')
         .classList.contains("is-selected") &&
       $("complexityRow").hidden === false,
+  );
+  const sizeParameterRow = $("imageSizeGroup").closest(".parameter-row");
+  const formatParameterRow = $("outputFormatRow");
+  const backgroundParameterRow = $("backgroundRow");
+  const thinkingParameterRow = $("thinkingLevelRow");
+  record(
+    "GPT format and background follow size in normal parameters",
+    sizeParameterRow.nextElementSibling === formatParameterRow &&
+      formatParameterRow.nextElementSibling === backgroundParameterRow &&
+      backgroundParameterRow.nextElementSibling === thinkingParameterRow &&
+      !formatParameterRow.closest(".advanced-panel") &&
+      !backgroundParameterRow.closest(".advanced-panel"),
+  );
+  const outputFormatButtons = Array.from(
+    $("outputFormatGroup").querySelectorAll("[data-value]"),
+  );
+  const backgroundButtons = Array.from(
+    $("backgroundGroup").querySelectorAll("[data-value]"),
+  );
+  record(
+    "format and background use horizontal segment controls",
+    getComputedStyle($("outputFormatGroup")).display === "flex" &&
+      getComputedStyle($("backgroundGroup")).display === "flex" &&
+      outputFormatButtons.length === 3 &&
+      backgroundButtons.length === 3 &&
+      !formatParameterRow.querySelector("select") &&
+      !backgroundParameterRow.querySelector("select"),
+    outputFormatButtons.map((button) => button.textContent).join(",") +
+      " / " +
+      backgroundButtons.map((button) => button.textContent).join(","),
+  );
+  const customSizeField = $("customOutputSizeInput").closest(".field");
+  const customSizeGrid = customSizeField.closest(".parameter-grid");
+  record(
+    "custom output size uses a half-width field",
+    Boolean(customSizeGrid) && !customSizeField.classList.contains("field-full"),
   );
   click(bananaOption);
   await wait(80);
@@ -1939,7 +2017,13 @@ const BROWSER_TEST = String.raw`
         ? "gpt-image-2.6-sunburst"
         : index === 1
           ? "gpt-image-2.5-sunburst"
-          : "gpt-image-0." + (99 - index),
+          : index === 2
+            ? "gpt-6-astra"
+            : index === 3
+              ? "gpt-5.4"
+              : index === 4
+                ? "gpt-4.1"
+                : "gpt-image-0." + (99 - index),
     displayName: "Alias " + index,
   }));
   B.modelCatalog.remember({
@@ -1973,6 +2057,55 @@ const BROWSER_TEST = String.raw`
     openAIMenuLabels.slice(0, 3).join(","),
   );
   $("settingModelMenu").hidden = true;
+  click($("settingControllerModelToggle"));
+  await wait(40);
+  const controllerMenuLabels = Array.from(
+    document.querySelectorAll("#settingControllerModelMenu .combo-option"),
+  ).map((item) => item.textContent.trim());
+  record(
+    "Responses main model menu shows only GPT 5 and later test results",
+    controllerMenuLabels.includes("gpt-6-astra") &&
+      controllerMenuLabels.includes("gpt-5.4") &&
+      !controllerMenuLabels.includes("gpt-4.1") &&
+      !controllerMenuLabels.some((label) =>
+        label.startsWith("gpt-image-"),
+      ),
+    controllerMenuLabels.join(","),
+  );
+  $("settingControllerModelMenu").hidden = true;
+  const controllerHelp = document.querySelector(
+    "#settingControllerModelField .field-help",
+  );
+  const controllerHelpBox = controllerHelp.getBoundingClientRect();
+  const controllerHelpTooltipStyle = getComputedStyle(
+    controllerHelp,
+    "::after",
+  );
+  const controllerHelpTooltipWidth = parseFloat(
+    controllerHelpTooltipStyle.width,
+  );
+  record(
+    "Responses main model tooltip stays inside the panel",
+    controllerHelpBox.right - controllerHelpTooltipWidth >= 0 &&
+      controllerHelpBox.right <= window.innerWidth,
+    (controllerHelpBox.right - controllerHelpTooltipWidth).toFixed(1) +
+      "-" +
+      controllerHelpBox.right.toFixed(1) +
+      " / " +
+      window.innerWidth,
+  );
+  $("settingOpenAIMode").value = "responses";
+  $("settingOpenAIMode").dispatchEvent(new Event("change"));
+  controllerHelp.dispatchEvent(new MouseEvent("mouseenter"));
+  await wait(160);
+  record(
+    "Responses main model tooltip opens on hover",
+    getComputedStyle(controllerHelp, "::after").opacity === "1",
+    getComputedStyle(controllerHelp, "::after").opacity +
+      "/" +
+      controllerHelp.className,
+  );
+  controllerHelp.dispatchEvent(new MouseEvent("mouseleave"));
   $("settingProtocol").value = protocolBeforeCacheTest;
   $("settingProtocol").dispatchEvent(new Event("change"));
   $("settingEndpoint").value = endpointBeforeCacheTest;
@@ -2272,6 +2405,52 @@ const BROWSER_TEST = String.raw`
       openaiResult.revisedPrompt === "revised image prompt" &&
       openaiResult.image.base64.length > 20,
   );
+  record(
+    "Responses request prompt is sent without adapter concatenation",
+    openaiBody?.input?.[0]?.content?.[0]?.text ===
+      "Responses API 回归测试",
+    openaiBody?.input?.[0]?.content?.[0]?.text,
+  );
+  const originalGenerateForRevisedPrompt = B.assetBridge.generate;
+  let revisedPromptGenerateParams = null;
+  B.assetBridge.generate = async (params) => {
+    revisedPromptGenerateParams = params;
+    return {
+      assetId: "",
+      previewDataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      mimeType: "image/png",
+      width: 1,
+      height: 1,
+      interactionId: "resp-revised-prompt",
+      revisedPrompt: "改写后的提示词测试",
+    };
+  };
+  $("promptInput").value = "保持原样发送的提示词";
+  $("promptInput").dispatchEvent(new Event("input"));
+  click($("generateButton"));
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (!$("resultRevisedPrompt").hidden) break;
+    await wait(50);
+  }
+  record(
+    "generation passes the input prompt unchanged",
+    revisedPromptGenerateParams?.prompt === "保持原样发送的提示词" &&
+      !Object.prototype.hasOwnProperty.call(
+        revisedPromptGenerateParams || {},
+        "modeInstruction",
+      ),
+    revisedPromptGenerateParams?.prompt,
+  );
+  record(
+    "generated result shows the revised prompt above the image",
+    !$("resultRevisedPrompt").hidden &&
+      $("resultRevisedPromptText").textContent === "改写后的提示词测试" &&
+      $("resultRevisedPrompt").nextElementSibling ===
+        $("resultPreview").closest(".result-image-wrap"),
+    $("resultRevisedPromptText").textContent,
+  );
+  B.assetBridge.generate = originalGenerateForRevisedPrompt;
   if (modeLabelNow() === "多轮迭代模式") {
     click($("sessionModeButton"));
     await wait(80);
@@ -2681,6 +2860,22 @@ async function main() {
         return true;
       })()`;
       await shot("settings-models-460", 460, 700, showModelSettings);
+      const showControllerTooltip = `(async () => {
+        document.querySelector('[data-view="settings"]').click();
+        await new Promise((r) => setTimeout(r, 180));
+        const tab = document.querySelector('[data-model-tab="gpt26"]');
+        if (tab) tab.click();
+        await new Promise((r) => setTimeout(r, 180));
+        const field = document.getElementById("settingControllerModelField");
+        field.scrollIntoView({ block: 'center' });
+        const help = field.querySelector(".field-help");
+        if (help) {
+          help.dispatchEvent(new MouseEvent("mouseenter"));
+        }
+        await new Promise((r) => setTimeout(r, 220));
+        return true;
+      })()`;
+      await shot("settings-controller-tooltip-460", 460, 520, showControllerTooltip);
       const showAdvanced = `(async () => {
         document.querySelector('[data-view=\"settings\"]').click();
         await new Promise((r) => setTimeout(r, 200));

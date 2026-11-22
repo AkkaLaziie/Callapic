@@ -278,68 +278,58 @@
     { value: "auto", label: "展示" },
   ];
 
-  const MODES = [
-    {
+  const PRESET_PROMPTS = {
+    free: {
       id: "free",
       label: "自由生成",
-      instruction: "",
+      prompt: "",
     },
-    {
+    inpaint: {
       id: "inpaint",
       label: "局部重绘",
-      instruction:
-        "只修改用户明确指定的区域，保持未指定区域的内容、构图、光线、透视和风格完全一致。",
+      prompt:
+        "修改选中区域：\n\n只修改用户明确指定的区域，保持未指定区域的内容、构图、光线、透视和风格完全一致。",
     },
-    {
+    outpaint: {
       id: "outpaint",
       label: "扩图",
-      instruction:
-        "在保持原有主体、光线、透视和画风一致的前提下自然扩展画面，不改变原有主体的身份与结构。",
+      prompt:
+        "扩展画面的边缘，补全缺失内容：\n\n在保持原有主体、光线、透视和画风一致的前提下自然扩展画面，不改变原有主体的身份与结构。",
     },
-    {
+    cutout: {
       id: "cutout",
       label: "抠图",
-      instruction:
-        "完整提取主体，边缘干净，移除背景，背景必须完全透明。不要添加新的物体或阴影。",
+      prompt:
+        "抠出图中的主体，输出透明背景 PNG。\n\n完整提取主体，边缘干净，移除背景，背景必须完全透明。不要添加新的物体或阴影。",
     },
-    {
+    translucent: {
       id: "translucent",
       label: "半透明抠图",
-      instruction:
-        "提取主体并保留玻璃、烟雾、水、头发、薄纱等半透明材质的真实透明层次。背景必须完全透明，不要用白色或纯色填充透明区域。",
+      prompt:
+        "抠出图中的主体，保留半透明材质和透明通道。\n\n提取主体并保留玻璃、烟雾、水、头发、薄纱等半透明材质的真实透明层次。背景必须完全透明，不要用白色或纯色填充透明区域。",
     },
-    {
+    remove: {
       id: "remove",
       label: "移除物体",
-      instruction:
-        "彻底移除用户指定的物体，并根据周围背景自然补全缺失区域，不留下残影、模糊块或明显修补痕迹。",
+      prompt:
+        "移除画面中的：\n\n彻底移除用户指定的物体，并根据周围背景自然补全缺失区域，不留下残影、模糊块或明显修补痕迹。",
     },
-    {
+    compose: {
       id: "compose",
       label: "多参考合成",
-      instruction:
-        "综合使用全部参考图。明确保留各参考图中最关键的主体特征，并生成一张统一光线、透视、比例和风格协调的最终图片。",
+      prompt:
+        "根据这些参考图合成最终图片：\n\n综合使用全部参考图。明确保留各参考图中最关键的主体特征，并生成一张统一光线、透视、比例和风格协调的最终图片。",
     },
-  ];
-
-  const PRESET_PROMPTS = {
-    inpaint: "修改选中区域：",
-    outpaint: "扩展画面的边缘，补全缺失内容：",
-    cutout: "抠出图中的主体，输出透明背景 PNG。",
-    translucent: "抠出图中的主体，保留半透明材质和透明通道。",
-    remove: "移除画面中的：",
-    compose: "根据这些参考图合成最终图片：",
-    free: "",
   };
 
-  const INITIAL_PRESETS = MODES.filter((mode) => mode.id !== "free").map(
-    (mode) => ({
+  const INITIAL_PRESETS = Object.values(PRESET_PROMPTS)
+    .filter((mode) => mode.id !== "free")
+    .map((mode) => ({
       id: mode.id,
       name: mode.label,
-      prompt: PRESET_PROMPTS[mode.id] || "",
+      prompt: mode.prompt,
       mode: mode.id,
-    }),
-  );
+    }));
 
   const SESSION_MODES = [
     { id: "single", label: "单次指令" },
@@ -361,7 +351,7 @@
 
   root.constants = {
     APP_NAME: "Laziie AI",
-    VERSION: "0.2.3",
+    VERSION: "0.2.4",
     DEFAULT_SETTINGS,
     PROTOCOLS,
     ASPECT_RATIO_ROWS,
@@ -375,7 +365,6 @@
     THINKING_LEVELS,
     DEFAULT_MODELS,
     THINKING_SUMMARIES,
-    MODES,
     PRESET_PROMPTS,
     INITIAL_PRESETS,
     SESSION_MODES,

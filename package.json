@@ -1,6 +1,6 @@
 {
   "name": "laziie-ai-uxp",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "Laziie AI Photoshop UXP plugin for Gemini and OpenAI image generation and editing.",
   "scripts": {

@@ -425,7 +425,6 @@
       prompt: options.prompt || "",
       sources: options.sources || [],
       mode: options.mode || "free",
-      modeInstruction: options.modeInstruction || "",
       previousInteractionId: options.previousInteractionId || "",
       maskFileId: options.maskFileId || "",
       onRetry: options.onRetry,

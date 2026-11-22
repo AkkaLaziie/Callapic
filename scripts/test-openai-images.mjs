@@ -53,6 +53,7 @@ const body = images.buildRequestBody({
   sources: [],
 });
 assert.equal(body.model, "gpt-image-2.6-sunburst");
+assert.equal(body.prompt, "生成一张图");
 assert.equal(body.size, "1536x864");
 assert.equal(body.n, 1);
 assert.equal(

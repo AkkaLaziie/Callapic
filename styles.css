@@ -772,6 +772,10 @@ svg {
   min-width: 0;
 }
 
+.parameter-row > .custom-select {
+  align-self: start;
+}
+
 .segment-group {
   display: flex;
   flex-wrap: wrap;
@@ -1237,6 +1241,30 @@ svg {
   font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.result-revised-prompt {
+  display: grid;
+  gap: 4px;
+  max-height: 150px;
+  overflow: auto;
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-soft);
+}
+
+.result-revised-prompt > span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.result-revised-prompt p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
 .icon-button {
@@ -2348,19 +2376,19 @@ svg {
   width: max-content;
   min-width: 0;
   max-width: 184px;
-  flex: 0 4 184px;
+  flex: 0 4 auto;
   align-items: center;
   gap: 2px;
   padding: 2px;
   overflow: hidden;
   border: 1px solid #555;
-  border-radius: 6px;
+  border-radius: 9px;
   background: #2f2f2f;
 }
 
 .api-mode-option {
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   padding: 5px 8px;
   overflow: hidden;
   color: #b9b9b9;
@@ -3372,6 +3400,72 @@ svg {
 .combo-field {
   position: relative;
   display: block;
+}
+
+.field-label-with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.field-help {
+  position: relative;
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--bg-soft);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+
+.field-help:hover,
+.field-help:focus,
+.field-help:focus-visible,
+.field-help.is-tooltip-open {
+  border-color: var(--accent-line);
+  outline: none;
+  color: var(--text-bright);
+}
+
+.field-help::after {
+  position: absolute;
+  z-index: 120;
+  top: calc(100% + 7px);
+  right: 0;
+  left: auto;
+  width: min(220px, calc(100vw - 24px));
+  padding: 7px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+  content: attr(data-tooltip);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.45;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.field-help:hover::after,
+.field-help:focus::after,
+.field-help:focus-visible::after,
+.field-help.is-tooltip-open::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .combo-field > input {

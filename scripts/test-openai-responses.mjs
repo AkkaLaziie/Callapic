@@ -142,6 +142,10 @@ assert.equal(request.body.tools[0].size, "auto");
 assert.equal(request.body.tools[0].quality, "high");
 assert.equal(request.body.tools[0].complexity, "medium");
 assert.equal(
+  request.body.input[0].content[0].text,
+  "修改选中区域",
+);
+assert.equal(
   request.body.tools[0].input_image_mask.file_id,
   "file-mask",
 );
@@ -176,6 +180,7 @@ assert.equal(request25.body.tools[0].complexity, undefined);
 assert.equal(request25.body.tools[0].background, "transparent");
 assert.equal(request25.body.tools[0].output_format, "png");
 assert.notEqual(request25.body.tools[0].size, "auto");
+assert.equal(request25.body.input[0].content[0].text, "抠图");
 
 const parsed = responses.parseResponse({
   id: "resp-image",

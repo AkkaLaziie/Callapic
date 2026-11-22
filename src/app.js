@@ -107,14 +107,16 @@
       "seedInput",
       "maxOutputTokensInput",
       "customOutputSizeInput",
-      "backgroundSelect",
-      "outputFormatSelect",
+      "backgroundGroup",
+      "outputFormatGroup",
       "outputCompressionInput",
       "googleSearchToggle",
       "storeToggle",
       "autoPlaceToggle",
       "advancedPanel",
       "resultPanel",
+      "resultRevisedPrompt",
+      "resultRevisedPromptText",
       "resultPreview",
       "resultMeta",
       "copyResultButton",
@@ -158,6 +160,8 @@
       "settingModelThemePreview",
       "settingControllerModel",
       "settingControllerModelField",
+      "settingControllerModelToggle",
+      "settingControllerModelMenu",
       "settingCustomDomains",
       "settingAssetMaxAgeDays",
       "settingAssetMaxTotalMB",
@@ -196,6 +200,8 @@
       "newModelMenu",
       "newModelControllerField",
       "newModelController",
+      "newModelControllerToggle",
+      "newModelControllerMenu",
       "testNewModelButton",
       "createModelButton",
       "cancelModelButton",
@@ -255,8 +261,6 @@
       dom.settingDefaultComplexity,
       dom.settingDefaultSummary,
       dom.settingAssetMaxAgeDays,
-      dom.backgroundSelect,
-      dom.outputFormatSelect,
     ].filter(Boolean);
   }
 
@@ -271,6 +275,20 @@
       select.appendChild(element);
     });
     refreshCustomSelect(select);
+  }
+
+  function fillSegmentGroup(group, options, selectedValue) {
+    if (!group) return;
+    group.innerHTML = "";
+    options.forEach((option) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "segment-button";
+      button.dataset.value = option.value;
+      button.textContent = option.label;
+      group.appendChild(button);
+    });
+    setSegmentValue(group, selectedValue);
   }
 
   function protocolOptions() {
@@ -411,12 +429,17 @@
         dom.settingResponsesEndpointToggle,
       ],
       [dom.settingModelMenu, dom.settingModelToggle],
+      [
+        dom.settingControllerModelMenu,
+        dom.settingControllerModelToggle,
+      ],
       [dom.newModelEndpointMenu, dom.newModelEndpointToggle],
       [
         dom.newModelResponsesEndpointMenu,
         dom.newModelResponsesEndpointToggle,
       ],
       [dom.newModelMenu, dom.newModelToggle],
+      [dom.newModelControllerMenu, dom.newModelControllerToggle],
     ].forEach(([menu, toggle]) => {
       if (menu !== except) closeCombo(menu, toggle);
     });
@@ -473,6 +496,33 @@
   function modelComboOptions(protocol, url) {
     return discoveredImageModels(protocol, url)
       .slice()
+      .sort((left, right) =>
+        right.id.localeCompare(left.id, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      )
+      .map((model) => ({
+        value: model.id,
+        label: model.id,
+      }));
+  }
+
+  function isGpt5OrLaterModel(model) {
+    const id = String(model?.id || "").trim().toLowerCase();
+    const match = id.match(/(?:^|[/:])(?:chat)?gpt-(\d+)(?:[.-]|$)/i);
+    return Boolean(match && Number(match[1]) >= 5);
+  }
+
+  function controllerModelComboOptions(url) {
+    const seen = new Set();
+    return modelCatalog
+      .getModels("openai", modelCatalogKey("openai", url))
+      .filter((model) => {
+        if (!isGpt5OrLaterModel(model) || seen.has(model.id)) return false;
+        seen.add(model.id);
+        return true;
+      })
       .sort((left, right) =>
         right.id.localeCompare(left.id, undefined, {
           numeric: true,
@@ -755,13 +805,15 @@
 
   function getModePresetPrompt(mode) {
     const preset = presets.getByMode(mode);
-    return preset ? preset.prompt : constants.PRESET_PROMPTS[mode] || "";
+    return preset
+      ? preset.prompt
+      : constants.PRESET_PROMPTS[mode]?.prompt || "";
   }
 
   function renderModeLabels() {
     if (!dom.modeGrid) return;
     Array.from(dom.modeGrid.querySelectorAll("[data-mode]")).forEach((button) => {
-      const mode = constants.MODES.find((item) => item.id === button.dataset.mode);
+      const mode = constants.PRESET_PROMPTS[button.dataset.mode];
       const preset = presets.getByMode(button.dataset.mode);
       button.textContent =
         (preset && preset.name) || (mode && mode.label) || button.dataset.mode;
@@ -769,9 +821,7 @@
   }
 
   function setMode(mode) {
-    const nextMode = constants.MODES.some((item) => item.id === mode)
-      ? mode
-      : "free";
+    const nextMode = constants.PRESET_PROMPTS[mode] ? mode : "free";
     const previousPreset = getModePresetPrompt(state.mode);
     const nextPreset = getModePresetPrompt(nextMode);
     state.mode = nextMode;
@@ -966,7 +1016,7 @@
   function applyPresetById(id) {
     const preset = presets.getById(id);
     if (!preset) return;
-    if (constants.MODES.some((item) => item.id === preset.mode)) {
+    if (constants.PRESET_PROMPTS[preset.mode]) {
       state.mode = preset.mode;
       Array.from(dom.modeGrid.querySelectorAll("[data-mode]")).forEach(
         (button) => {
@@ -1712,12 +1762,12 @@
     dom.seedInput.value = settings.seed || "";
     dom.maxOutputTokensInput.value = settings.maxOutputTokens || "";
     dom.customOutputSizeInput.value = settings.customOutputSize || "";
-    setSelectValue(
-      dom.backgroundSelect,
+    setSegmentValue(
+      dom.backgroundGroup,
       settings.background || "auto",
     );
-    setSelectValue(
-      dom.outputFormatSelect,
+    setSegmentValue(
+      dom.outputFormatGroup,
       settings.outputFormat || "png",
     );
     dom.outputCompressionInput.value = settings.outputCompression || "";
@@ -1779,8 +1829,14 @@
       seed: dom.seedInput.value.trim(),
       maxOutputTokens: dom.maxOutputTokensInput.value.trim(),
       customOutputSize: dom.customOutputSizeInput.value.trim(),
-      background: dom.backgroundSelect.value || "auto",
-      outputFormat: dom.outputFormatSelect.value || "png",
+      background: getSegmentValue(
+        dom.backgroundGroup,
+        state.settings.background || "auto",
+      ),
+      outputFormat: getSegmentValue(
+        dom.outputFormatGroup,
+        state.settings.outputFormat || "png",
+      ),
       outputCompression: dom.outputCompressionInput.value.trim(),
       googleSearch: dom.googleSearchToggle.checked,
       store: dom.storeToggle.checked,
@@ -1954,7 +2010,7 @@
   }
 
   function modeLabel(modeId) {
-    const mode = constants.MODES.find((item) => item.id === modeId);
+    const mode = constants.PRESET_PROMPTS[modeId];
     return (mode && mode.label) || modeId || "自由生成";
   }
 
@@ -1989,6 +2045,13 @@
     if (settings.googleSearch) parts.push("联网");
     if (settings.store === false) parts.push("不保存");
     return parts.join(" · ");
+  }
+
+  function renderRevisedPrompt(value) {
+    if (!dom.resultRevisedPrompt || !dom.resultRevisedPromptText) return;
+    const prompt = String(value || "").trim();
+    dom.resultRevisedPrompt.hidden = !prompt;
+    dom.resultRevisedPromptText.textContent = prompt;
   }
 
   function renderThoughtSummary(result, settings) {
@@ -2234,11 +2297,11 @@
     }
     if (settings.background) {
       state.settings.background = settings.background;
-      setSelectValue(dom.backgroundSelect, settings.background);
+      setSegmentValue(dom.backgroundGroup, settings.background);
     }
     if (settings.outputFormat) {
       state.settings.outputFormat = settings.outputFormat;
-      setSelectValue(dom.outputFormatSelect, settings.outputFormat);
+      setSegmentValue(dom.outputFormatGroup, settings.outputFormat);
     }
     if (typeof settings.googleSearch === "boolean") {
       dom.googleSearchToggle.checked = settings.googleSearch;
@@ -3273,7 +3336,7 @@
       showToast("该模型暂未接入后端", "error");
       return;
     }
-    const mode = constants.MODES.find((item) => item.id === state.mode);
+    const mode = constants.PRESET_PROMPTS[state.mode];
     if (!mode) {
       showToast("功能模式无效", "error");
       return;
@@ -3363,7 +3426,6 @@
         prompt,
         sources: sourcesForTurn,
         mode: mode.id,
-        modeInstruction: mode.instruction,
         previousInteractionId: previousResponseId,
         onRetry: ({ attempt, total, delayMs }) => {
           const seconds = Math.round(delayMs / 1000);
@@ -3393,6 +3455,7 @@
           ? utils.truncate(result.interactionId, 18)
           : "无会话 ID"
       }`;
+      renderRevisedPrompt(result.revisedPrompt);
 
       if (result.revisedPrompt) {
         await logger.info("图像提示词已由 Responses 主模型改写", {
@@ -4069,6 +4132,20 @@
     document.addEventListener("contextmenu", (event) => {
       event.preventDefault();
     });
+    document.querySelectorAll(".field-help").forEach((help) => {
+      help.addEventListener("mouseenter", () => {
+        help.classList.add("is-tooltip-open");
+      });
+      help.addEventListener("mouseleave", () => {
+        help.classList.remove("is-tooltip-open");
+      });
+      help.addEventListener("focus", () => {
+        help.classList.add("is-tooltip-open");
+      });
+      help.addEventListener("blur", () => {
+        help.classList.remove("is-tooltip-open");
+      });
+    });
 
     dom.tabButtons.forEach((button) => {
       button.addEventListener("click", () => switchView(button.dataset.view));
@@ -4147,6 +4224,18 @@
         setSegmentValue(dom.imageSizeGroup, button.dataset.value);
         state.settings.imageSize = button.dataset.value;
       }
+    });
+    dom.outputFormatGroup.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-value]");
+      if (!button) return;
+      setSegmentValue(dom.outputFormatGroup, button.dataset.value);
+      state.settings.outputFormat = button.dataset.value;
+    });
+    dom.backgroundGroup.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-value]");
+      if (!button) return;
+      setSegmentValue(dom.backgroundGroup, button.dataset.value);
+      state.settings.background = button.dataset.value;
     });
     dom.thinkingLevelGroup.addEventListener("click", (event) => {
       const button = event.target.closest("[data-value]");
@@ -4329,6 +4418,17 @@
         ),
       );
     });
+    dom.settingControllerModelToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCombo(
+        dom.settingControllerModelMenu,
+        dom.settingControllerModelToggle,
+        dom.settingControllerModel,
+        controllerModelComboOptions(
+          dom.settingResponsesEndpoint.value.trim(),
+        ),
+      );
+    });
     dom.settingModelTheme.addEventListener("input", () => {
       dom.settingModelThemePreview.style.background =
         dom.settingModelTheme.value;
@@ -4389,6 +4489,17 @@
         modelComboOptions(
           dom.newModelProtocol.value,
           dom.newModelEndpoint.value.trim(),
+        ),
+      );
+    });
+    dom.newModelControllerToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCombo(
+        dom.newModelControllerMenu,
+        dom.newModelControllerToggle,
+        dom.newModelController,
+        controllerModelComboOptions(
+          dom.newModelResponsesEndpoint.value.trim(),
         ),
       );
     });
@@ -4527,8 +4638,8 @@
     fillSelect(dom.newModelOpenAIMode, constants.OPENAI_API_MODES, "auto");
     fillSelect(dom.settingDefaultAspect, constants.ASPECT_RATIOS, "auto");
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
-    fillSelect(dom.backgroundSelect, constants.BACKGROUNDS, "auto");
-    fillSelect(dom.outputFormatSelect, constants.OUTPUT_FORMATS, "png");
+    fillSegmentGroup(dom.backgroundGroup, constants.BACKGROUNDS, "auto");
+    fillSegmentGroup(dom.outputFormatGroup, constants.OUTPUT_FORMATS, "png");
     enhanceCustomSelects();
     renderAspectOptions();
     bindEvents();

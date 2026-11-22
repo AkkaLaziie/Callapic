@@ -174,20 +174,6 @@
     );
   }
 
-  function buildPrompt(options) {
-    const prompt = text(options.prompt).trim();
-    const instruction = text(options.modeInstruction).trim();
-    return [
-      prompt,
-      instruction ? `执行要求：${instruction}` : "",
-      options.mode === "cutout" || options.mode === "translucent"
-        ? "最终文件必须保留真实的透明通道，并以透明背景 PNG 输出。"
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  }
-
   function sourceToInput(source, index) {
     if (source.fileId) {
       return { type: "input_image", file_id: source.fileId };
@@ -213,7 +199,7 @@
     if (action === "edit" && !sources.length) {
       throw new Error("当前编辑模式至少需要一张输入图");
     }
-    const finalPrompt = buildPrompt(resolved);
+    const finalPrompt = text(resolved.prompt).trim();
     const content = [{ type: "input_text", text: finalPrompt }];
     sources.forEach((source, index) => {
       content.push({
