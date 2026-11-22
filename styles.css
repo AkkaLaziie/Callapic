@@ -2388,7 +2388,7 @@ svg {
 
 .api-mode-option {
   min-width: 0;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   padding: 5px 8px;
   overflow: hidden;
   color: #b9b9b9;

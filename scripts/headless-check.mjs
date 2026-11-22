@@ -170,31 +170,37 @@ const BROWSER_TEST = String.raw`
     Math.abs(sliderTrailingSpace) < 1,
     sliderTrailingSpace.toFixed(2) + "px",
   );
+  const naturalSliderButtonWidths = sliderButtons.map(
+    (button) => button.getBoundingClientRect().width,
+  );
   $("apiModeSlider").style.width = "120px";
   const narrowSliderBox = $("apiModeSlider").getBoundingClientRect();
   const narrowSliderButtonBoxes = sliderButtons.map((button) =>
     button.getBoundingClientRect(),
   );
   record(
-    "API slider shrinks both options together",
-    Math.abs(
-      narrowSliderButtonBoxes[0].width -
-        narrowSliderButtonBoxes[1].width,
-    ) < 1 &&
+    "API slider shrinks text-sized options together when space is tight",
+    naturalSliderButtonWidths[0] > naturalSliderButtonWidths[1] + 1 &&
+      narrowSliderButtonBoxes[0].width < naturalSliderButtonWidths[0] &&
+      narrowSliderButtonBoxes[1].width < naturalSliderButtonWidths[1] &&
+      Math.abs(
+        narrowSliderButtonBoxes[0].width -
+          narrowSliderButtonBoxes[1].width,
+      ) > 1 &&
       narrowSliderButtonBoxes[1].right <= narrowSliderBox.right - 3,
-    narrowSliderButtonBoxes
-      .map((box) => Math.round(box.width))
-      .join("/"),
+    naturalSliderButtonWidths.map((width) => Math.round(width)).join("/") +
+      " -> " +
+      narrowSliderButtonBoxes
+        .map((box) => Math.round(box.width))
+        .join("/"),
   );
   $("apiModeSlider").style.removeProperty("width");
   record(
     "API slider fits beside the session button without covering Generate",
     sliderBox.left >= sessionButtonBox.right - 1 &&
       sliderBox.right <= generateButtonBox.left + 1 &&
-      Math.abs(
-        sliderButtons[0].getBoundingClientRect().width -
-          sliderButtons[1].getBoundingClientRect().width,
-      ) < 1,
+      sliderButtons[0].getBoundingClientRect().width >
+        sliderButtons[1].getBoundingClientRect().width + 1,
     Math.round(sliderBox.left) +
       "-" +
       Math.round(sliderBox.right) +
