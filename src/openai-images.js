@@ -117,6 +117,17 @@
         `reference-${index + 1}.${extension}`,
       );
     });
+    const maskSource = sources.find((source) => source.maskBase64);
+    if (maskSource) {
+      form.append(
+        "mask",
+        new Blob(
+          [utils.base64ToUint8Array(maskSource.maskBase64)],
+          { type: "image/png" },
+        ),
+        "mask.png",
+      );
+    }
     return form;
   }
 

@@ -71,12 +71,17 @@ const editForm = images.buildEditForm({
   prompt: "让背景变成蓝色",
   mode: "inpaint",
   sources: [
-    { base64: "A".repeat(160), mimeType: "image/png" },
+    {
+      base64: "A".repeat(160),
+      maskBase64: "B".repeat(160),
+      mimeType: "image/png",
+    },
     { base64: "B".repeat(160), mimeType: "image/png" },
   ],
 });
 assert.equal(editForm.get("prompt"), "让背景变成蓝色");
 assert.equal(editForm.getAll("image[]").length, 2);
+assert.equal(editForm.get("mask") instanceof Blob, true);
 
 const parsed = images.parseResponse({
   data: [

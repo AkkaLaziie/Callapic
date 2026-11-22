@@ -168,6 +168,8 @@
       "settingDefaultSizeLabel",
       "settingDefaultThinking",
       "settingDefaultThinkingLabel",
+      "settingDefaultComplexityField",
+      "settingDefaultComplexity",
       "settingDefaultSummary",
       "modelGrid",
       "modelTabs",
@@ -250,6 +252,7 @@
       dom.settingDefaultAspect,
       dom.settingDefaultSize,
       dom.settingDefaultThinking,
+      dom.settingDefaultComplexity,
       dom.settingDefaultSummary,
       dom.settingAssetMaxAgeDays,
       dom.backgroundSelect,
@@ -1354,13 +1357,7 @@
   }
 
   function displayModels() {
-    const ordered = models.getAll();
-    const primaryIndex = ordered.findIndex((model) => model.id === "banana21");
-    if (primaryIndex > 0) {
-      const [primary] = ordered.splice(primaryIndex, 1);
-      ordered.unshift(primary);
-    }
-    return ordered;
+    return models.getAll();
   }
 
   function renderModelCards() {
@@ -1430,6 +1427,31 @@
       tab.setAttribute("aria-selected", selected ? "true" : "false");
       tab.style.setProperty("--tab-accent", model.theme);
       tab.textContent = model.name;
+      tab.draggable = true;
+      tab.addEventListener("dragstart", (event) => {
+        tab.classList.add("is-dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", model.id);
+        }
+      });
+      tab.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      });
+      tab.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const sourceId =
+          event.dataTransfer?.getData("text/plain") || "";
+        if (sourceId && sourceId !== model.id) {
+          models.reorder(sourceId, model.id);
+          renderModelTabs();
+          renderModelCards();
+        }
+      });
+      tab.addEventListener("dragend", () => {
+        tab.classList.remove("is-dragging");
+      });
       tab.addEventListener("click", () => {
         models.setSettingsActive(model.id);
         renderSettingsForm();
@@ -1475,10 +1497,11 @@
     dom.settingModelTheme.value = model.theme || "#9bb6ff";
     dom.settingModelThemePreview.style.background =
       model.theme || "#9bb6ff";
-    dom.settingDefaultSizeLabel.textContent =
-      protocolId === "openai" ? "默认输出尺寸" : "默认图片大小";
+    dom.settingDefaultSizeLabel.textContent = "默认尺寸";
     dom.settingDefaultThinkingLabel.textContent =
-      protocolId === "openai" ? "默认质量" : "默认思考等级";
+      protocolId === "openai"
+        ? "默认质量/精细度"
+        : "默认思考等级/复杂度";
     const controllerRow = dom.settingControllerModel?.closest(".field");
     if (controllerRow) {
       controllerRow.hidden =
@@ -1510,6 +1533,16 @@
       dom.settingDefaultThinking,
       levelOptions,
       defaultLevel,
+    );
+    const complexityOptions = constants.COMPLEXITY_LEVELS.filter((option) =>
+      uiOptions.complexityLevels.includes(option.value),
+    );
+    dom.settingDefaultComplexityField.hidden =
+      protocolId !== "openai" || !complexityOptions.length;
+    fillSelect(
+      dom.settingDefaultComplexity,
+      complexityOptions,
+      uiOptions.defaults.complexity,
     );
     const aspectOptions = constants.ASPECT_RATIOS.filter((option) =>
       uiOptions.aspectRatios.includes(option.value),
@@ -1760,6 +1793,7 @@
 
   function readSettingsForm() {
     const protocol = dom.settingProtocol.value || "gemini";
+    const settingsModel = models.getSettingsActive();
     const openaiApiMode =
       protocol === "openai"
         ? dom.settingOpenAIMode.value || "auto"
@@ -1802,7 +1836,9 @@
           protocol === "openai"
             ? dom.settingDefaultThinking.value
             : "auto",
-        complexity: state.settings.complexity || "high",
+        complexity: dom.settingDefaultComplexityField.hidden
+          ? settingsModel?.defaults?.complexity || ""
+          : dom.settingDefaultComplexity.value,
         customOutputSize: state.settings.customOutputSize || "",
         background: state.settings.background || "auto",
         outputFormat: state.settings.outputFormat || "png",
@@ -2054,7 +2090,8 @@
     const model = models.getActive();
     const available =
       model?.protocol === "openai" &&
-      ["auto", "responses"].includes(model.openaiApiMode || "auto");
+      ["auto", "responses"].includes(model.openaiApiMode || "auto") &&
+      currentSessionMode() === "single";
     dom.apiModeSlider.hidden = !available;
     if (!available) {
       state.openaiApiOverride = "";
@@ -2664,6 +2701,7 @@
   function toggleGenerationMode() {
     const next = currentSessionMode() === "multi" ? "single" : "multi";
     const model = models.getActive();
+    const selectedModelId = model?.id || "";
     if (
       next === "multi" &&
       model?.protocol === "openai" &&
@@ -2689,6 +2727,12 @@
       if (session) {
         applySettingsSnapshot(sessions.getLastSettingsSnapshot(session));
       }
+    }
+    const selectedModel = models.getById(selectedModelId);
+    if (selectedModel) {
+      models.setActive(selectedModel.id);
+      renderModelCards();
+      applyModelConstraints(selectedModel, { resetDefaults: false });
     }
     syncActiveSessionContext();
     renderSessions();
@@ -2923,20 +2967,20 @@
         added = await photoshopBridge.pickLocalImages();
       } else if (
         kind === "selection" &&
-        resolveOpenAIApi(
-          models.getActive() || {},
-          currentSessionMode(),
-        ).apiUsed === "responses" &&
+        models.getActive()?.protocol === "openai" &&
         ["inpaint", "remove"].includes(state.mode) &&
         typeof photoshopBridge.prepareLocalEdit === "function"
       ) {
         const settings = readGenerationSettings();
-        const prepared = await photoshopBridge.prepareLocalEdit({
-          endpoint: settings.endpoint,
-          apiKey: settings.apiKey,
-          protocol: "openai",
-          timeoutMs: settings.timeoutMs,
-        });
+        const prepared = await photoshopBridge.prepareLocalEdit(
+          {
+            endpoint: settings.endpoint,
+            apiKey: settings.apiKey,
+            protocol: "openai",
+            timeoutMs: settings.timeoutMs,
+          },
+          { uploadFiles: settings.apiUsed === "responses" },
+        );
         added = [
           {
             id: utils.uid("source"),
@@ -2944,7 +2988,8 @@
             label: "选区蒙版",
             slotName: "选区局部编辑",
             mimeType: "image/png",
-            base64: "",
+            base64: prepared.base64 || "",
+            maskBase64: prepared.maskBase64 || "",
             url: prepared.previewDataUrl,
             thumbnail: prepared.previewDataUrl,
             width: prepared.width,
@@ -2976,6 +3021,17 @@
       }
       state.sources.push(...added);
       normalizeSourceSlots();
+      const maskedSource = added.find(
+        (source) => source.maskBase64 || source.maskFileId,
+      );
+      if (maskedSource) {
+        state.sources = [
+          maskedSource,
+          ...state.sources.filter((source) => source.id !== maskedSource.id),
+        ];
+        normalizeSourceSlots();
+        showToast("蒙版只能应用于第一张参考图");
+      }
       added.forEach((source) => {
         if (source.kind === "selection" && source.selectionBounds) {
           state.selectionBounds = source.selectionBounds;
@@ -2988,7 +3044,9 @@
       await logger.info(`已获取 ${added.length} 张参考图`, {
         names: added.map((source) => source.slotName),
       });
-      showToast(`已添加 ${added.length} 张参考图`, "success");
+      if (!maskedSource) {
+        showToast(`已添加 ${added.length} 张参考图`, "success");
+      }
     } catch (error) {
       await logger.error("获取参考图失败", {
         message: utils.normalizeError(error),
@@ -3165,8 +3223,18 @@
     const usable = state.sources.filter(
       (source) => source.base64 || source.fileId,
     );
-    if (currentSessionMode() === "single") return usable;
-    return usable.filter((source) => source.state !== "context");
+    const requested =
+      currentSessionMode() === "single"
+        ? usable
+        : usable.filter((source) => source.state !== "context");
+    const masked = requested.find(
+      (source) => source.maskBase64 || source.maskFileId,
+    );
+    if (!masked || requested[0]?.id === masked.id) return requested;
+    return [
+      masked,
+      ...requested.filter((source) => source.id !== masked.id),
+    ];
   }
 
   async function saveGenerationDefaults(settingsForRequest) {
@@ -3218,18 +3286,6 @@
       showToast("当前编辑模式至少需要一张输入图", "error");
       return;
     }
-    if (
-      settingsForRequest.protocol === "openai" &&
-      settingsForRequest.apiUsed === "images" &&
-      ["inpaint", "remove"].includes(mode.id)
-    ) {
-      showToast(
-        "Images 标注编辑 UI 尚未实现，请切换到 Responses API",
-        "error",
-      );
-      return;
-    }
-
     try {
       const adapter = providerForSettings(settingsForRequest);
       adapter.validateSettings?.(settingsForRequest);

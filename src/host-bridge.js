@@ -87,7 +87,10 @@
 
   async function prepareLocalEdit(params) {
     const settings = params?.settings || {};
-    if (!openaiFiles) throw new Error("Files API 适配器不可用");
+    const uploadFiles = params?.uploadFiles !== false;
+    if (uploadFiles && !openaiFiles) {
+      throw new Error("Files API 适配器不可用");
+    }
     const maxBase64Length = Math.ceil((50 * 1024 * 1024 * 4) / 3);
     let pair = null;
     let maxPixels = 16777216;
@@ -106,6 +109,35 @@
     }
     if (!pair) {
       throw new Error("局部编辑图片或蒙版无法压缩到 50 MB 以内");
+    }
+    if (!uploadFiles) {
+      let previewDataUrl = "";
+      try {
+        previewDataUrl = await root.utils.createThumbnail(
+          pair.image.base64,
+          "image/png",
+          180,
+          0.72,
+        );
+      } catch (error) {
+        await root.logger.warn("局部编辑预览生成失败", {
+          message: error.message || String(error),
+        });
+      }
+      return {
+        base64: pair.image.base64,
+        maskBase64: pair.mask.base64,
+        providerFileIds: [],
+        width: pair.width,
+        height: pair.height,
+        mimeType: "image/png",
+        previewDataUrl,
+        resized: pair.resized,
+        documentId: pair.documentId,
+        documentName: pair.documentName,
+        selectionBounds: pair.selectionBounds,
+        selectionChannelName: pair.selectionChannelName,
+      };
     }
     let imageFile = null;
     let maskFile = null;

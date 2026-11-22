@@ -126,6 +126,39 @@ const BROWSER_TEST = String.raw`
         .querySelector('[data-api-mode="images"]')
         .classList.contains("is-selected"),
   );
+  const sliderStyle = getComputedStyle($("apiModeSlider"));
+  const selectedSliderStyle = getComputedStyle(
+    document.querySelector('[data-api-mode="images"]'),
+  );
+  const sliderButtons = Array.from(
+    $("apiModeSlider").querySelectorAll("[data-api-mode]"),
+  );
+  const sessionButtonBox = $("sessionModeButton").getBoundingClientRect();
+  const sliderBox = $("apiModeSlider").getBoundingClientRect();
+  const generateButtonBox = $("generateButton").getBoundingClientRect();
+  record(
+    "API slider uses 6px corners and the requested selected color",
+    sliderStyle.borderRadius === "6px" &&
+      selectedSliderStyle.borderRadius === "6px" &&
+      selectedSliderStyle.backgroundColor === "rgb(230, 230, 230)",
+    sliderStyle.borderRadius +
+      "/" +
+      selectedSliderStyle.borderRadius +
+      "/" +
+      selectedSliderStyle.backgroundColor,
+  );
+  record(
+    "API slider fits beside the session button without covering Generate",
+    sliderBox.left >= sessionButtonBox.right - 1 &&
+      sliderBox.right <= generateButtonBox.left + 1 &&
+      sliderButtons[0].getBoundingClientRect().width !==
+        sliderButtons[1].getBoundingClientRect().width,
+    Math.round(sliderBox.left) +
+      "-" +
+      Math.round(sliderBox.right) +
+      " / " +
+      Math.round(generateButtonBox.left),
+  );
   click(document.querySelector('[data-api-mode="responses"]'));
   await wait(40);
   record(
@@ -330,10 +363,53 @@ const BROWSER_TEST = String.raw`
     document.querySelectorAll("#modelTabs .model-tab").length === 4,
   );
   record(
-    "Nano Banana 2.1 is the first model card and settings tab",
-    $("modelGrid").firstElementChild.dataset.model === "banana21" &&
-      $("modelTabs").firstElementChild.dataset.modelTab === "banana21",
+    "model cards and tabs follow the stored model order",
+    $("modelGrid").firstElementChild.dataset.model === "banana" &&
+      $("modelTabs").firstElementChild.dataset.modelTab === "banana",
   );
+  record(
+    "model tabs wrap horizontally without a scrollbar",
+    getComputedStyle($("modelTabs")).flexWrap === "wrap" &&
+      getComputedStyle($("modelTabs")).overflowX === "visible",
+  );
+  const dragModelTab = async (sourceId, targetId) => {
+    const source = document.querySelector(
+      '[data-model-tab="' + sourceId + '"]',
+    );
+    const target = document.querySelector(
+      '[data-model-tab="' + targetId + '"]',
+    );
+    const dataTransfer = new DataTransfer();
+    source.dispatchEvent(
+      new DragEvent("dragstart", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+      }),
+    );
+    target.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+      }),
+    );
+    await wait(80);
+  };
+  await dragModelTab("banana21", "gpt");
+  record(
+    "dragging settings tabs reorders generation model cards",
+    Array.from($("modelTabs").children)
+      .map((item) => item.dataset.modelTab)
+      .join(",") ===
+      Array.from($("modelGrid").children)
+        .map((item) => item.dataset.model)
+        .join(",") &&
+      B.models.getAll()[2].id === "banana21",
+  );
+  await dragModelTab("banana21", "gpt");
+  banana21Option = modelCard("banana21");
+  bananaOption = modelCard("banana");
   click(banana21Option);
   await wait(80);
   banana21Option = modelCard("banana21");
@@ -1378,6 +1454,18 @@ const BROWSER_TEST = String.raw`
     ) &&
       $("validateSettingsButton").textContent.trim() === "测试",
   );
+  const themePickerBox = $("settingModelTheme")
+    .closest(".settings-theme-picker")
+    .getBoundingClientRect();
+  const testButtonBox = $("validateSettingsButton").getBoundingClientRect();
+  record(
+    "settings theme picker is vertically centered with action buttons",
+    Math.abs(
+      themePickerBox.top +
+        themePickerBox.height / 2 -
+        (testButtonBox.top + testButtonBox.height / 2),
+    ) < 2,
+  );
   const settingsLabels = Array.from(
     document.querySelectorAll(
       ".settings-body > .settings-grid .field > span:first-child",
@@ -1492,6 +1580,11 @@ const BROWSER_TEST = String.raw`
     $("settingModelId").value === "gpt-image-2.6-sunburst" &&
       $("settingControllerModel").value === "gpt-6-astra",
     $("settingModelId").value + "/" + $("settingEndpoint").value,
+  );
+  record(
+    "GPT 2.6 has an explicit default complexity setting",
+    !$("settingDefaultComplexityField").hidden &&
+      $("settingDefaultComplexity").value === "high",
   );
   click(document.querySelector('[data-model-tab="banana"]'));
   await wait(120);
@@ -2179,12 +2272,37 @@ const BROWSER_TEST = String.raw`
       openaiResult.revisedPrompt === "revised image prompt" &&
       openaiResult.image.base64.length > 20,
   );
+  if (modeLabelNow() === "多轮迭代模式") {
+    click($("sessionModeButton"));
+    await wait(80);
+  }
+  click(document.querySelector('[data-api-mode="images"]'));
+  await wait(40);
   click(document.querySelector('#modeGrid [data-mode="inpaint"]'));
   await wait(80);
   let localEditRequest = null;
+  let localEditOptions = null;
   const originalPrepareLocalEdit = B.photoshop.prepareLocalEdit;
-  B.photoshop.prepareLocalEdit = async (settings) => {
+  B.photoshop.prepareLocalEdit = async (settings, options) => {
     localEditRequest = settings;
+    localEditOptions = options;
+    if (options?.uploadFiles === false) {
+      return {
+        base64:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+        maskBase64:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+        providerFileIds: [],
+        width: 1,
+        height: 1,
+        previewDataUrl:
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+        documentId: 77,
+        documentName: "mask-test.psd",
+        selectionBounds: { left: 0, top: 0, right: 1, bottom: 1 },
+        selectionChannelName: "Laziie mask test images",
+      };
+    }
     return {
       fileId: "file-local-image",
       maskFileId: "file-local-mask",
@@ -2202,9 +2320,13 @@ const BROWSER_TEST = String.raw`
   click($("addSelectionSource"));
   await wait(120);
   record(
-    "GPT inpaint captures a Files API image and mask pair",
+    "Images inpaint uses a local image and mask pair",
     localEditRequest?.protocol === "openai" &&
       localEditRequest?.apiKey === "openai-test-key" &&
+      localEditOptions?.uploadFiles === false &&
+      $("toastRegion").textContent.includes(
+        "蒙版只能应用于第一张参考图",
+      ) &&
       document.querySelectorAll(".source-slot img").length >= 2,
     JSON.stringify({
       request: localEditRequest,
@@ -2212,6 +2334,15 @@ const BROWSER_TEST = String.raw`
         (image) => image.alt,
       ),
     }),
+  );
+  click(document.querySelector('[data-api-mode="responses"]'));
+  await wait(40);
+  click($("addSelectionSource"));
+  await wait(120);
+  record(
+    "Responses inpaint uploads the image and mask to Files API",
+    localEditOptions?.uploadFiles === true,
+    JSON.stringify(localEditOptions),
   );
   B.photoshop.prepareLocalEdit = originalPrepareLocalEdit;
 

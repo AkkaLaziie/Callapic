@@ -30,7 +30,7 @@
       thinkingSummaries: text(defaults.thinkingSummaries) || "none",
       customOutputSize: text(defaults.customOutputSize),
       quality: text(defaults.quality) || "auto",
-      complexity: text(defaults.complexity) || "high",
+      complexity: text(defaults.complexity),
       background: text(defaults.background) || "auto",
       outputFormat: text(defaults.outputFormat) || "png",
       outputCompression: text(defaults.outputCompression),
@@ -258,6 +258,22 @@
       this.settingsActiveId = model.id;
       this.persist();
       return model;
+    }
+
+    reorder(sourceId, targetId) {
+      const fromIndex = this.models.findIndex(
+        (model) => model.id === sourceId,
+      );
+      const toIndex = this.models.findIndex(
+        (model) => model.id === targetId,
+      );
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) {
+        return this.models.slice();
+      }
+      const [moved] = this.models.splice(fromIndex, 1);
+      this.models.splice(toIndex, 0, moved);
+      this.persist();
+      return this.models.slice();
     }
 
     update(modelId, patch) {

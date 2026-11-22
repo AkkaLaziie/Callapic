@@ -44,7 +44,7 @@
                 <button class="mode-button is-selected" type="button" data-mode="free">自由生成</button>
                 <button class="mode-button" type="button" data-mode="inpaint">局部重绘</button>
                 <button class="mode-button" type="button" data-mode="outpaint">扩图</button>
-                <button class="mode-button" type="button" data-mode="cutout">一键抠图</button>
+                <button class="mode-button" type="button" data-mode="cutout">抠图</button>
                 <button class="mode-button" type="button" data-mode="translucent">半透明抠图</button>
                 <button class="mode-button" type="button" data-mode="remove">移除物体</button>
                 <button class="mode-button" type="button" data-mode="compose">多参考合成</button>
@@ -334,8 +334,12 @@
                 </label>
 
                 <label class="field">
-                  <span id="settingDefaultThinkingLabel">默认思考等级</span>
+                  <span id="settingDefaultThinkingLabel">默认思考等级/复杂度</span>
                   <select id="settingDefaultThinking"></select>
+                </label>
+                <label class="field" id="settingDefaultComplexityField" hidden>
+                  <span>默认思考等级/复杂度</span>
+                  <select id="settingDefaultComplexity"></select>
                 </label>
                 <label class="field">
                   <span>默认思考过程</span>
@@ -404,6 +408,10 @@
               <span class="session-mode-dot" aria-hidden="true"></span>
               <span class="session-mode-label" id="sessionModeLabel">单次指令模式</span>
             </button>
+            <div class="api-mode-slider" id="apiModeSlider" role="group" aria-label="OpenAI API" hidden>
+              <button class="api-mode-option is-selected" type="button" data-api-mode="responses">Responses API</button>
+              <button class="api-mode-option" type="button" data-api-mode="images">Image API</button>
+            </div>
             <div class="context-hint" id="contextHint" hidden>
               <button class="context-hint-text" type="button" id="contextHintButton">
                 <span class="context-hint-prefix">当前位于：</span><span class="context-hint-target" id="contextHintTarget"></span>
@@ -415,10 +423,6 @@
                 <img id="contextPreviewImage" alt="上一轮结果" />
               </div>
             </div>
-          </div>
-          <div class="api-mode-slider" id="apiModeSlider" role="group" aria-label="OpenAI API" hidden>
-            <button class="api-mode-option is-selected" type="button" data-api-mode="responses">Responses API</button>
-            <button class="api-mode-option" type="button" data-api-mode="images">Image API</button>
           </div>
           <div class="action-bar-main">
             <button class="primary-button generate-button" type="button" id="generateButton">
