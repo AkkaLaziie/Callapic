@@ -18,11 +18,11 @@
     return require("uxp");
   }
 
-  async function executeModal(label, callback) {
+  async function executeModal(label, callback, timeoutMs) {
     const { core } = getPhotoshop();
     return core.executeAsModal(callback, {
       commandName: label || "Laziie AI",
-      timeOut: 15000,
+      timeOut: Math.max(15000, Number(timeoutMs) || 15000),
     });
   }
 
@@ -150,11 +150,20 @@
         encodeOptions.quality = settings.quality || 0.88;
       }
       const encoded = await imaging.encodeImageData(encodeOptions);
+      const base64 = encodedImageToBase64(encoded);
+      const mimeType = format === "png" ? "image/png" : "image/jpeg";
+      let width = Math.round(image.width || 0);
+      let height = Math.round(image.height || 0);
+      if (!width || !height) {
+        const dimensions = await utils.getImageDimensions(base64, mimeType);
+        width = dimensions.width;
+        height = dimensions.height;
+      }
       return {
-        base64: encodedImageToBase64(encoded),
-        width: Math.round(image.width || 0),
-        height: Math.round(image.height || 0),
-        mimeType: format === "png" ? "image/png" : "image/jpeg",
+        base64,
+        width,
+        height,
+        mimeType,
       };
     } finally {
       try {
@@ -210,6 +219,7 @@
               bottom: document.height,
             },
           }),
+        120000,
       );
       const source = await sourceFromPixelCapture(capture, "当前文档", {
         kind: "document",
@@ -433,13 +443,29 @@
 
   async function captureLocalEditPair(options) {
     const original = ensureDocument();
-    const selectionBounds = original.selection?.bounds;
-    if (!selectionBounds) throw new Error("当前没有活动选区");
-    const target = localEditTargetSize(
+    const selectionBounds = utils.clampSelectionBounds(
+      original.selection?.bounds,
       original.width,
       original.height,
-      options?.maxPixels,
     );
+    if (!selectionBounds) throw new Error("当前没有活动选区");
+    const requestedWidth = Math.round(Number(options?.targetWidth) || 0);
+    const requestedHeight = Math.round(Number(options?.targetHeight) || 0);
+    const target =
+      requestedWidth > 0 && requestedHeight > 0
+        ? {
+            width: requestedWidth,
+            height: requestedHeight,
+            resized:
+              requestedWidth !== original.width ||
+              requestedHeight !== original.height,
+          }
+        : localEditTargetSize(
+            original.width,
+            original.height,
+            options?.maxPixels,
+          );
+    const captureImage = options?.captureImage !== false;
     const documentId = original.id;
     const documentName = original.name;
     const channelName = `Laziie Local Edit ${Date.now()}`;
@@ -478,11 +504,13 @@
           right: duplicate.width,
           bottom: duplicate.height,
         };
-        const image = await capturePixelsTask(duplicate.id, {
-          sourceBounds: fullBounds,
-          maxSize: Math.max(duplicate.width, duplicate.height),
-          format: "png",
-        });
+        const image = captureImage
+          ? await capturePixelsTask(duplicate.id, {
+              sourceBounds: fullBounds,
+              maxSize: Math.max(duplicate.width, duplicate.height),
+              format: "png",
+            })
+          : null;
         await action.batchPlay(
           [
             {
@@ -504,6 +532,9 @@
           channel,
           constants.SelectionType.REPLACE,
         );
+        if (!duplicate.selection?.bounds) {
+          throw new Error("无法恢复选区蒙版");
+        }
         await action.batchPlay(
           [
             {
@@ -524,24 +555,58 @@
         );
         const maskLayer = duplicate.activeLayers?.[0];
         if (!maskLayer) throw new Error("无法创建选区蒙版图层");
+        await action.batchPlay(
+          [
+            {
+              _obj: "fill",
+              using: {
+                _enum: "fillContents",
+                _value: "color",
+              },
+              color: {
+                _obj: "RGBColor",
+                red: 0,
+                green: 0,
+                blue: 0,
+              },
+            },
+          ],
+          {},
+        );
+        const maskBounds = selectionBounds;
+        maskLayer.visible = true;
+        flattenLayers(duplicate.layers).forEach((layer) => {
+          if (layer.id !== maskLayer.id) layer.visible = false;
+        });
         const mask = await capturePixelsTask(duplicate.id, {
-          layerId: maskLayer.id,
           sourceBounds: fullBounds,
           maxSize: Math.max(duplicate.width, duplicate.height),
           format: "png",
         });
+        const maskPreview = captureImage
+          ? null
+          : await capturePixelsTask(duplicate.id, {
+              sourceBounds: fullBounds,
+              maxSize: 640,
+              format: "png",
+            });
         if (
-          image.width !== mask.width ||
-          image.height !== mask.height
+          image &&
+          (image.width !== mask.width ||
+            image.height !== mask.height)
         ) {
           throw new Error("基准图与蒙版尺寸不一致");
         }
         return {
           image,
           mask,
-          width: image.width,
-          height: image.height,
+          maskPreview,
+          width: mask.width,
+          height: mask.height,
           resized: target.resized,
+          maskBounds,
+          documentWidth: original.width,
+          documentHeight: original.height,
         };
       } catch (error) {
         app.activeDocument = original;
@@ -556,15 +621,21 @@
           });
         }
       }
-    });
-    await logger.info("已生成局部编辑基准图与蒙版", {
+    }, 120000);
+    await logger.info(
+      captureImage ? "已生成局部编辑基准图与蒙版" : "已生成局部编辑蒙版",
+      {
       documentId,
       documentName,
       width: result.width,
       height: result.height,
       resized: result.resized,
       selectionBounds,
-    });
+      maskBounds: result.maskBounds,
+      documentWidth: result.documentWidth,
+      documentHeight: result.documentHeight,
+      },
+    );
     return Object.assign(result, {
       documentId,
       documentName,

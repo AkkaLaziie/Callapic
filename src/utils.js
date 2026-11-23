@@ -339,6 +339,32 @@
     });
   }
 
+  async function createPngThumbnail(base64, mimeType, maxSize) {
+    const sourceMime = mimeType || "image/png";
+    const limit = maxSize || 520;
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        const width = image.naturalWidth || image.width;
+        const height = image.naturalHeight || image.height;
+        if (!width || !height) {
+          resolve(`data:${sourceMime};base64,${base64}`);
+          return;
+        }
+        const scale = Math.min(1, limit / Math.max(width, height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/png"));
+      };
+      image.onerror = () =>
+        resolve(`data:${sourceMime};base64,${base64}`);
+      image.src = `data:${sourceMime};base64,${base64}`;
+    });
+  }
+
   async function copyTextToClipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -431,11 +457,23 @@
 
   function clampSelectionBounds(bounds, width, height) {
     if (!bounds) return null;
+    const left = Number(bounds.left ?? bounds._left);
+    const top = Number(bounds.top ?? bounds._top);
+    const right = Number(bounds.right ?? bounds._right);
+    const bottom = Number(bounds.bottom ?? bounds._bottom);
+    if (
+      !Number.isFinite(left) ||
+      !Number.isFinite(top) ||
+      !Number.isFinite(right) ||
+      !Number.isFinite(bottom)
+    ) {
+      return null;
+    }
     return {
-      top: Math.max(0, Math.floor(bounds.top)),
-      left: Math.max(0, Math.floor(bounds.left)),
-      bottom: Math.min(Math.ceil(height), Math.ceil(bounds.bottom)),
-      right: Math.min(Math.ceil(width), Math.ceil(bounds.right)),
+      top: Math.max(0, Math.floor(top)),
+      left: Math.max(0, Math.floor(left)),
+      bottom: Math.min(Math.ceil(height), Math.ceil(bottom)),
+      right: Math.min(Math.ceil(width), Math.ceil(right)),
     };
   }
 
@@ -456,6 +494,7 @@
     detectImageMime,
     getImageDimensions,
     createThumbnail,
+    createPngThumbnail,
     copyTextToClipboard,
     parseCustomHeaders,
     normalizeError,

@@ -8,10 +8,13 @@
   const openaiFiles = root.openaiFiles;
   const view = document.getElementById("pluginWebview");
   const incomingRequests = new Map();
+  const localEditCache = new Map();
   const BRIDGE_PROTOCOL = 2;
   const CHUNK_SIZE = 64 * 1024;
   const MAX_CHUNKS = 1024;
   const REQUEST_TTL_MS = 30000;
+  const LOCAL_EDIT_CACHE_LIMIT = 2;
+  let localEditCacheSequence = 0;
 
   function isAllowedNetworkUrl(rawUrl) {
     let url;
@@ -85,22 +88,56 @@
     return result;
   }
 
-  async function prepareLocalEdit(params) {
-    const settings = params?.settings || {};
-    const uploadFiles = params?.uploadFiles !== false;
-    if (uploadFiles && !openaiFiles) {
-      throw new Error("Files API 适配器不可用");
+  async function releaseLocalEditEntry(entry, settings, deleteFiles) {
+    if (!entry) return;
+    if (deleteFiles && entry.providerFileIds?.length && openaiFiles) {
+      await Promise.all(
+        entry.providerFileIds.map((fileId) =>
+          openaiFiles
+            .deleteFile({
+              endpoint: settings?.endpoint,
+              apiKey: settings?.apiKey,
+              fileId,
+            })
+            .catch(() => false),
+        ),
+      );
     }
+    if (entry.selectionChannelName) {
+      await photoshop
+        .deleteLocalEditChannel(entry.selectionChannelName)
+        .catch(() => false);
+    }
+  }
+
+  async function pruneLocalEditCache() {
+    while (localEditCache.size > LOCAL_EDIT_CACHE_LIMIT) {
+      const oldest = localEditCache.entries().next().value;
+      if (!oldest) break;
+      localEditCache.delete(oldest[0]);
+      await releaseLocalEditEntry(oldest[1], null, false);
+    }
+  }
+
+  async function prepareLocalEdit(params) {
+    const targetWidth = Math.round(Number(params?.targetWidth) || 0);
+    const targetHeight = Math.round(Number(params?.targetHeight) || 0);
     const maxBase64Length = Math.ceil((50 * 1024 * 1024 * 4) / 3);
     let pair = null;
     let maxPixels = 16777216;
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      pair = await photoshop.captureLocalEditPair({ maxPixels });
-      const fits =
-        pair.image.base64.length <= maxBase64Length &&
-        pair.mask.base64.length <= maxBase64Length;
+      pair = await photoshop.captureLocalEditPair({
+        maxPixels,
+        targetWidth,
+        targetHeight,
+        captureImage: false,
+      });
+      const fits = pair.mask.base64.length <= maxBase64Length;
       if (fits) break;
       await photoshop.deleteLocalEditChannel(pair.selectionChannelName);
+      if (targetWidth > 0 && targetHeight > 0) {
+        throw new Error("当前选区的蒙版超过 50 MB，无法提交");
+      }
       maxPixels = Math.max(
         655360,
         Math.floor(pair.width * pair.height * 0.65),
@@ -108,102 +145,159 @@
       pair = null;
     }
     if (!pair) {
-      throw new Error("局部编辑图片或蒙版无法压缩到 50 MB 以内");
+      throw new Error("局部编辑蒙版无法压缩到 50 MB 以内");
     }
-    if (!uploadFiles) {
-      let previewDataUrl = "";
-      try {
-        previewDataUrl = await root.utils.createThumbnail(
-          pair.image.base64,
-          "image/png",
-          180,
-          0.72,
-        );
-      } catch (error) {
-        await root.logger.warn("局部编辑预览生成失败", {
-          message: error.message || String(error),
-        });
-      }
-      return {
-        base64: pair.image.base64,
-        maskBase64: pair.mask.base64,
-        providerFileIds: [],
-        width: pair.width,
-        height: pair.height,
-        mimeType: "image/png",
-        previewDataUrl,
-        resized: pair.resized,
-        documentId: pair.documentId,
-        documentName: pair.documentName,
-        selectionBounds: pair.selectionBounds,
-        selectionChannelName: pair.selectionChannelName,
-      };
+    const maskPreviewDataUrl = pair.maskPreview?.base64
+      ? `data:image/png;base64,${pair.maskPreview.base64}`
+      : `data:image/png;base64,${pair.mask.base64}`;
+    const maskSourceDataUrl = `data:image/png;base64,${pair.mask.base64}`;
+    const maskCacheId = `mask-${Date.now()}-${++localEditCacheSequence}`;
+    localEditCache.set(maskCacheId, {
+      maskBase64: pair.mask.base64,
+      width: pair.width,
+      height: pair.height,
+      resized: pair.resized,
+      documentId: pair.documentId,
+      documentName: pair.documentName,
+      documentWidth: pair.documentWidth,
+      documentHeight: pair.documentHeight,
+      selectionBounds: pair.selectionBounds,
+      selectionChannelName: pair.selectionChannelName,
+      fileId: "",
+      maskFileId: "",
+      providerFileIds: [],
+      createdAt: Date.now(),
+    });
+    pruneLocalEditCache().catch((error) => {
+      root.logger.warn("清理旧本地蒙版缓存失败", {
+        message: error.message || String(error),
+      });
+    });
+    await root.logger.info("本地蒙版缓存已建立", {
+      maskCacheId,
+      width: pair.width,
+      height: pair.height,
+    });
+    return {
+      maskCacheId,
+      maskPreviewDataUrl,
+      maskSourceDataUrl,
+      width: pair.width,
+      height: pair.height,
+      resized: pair.resized,
+      documentId: pair.documentId,
+      documentName: pair.documentName,
+      documentWidth: pair.documentWidth,
+      documentHeight: pair.documentHeight,
+      selectionBounds: pair.selectionBounds,
+      selectionChannelName: pair.selectionChannelName,
+    };
+  }
+
+  async function clearLocalEditCache(params) {
+    const maskCacheId = String(params?.maskCacheId || "");
+    const entry = localEditCache.get(maskCacheId);
+    const removed = localEditCache.delete(maskCacheId);
+    if (removed) {
+      await releaseLocalEditEntry(
+        entry,
+        params?.settings || {},
+        Boolean(params?.deleteFiles),
+      );
     }
-    let imageFile = null;
-    let maskFile = null;
-    try {
-      imageFile = await openaiFiles.uploadFile({
-        endpoint: settings.endpoint,
-        apiKey: settings.apiKey,
-        base64: pair.image.base64,
-        mimeType: "image/png",
-        filename: `laziie-local-${Date.now()}.png`,
-      });
-      maskFile = await openaiFiles.uploadFile({
-        endpoint: settings.endpoint,
-        apiKey: settings.apiKey,
-        base64: pair.mask.base64,
-        mimeType: "image/png",
-        filename: `laziie-mask-${Date.now()}.png`,
-      });
-      let previewDataUrl = "";
-      try {
-        previewDataUrl = await root.utils.createThumbnail(
-          pair.image.base64,
-          "image/png",
-          180,
-          0.72,
-        );
-      } catch (error) {
-        await root.logger.warn("局部编辑预览生成失败", {
-          message: error.message || String(error),
-        });
-      }
-      return {
-        fileId: imageFile.id,
-        maskFileId: maskFile.id,
-        providerFileIds: [imageFile.id, maskFile.id],
-        width: pair.width,
-        height: pair.height,
-        mimeType: "image/png",
-        previewDataUrl,
-        resized: pair.resized,
-        documentId: pair.documentId,
-        documentName: pair.documentName,
-        selectionBounds: pair.selectionBounds,
-        selectionChannelName: pair.selectionChannelName,
-      };
-    } catch (error) {
-      if (imageFile?.id) {
-        await openaiFiles
-          .deleteFile({
+    return removed;
+  }
+
+  async function clearLocalEditFiles(params) {
+    const maskCacheId = String(params?.maskCacheId || "");
+    const entry = localEditCache.get(maskCacheId);
+    if (!entry || !entry.providerFileIds?.length) return true;
+    const settings = params?.settings || {};
+    await Promise.all(
+      entry.providerFileIds.map((fileId) =>
+        openaiFiles
+          ?.deleteFile({
             endpoint: settings.endpoint,
             apiKey: settings.apiKey,
-            fileId: imageFile.id,
+            fileId,
           })
-          .catch(() => {});
-      }
-      if (maskFile?.id) {
-        await openaiFiles
-          .deleteFile({
-            endpoint: settings.endpoint,
-            apiKey: settings.apiKey,
-            fileId: maskFile.id,
-          })
-          .catch(() => {});
-      }
-      throw error;
+          .catch(() => false),
+      ),
+    );
+    entry.fileId = "";
+    entry.maskFileId = "";
+    entry.providerFileIds = [];
+    return true;
+  }
+
+  async function updateLocalEditMask(params) {
+    const entry = localEditCache.get(String(params?.maskCacheId || ""));
+    const maskBase64 = String(params?.maskBase64 || "");
+    if (!entry || !maskBase64) return false;
+    entry.maskBase64 = maskBase64;
+    entry.fileId = "";
+    entry.maskFileId = "";
+    entry.providerFileIds = [];
+    return true;
+  }
+
+  async function prepareGenerateParams(params) {
+    const options = Object.assign({}, params || {});
+    const sources = Array.isArray(options.sources)
+      ? options.sources.slice()
+      : [];
+    const maskIndex = sources.findIndex((source) => source.maskCacheId);
+    if (maskIndex < 0) {
+      return { params: options, maskFileIds: [] };
     }
+    const source = sources[maskIndex];
+    const entry = localEditCache.get(source.maskCacheId);
+    if (!entry) {
+      throw new Error("本地蒙版缓存已失效，请重新添加或更新蒙版");
+    }
+    const settings = options.settings || {};
+    const usesImages = String(settings.endpoint || "").includes("/images/");
+    const enriched = Object.assign({}, source, {
+      maskBase64: entry.maskBase64,
+      width: entry.width,
+      height: entry.height,
+      maskCacheId: source.maskCacheId,
+    });
+    if (!usesImages) {
+      if (!openaiFiles) throw new Error("Files API 适配器不可用");
+      if (!enriched.base64) {
+        throw new Error("首张参考图缺少本地图片数据");
+      }
+      if (!entry.fileId) {
+        const imageFile = await openaiFiles.uploadFile({
+          endpoint: settings.endpoint,
+          apiKey: settings.apiKey,
+          base64: enriched.base64,
+          mimeType: enriched.mimeType || "image/png",
+          filename: `laziie-local-${Date.now()}.png`,
+        });
+        entry.fileId = imageFile.id;
+      }
+      if (!entry.maskFileId) {
+        const maskFile = await openaiFiles.uploadFile({
+          endpoint: settings.endpoint,
+          apiKey: settings.apiKey,
+          base64: entry.maskBase64,
+          mimeType: "image/png",
+          filename: `laziie-mask-${Date.now()}.png`,
+        });
+        entry.maskFileId = maskFile.id;
+      }
+      entry.providerFileIds = [entry.fileId, entry.maskFileId];
+      enriched.fileId = entry.fileId;
+      enriched.maskFileId = entry.maskFileId;
+      enriched.providerFileIds = entry.providerFileIds.slice();
+    }
+    sources[maskIndex] = enriched;
+    return {
+      params: Object.assign({}, options, { sources }),
+      maskFileIds: entry.providerFileIds.slice(),
+    };
   }
 
   async function deleteOpenAIFiles(params) {
@@ -315,8 +409,13 @@
         return true;
       case "network:fetch":
         return requestNetwork(params);
-      case "asset:generate":
-        return assetManager.generate(params);
+      case "asset:generate": {
+        const prepared = await prepareGenerateParams(params);
+        const result = await assetManager.generate(prepared.params);
+        return Object.assign({}, result, {
+          maskFileIds: prepared.maskFileIds,
+        });
+      }
       case "asset:getDataUrl":
         return assetManager.getAssetDataUrl(String(params.assetId));
       case "asset:place":
@@ -333,6 +432,12 @@
         );
       case "openai:prepareLocalEdit":
         return prepareLocalEdit(params);
+      case "openai:clearLocalEditCache":
+        return clearLocalEditCache(params);
+      case "openai:clearLocalEditFiles":
+        return clearLocalEditFiles(params);
+      case "openai:updateLocalEditMask":
+        return updateLocalEditMask(params);
       case "openai:deleteFiles":
         return deleteOpenAIFiles(params);
       case "photoshop:captureSource":

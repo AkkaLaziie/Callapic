@@ -63,11 +63,30 @@
                   <button class="tool-button" type="button" id="addLayerSource">图层</button>
                   <button class="tool-button" type="button" id="addDocumentSource">当前文档</button>
                 </div>
+                <div class="source-mask-control">
+                  <label class="compact-switch" for="maskToggle">
+                    <span>蒙版</span>
+                    <input id="maskToggle" type="checkbox" />
+                  </label>
+                  <span class="field-help" tabindex="0" aria-label="仅 GPT-Image 模型支持" data-tooltip="仅 GPT-Image 模型支持">?</span>
+                </div>
                 <button class="icon-button danger clear-sources-button" type="button" id="clearSourcesButton" title="清空参考图" aria-label="清空参考图">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
               </div>
               <div class="source-grid" id="sourceList" aria-label="参考图槽位"></div>
+              <div class="mask-panel" id="maskPanel" hidden>
+                <div class="mask-preview">
+                  <img id="maskPreviewImage" alt="蒙版效果预览" hidden />
+                  <div class="mask-preview-empty" id="maskPreviewEmpty">添加当前选区蒙版后在此预览</div>
+                </div>
+                <div class="mask-actions">
+                  <button class="secondary-button" type="button" id="addMaskButton">添加蒙版</button>
+                  <button class="secondary-button" type="button" id="updateMaskButton">更新蒙版</button>
+                  <button class="secondary-button" type="button" id="clearLocalMaskButton">清空本地蒙版缓存</button>
+                  <button class="secondary-button" type="button" id="clearServerMaskButton">清空服务端 fileId</button>
+                </div>
+              </div>
             </section>
 
             <section class="section-block">

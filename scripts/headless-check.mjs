@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.2.4",
-    $("appVersion").textContent.trim() === "v0.2.4",
+    "version is v0.2.5",
+    $("appVersion").textContent.trim() === "v0.2.5",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,8 +60,24 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.2.4",
+    B.constants.VERSION === "0.2.5",
     B.constants.VERSION,
+  );
+  record(
+    "selection bounds normalize Photoshop underscore fields",
+    (() => {
+      const bounds = B.utils.clampSelectionBounds(
+        { _left: 4.2, _top: 5.8, _right: 20.1, _bottom: 30.9 },
+        40,
+        40,
+      );
+      return (
+        bounds?.left === 4 &&
+        bounds?.top === 5 &&
+        bounds?.right === 21 &&
+        bounds?.bottom === 31
+      );
+    })(),
   );
   const secureBytes = new TextEncoder().encode("key-测试");
   record(
@@ -404,6 +420,13 @@ const BROWSER_TEST = String.raw`
     "custom output size uses a half-width field",
     Boolean(customSizeGrid) && !customSizeField.classList.contains("field-full"),
   );
+  record(
+    "mask toggle is available for GPT-Image with the required tooltip",
+    !$("maskToggle").disabled &&
+      document
+        .querySelector(".source-mask-control .field-help")
+        .getAttribute("data-tooltip") === "仅 GPT-Image 模型支持",
+  );
   click(bananaOption);
   await wait(80);
   bananaOption = modelCard("banana");
@@ -413,6 +436,10 @@ const BROWSER_TEST = String.raw`
     bananaOption.classList.contains("is-selected") &&
       !size512.hidden &&
       mediumButton.hidden,
+  );
+  record(
+    "mask toggle disables for non GPT-Image models",
+    $("maskToggle").disabled && $("maskPanel").hidden,
   );
   record(
     "selected banana icon uses #d9d182",
@@ -2466,70 +2493,185 @@ const BROWSER_TEST = String.raw`
   click(document.querySelector('#modeGrid [data-mode="inpaint"]'));
   await wait(80);
   let localEditRequest = null;
-  let localEditOptions = null;
+  let localEditCalls = 0;
+  let clearLocalRequest = null;
+  let deletedServerIds = [];
+  let clearCachedFilesRequest = null;
+  let regularSelectionCapture = false;
+  const capturedSourceKinds = [];
+  let maskedGenerateParams = null;
   const originalPrepareLocalEdit = B.photoshop.prepareLocalEdit;
-  B.photoshop.prepareLocalEdit = async (settings, options) => {
-    localEditRequest = settings;
-    localEditOptions = options;
-    if (options?.uploadFiles === false) {
+  const originalCaptureSource = B.photoshop.captureSource;
+  const originalClearLocalMaskCache = B.photoshop.clearLocalMaskCache;
+  const originalClearLocalMaskFiles = B.photoshop.clearLocalMaskFiles;
+  const originalUpdateLocalMask = B.photoshop.updateLocalMask;
+  const originalDeleteOpenAIFiles = B.photoshop.deleteOpenAIFiles;
+  B.photoshop.captureSource = async (kind) => {
+    capturedSourceKinds.push(kind);
+    if (kind === "selection") regularSelectionCapture = true;
+    if (kind === "document") {
       return {
+        id: "mask-document-source",
+        kind: "document",
+        label: "当前文档",
+        slotName: "",
+        mimeType: "image/png",
         base64:
           "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
-        maskBase64:
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
-        providerFileIds: [],
+        url:
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
         width: 1,
         height: 1,
-        previewDataUrl:
-          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
         documentId: 77,
-        documentName: "mask-test.psd",
-        selectionBounds: { left: 0, top: 0, right: 1, bottom: 1 },
-        selectionChannelName: "Laziie mask test images",
       };
     }
+    return originalCaptureSource(kind);
+  };
+  B.photoshop.prepareLocalEdit = async (options) => {
+    localEditRequest = options;
+    localEditCalls += 1;
     return {
-      fileId: "file-local-image",
-      maskFileId: "file-local-mask",
-      providerFileIds: ["file-local-image", "file-local-mask"],
+      maskCacheId: "mask-cache-" + localEditCalls,
+      maskPreviewDataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      maskSourceDataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
       width: 1,
       height: 1,
-      previewDataUrl:
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
       documentId: 77,
       documentName: "mask-test.psd",
       selectionBounds: { left: 0, top: 0, right: 1, bottom: 1 },
       selectionChannelName: "Laziie mask test",
     };
   };
+  B.photoshop.clearLocalMaskCache = async (id, settings, deleteFiles) => {
+    clearLocalRequest = { id, settings, deleteFiles };
+    return true;
+  };
+  B.photoshop.clearLocalMaskFiles = async (id, settings) => {
+    clearCachedFilesRequest = { id, settings };
+    return true;
+  };
+  B.photoshop.updateLocalMask = async () => true;
+  B.photoshop.deleteOpenAIFiles = async (settings, ids) => {
+    deletedServerIds = ids.slice();
+    return true;
+  };
   click($("addSelectionSource"));
   await wait(120);
   record(
-    "Images inpaint uses a local image and mask pair",
-    localEditRequest?.protocol === "openai" &&
-      localEditRequest?.apiKey === "openai-test-key" &&
-      localEditOptions?.uploadFiles === false &&
-      $("toastRegion").textContent.includes(
-        "蒙版只能应用于第一张参考图",
+    "selection source button only captures a reference image",
+    regularSelectionCapture && localEditCalls === 0,
+  );
+  $("maskToggle").checked = true;
+  $("maskToggle").dispatchEvent(new Event("change"));
+  await wait(80);
+  record(
+    "mask toggle reveals the local mask panel",
+    !$("maskPanel").hidden &&
+      !$("maskToggle").disabled &&
+      $("maskToggle").checked,
+  );
+  click($("addMaskButton"));
+  await wait(180);
+  record(
+    "adding a mask prepares only a local preview and cache",
+    localEditCalls === 1 &&
+      localEditRequest?.targetWidth === 1 &&
+      localEditRequest?.targetHeight === 1 &&
+      !Object.prototype.hasOwnProperty.call(
+        localEditRequest || {},
+        "uploadFiles",
       ) &&
-      document.querySelectorAll(".source-slot img").length >= 2,
+      !$("maskPreviewImage").hidden &&
+      $("addMaskButton").disabled &&
+      !$("updateMaskButton").disabled,
+    JSON.stringify(localEditRequest),
+  );
+  click($("updateMaskButton"));
+  await wait(180);
+  record(
+    "updating a mask replaces the local cache without uploading",
+    localEditCalls === 2 &&
+      clearLocalRequest?.id === "mask-cache-1" &&
+      clearLocalRequest?.deleteFiles === true &&
+      !$("maskPreviewImage").hidden,
+  );
+  const originalGenerateForMask = B.assetBridge.generate;
+  B.assetBridge.generate = async (params) => {
+    maskedGenerateParams = params;
+    return {
+      assetId: "",
+      previewDataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      mimeType: "image/png",
+      width: 1,
+      height: 1,
+      interactionId: "masked-generate",
+      maskFileIds: ["file-local-image", "file-local-mask"],
+    };
+  };
+  $("promptInput").value = "带蒙版生成";
+  $("promptInput").dispatchEvent(new Event("input"));
+  click($("generateButton"));
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (!$("clearServerMaskButton").disabled) break;
+    await wait(50);
+  }
+  record(
+    "generation defers mask upload and passes only the cache id",
+    maskedGenerateParams?.sources?.[0]?.maskCacheId === "mask-cache-2" &&
+      !maskedGenerateParams?.sources?.[0]?.maskFileId,
+  );
+  record(
+    "server file ids become available only after generation",
+    !$("clearServerMaskButton").disabled,
+  );
+  click($("clearServerMaskButton"));
+  await wait(120);
+  record(
+    "clear server file ids calls the host cleanup",
+    deletedServerIds.length === 2 &&
+      clearCachedFilesRequest?.id === "mask-cache-2",
     JSON.stringify({
-      request: localEditRequest,
-      alts: Array.from(document.querySelectorAll(".source-slot img")).map(
-        (image) => image.alt,
-      ),
+      deletedServerIds,
+      clearCachedFilesRequest,
     }),
   );
-  click(document.querySelector('[data-api-mode="responses"]'));
-  await wait(40);
-  click($("addSelectionSource"));
+  click($("clearLocalMaskButton"));
   await wait(120);
   record(
-    "Responses inpaint uploads the image and mask to Files API",
-    localEditOptions?.uploadFiles === true,
-    JSON.stringify(localEditOptions),
+    "clear local mask cache keeps server cleanup separate",
+    clearLocalRequest?.id === "mask-cache-2" &&
+      clearLocalRequest?.deleteFiles === false &&
+      $("maskPreviewImage").hidden,
   );
+  click($("clearSourcesButton"));
+  await wait(100);
+  if (!$("confirmModal").hidden) {
+    click($("confirmYesButton"));
+    await wait(100);
+  }
+  click($("addMaskButton"));
+  await wait(180);
+  record(
+    "adding a mask without references captures the document into slot one",
+    capturedSourceKinds.includes("document") &&
+      document.querySelectorAll(".source-slot img").length === 1 &&
+      localEditCalls === 3,
+    JSON.stringify({
+      capturedSourceKinds,
+      sourceCount: document.querySelectorAll(".source-slot img").length,
+      localEditCalls,
+    }),
+  );
+  B.assetBridge.generate = originalGenerateForMask;
   B.photoshop.prepareLocalEdit = originalPrepareLocalEdit;
+  B.photoshop.captureSource = originalCaptureSource;
+  B.photoshop.clearLocalMaskCache = originalClearLocalMaskCache;
+  B.photoshop.clearLocalMaskFiles = originalClearLocalMaskFiles;
+  B.photoshop.updateLocalMask = originalUpdateLocalMask;
+  B.photoshop.deleteOpenAIFiles = originalDeleteOpenAIFiles;
 
   const originalAssetGenerate = B.assetBridge.generate;
   const originalGetAssetDataUrl = B.assetBridge.getAssetDataUrl;
@@ -2788,6 +2930,31 @@ async function main() {
         return true;
       })()`;
       await shot("generate-460", 460, 900, goGenerate);
+      const showMaskPanel = `(async () => {
+        const B = window.Laziie;
+        const $ = (id) => document.getElementById(id);
+        document.querySelector('[data-view="generate"]').click();
+        await new Promise((r) => setTimeout(r, 120));
+        const gpt = document.querySelector('#modelGrid [data-model="gpt26"]');
+        if (gpt) gpt.click();
+        await new Promise((r) => setTimeout(r, 120));
+        $("maskToggle").checked = true;
+        $("maskToggle").dispatchEvent(new Event("change"));
+        B.photoshop.prepareLocalEdit = async () => ({
+          maskCacheId: "mask-preview",
+          maskPreviewDataUrl:
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+          width: 1,
+          height: 1,
+          selectionBounds: { left: 0, top: 0, right: 1, bottom: 1 },
+        });
+        $("addMaskButton").click();
+        await new Promise((r) => setTimeout(r, 220));
+        document.querySelector(".mask-panel").scrollIntoView({ block: "center" });
+        await new Promise((r) => setTimeout(r, 180));
+        return true;
+      })()`;
+      await shot("mask-panel-460", 460, 720, showMaskPanel);
       await shot("generate-360", 360, 820, null);
       const showUndo = `(async () => {
         document.querySelector('[data-view=\"sessions\"]').click();

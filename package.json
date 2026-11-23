@@ -1,11 +1,11 @@
 {
   "name": "laziie-ai-uxp",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "Laziie AI Photoshop UXP plugin for Gemini and OpenAI image generation and editing.",
   "scripts": {
     "validate": "node scripts/validate.mjs",
-    "test": "node scripts/test-gemini.mjs && node scripts/test-openai-responses.mjs && node scripts/test-openai-images.mjs && node scripts/test-openai-files.mjs && node scripts/test-model-catalog.mjs && node scripts/test-model-capabilities.mjs && node scripts/test-models.mjs && node scripts/test-photoshop.mjs && node scripts/test-host-assets.mjs && node scripts/test-logger.mjs"
+    "test": "node scripts/test-gemini.mjs && node scripts/test-openai-responses.mjs && node scripts/test-openai-images.mjs && node scripts/test-openai-files.mjs && node scripts/test-model-catalog.mjs && node scripts/test-model-capabilities.mjs && node scripts/test-models.mjs && node scripts/test-photoshop.mjs && node scripts/test-host-assets.mjs && node scripts/test-host-bridge.mjs && node scripts/test-logger.mjs"
   },
   "engines": {
     "node": ">=18"

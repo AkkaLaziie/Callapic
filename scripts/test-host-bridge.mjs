@@ -1,0 +1,245 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const replies = [];
+const messageListeners = [];
+const view = {
+  addEventListener() {},
+  postMessage(message) {
+    if (message?.type === "laziie:rpc-chunk") replies.push(message);
+  },
+};
+const sentUploads = [];
+const deletedFiles = [];
+let generatedParams = null;
+
+const sandbox = {
+  console,
+  URL,
+  setTimeout() {
+    return 0;
+  },
+  document: {
+    getElementById(id) {
+      return id === "pluginWebview" ? view : null;
+    },
+  },
+  window: {
+    addEventListener(type, listener) {
+      if (type === "message") messageListeners.push(listener);
+    },
+    Laziie: {
+      constants: { VERSION: "test" },
+      storage: {},
+      logger: {
+        getAll: () => [],
+        subscribe() {},
+        info: async () => {},
+        warn: async () => {},
+        error: async () => {},
+      },
+      utils: {
+        createPngThumbnail: async () =>
+          "data:image/png;base64,bWFzay1wcmV2aWV3",
+      },
+      photoshop: {
+        captureLocalEditPair: async (options) => {
+          assert.equal(options.captureImage, false);
+          return {
+            image: null,
+            mask: {
+              base64: "mask-base64",
+              width: 640,
+              height: 480,
+              mimeType: "image/png",
+            },
+            maskPreview: {
+              base64: "mask-preview",
+              width: 640,
+              height: 480,
+              mimeType: "image/png",
+            },
+            width: 640,
+            height: 480,
+            resized: false,
+            documentId: 77,
+            documentName: "test.psd",
+            selectionBounds: { left: 10, top: 20, right: 300, bottom: 400 },
+            selectionChannelName: "Laziie mask test",
+          };
+        },
+        deleteLocalEditChannel: async () => true,
+      },
+      openaiFiles: {
+        uploadFile: async (options) => {
+          sentUploads.push(options.filename);
+          return {
+            id: options.filename.includes("mask")
+              ? `mask-file-${sentUploads.length}`
+              : `image-file-${sentUploads.length}`,
+          };
+        },
+        deleteFile: async (options) => {
+          deletedFiles.push(options.fileId);
+          return true;
+        },
+      },
+      assetManager: {
+        compactAssets: async () => ({ removed: 0 }),
+        generate: async (params) => {
+          generatedParams = params;
+          return {
+            assetId: "result-asset",
+            mimeType: "image/png",
+            width: 1,
+            height: 1,
+          };
+        },
+      },
+    },
+  },
+};
+vm.createContext(sandbox);
+vm.runInContext(
+  fs.readFileSync(path.join(rootDir, "src/host-bridge.js"), "utf8"),
+  sandbox,
+);
+assert.equal(messageListeners.length, 1);
+
+function callRpc(id, method, params) {
+  const start = replies.length;
+  messageListeners[0]({
+    source: view,
+    data: {
+      type: "laziie:rpc",
+      id,
+      method,
+      params,
+    },
+  });
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + 2000;
+    const poll = () => {
+      const reply = replies.slice(start).find((item) => item.id === id);
+      if (reply) {
+        if (!reply.ok) reject(new Error(reply.error));
+        else resolve(JSON.parse(reply.chunk));
+        return;
+      }
+      if (Date.now() >= deadline) {
+        reject(new Error(`Timed out waiting for ${method}`));
+        return;
+      }
+      setTimeoutReal(poll, 0);
+    };
+    poll();
+  });
+}
+
+const setTimeoutReal = globalThis.setTimeout;
+const prepared = await callRpc("prepare", "openai:prepareLocalEdit", {
+  targetWidth: 640,
+  targetHeight: 480,
+  settings: { apiKey: "must-not-upload-yet" },
+});
+assert.equal(prepared.width, 640);
+assert.equal(prepared.height, 480);
+assert.equal(
+  prepared.maskPreviewDataUrl,
+  "data:image/png;base64,mask-preview",
+);
+assert.match(prepared.maskCacheId, /^mask-/);
+assert.equal(sentUploads.length, 0);
+
+const responsesResult = await callRpc("responses", "asset:generate", {
+  settings: {
+    protocol: "openai",
+    endpoint: "https://api.openai.com/v1/responses",
+    apiKey: "test-key",
+  },
+  prompt: "masked edit",
+  mode: "inpaint",
+  sources: [
+    {
+      base64: "base-image",
+      mimeType: "image/png",
+      maskCacheId: prepared.maskCacheId,
+    },
+  ],
+});
+assert.equal(sentUploads.length, 2);
+assert.equal(generatedParams.sources[0].maskFileId, "mask-file-2");
+assert.equal(generatedParams.sources[0].fileId, "image-file-1");
+assert.deepEqual(Array.from(responsesResult.maskFileIds), [
+  "image-file-1",
+  "mask-file-2",
+]);
+
+await callRpc("clear-files", "openai:clearLocalEditFiles", {
+  maskCacheId: prepared.maskCacheId,
+  settings: {
+    endpoint: "https://api.openai.com/v1/responses",
+    apiKey: "test-key",
+  },
+});
+assert.deepEqual(deletedFiles, ["image-file-1", "mask-file-2"]);
+
+await callRpc("responses-again", "asset:generate", {
+  settings: {
+    protocol: "openai",
+    endpoint: "https://api.openai.com/v1/responses",
+    apiKey: "test-key",
+  },
+  prompt: "masked edit again",
+  mode: "inpaint",
+  sources: [
+    {
+      base64: "base-image",
+      mimeType: "image/png",
+      maskCacheId: prepared.maskCacheId,
+    },
+  ],
+});
+assert.equal(sentUploads.length, 4);
+
+const imagesMask = await callRpc("prepare-images", "openai:prepareLocalEdit", {
+  targetWidth: 640,
+  targetHeight: 480,
+});
+await callRpc("update-mask", "openai:updateLocalEditMask", {
+  maskCacheId: imagesMask.maskCacheId,
+  maskBase64: "normalized-mask-base64",
+});
+const uploadsBeforeImages = sentUploads.length;
+await callRpc("images", "asset:generate", {
+  settings: {
+    protocol: "openai",
+    endpoint: "https://api.openai.com/v1/images/generations",
+    apiKey: "test-key",
+  },
+  prompt: "masked image edit",
+  mode: "inpaint",
+  sources: [
+    {
+      base64: "base-image",
+      mimeType: "image/png",
+      maskCacheId: imagesMask.maskCacheId,
+    },
+  ],
+});
+assert.equal(sentUploads.length, uploadsBeforeImages);
+assert.equal(
+  generatedParams.sources[0].maskBase64,
+  "normalized-mask-base64",
+);
+
+await callRpc("clear-local", "openai:clearLocalEditCache", {
+  maskCacheId: imagesMask.maskCacheId,
+  deleteFiles: false,
+});
+
+console.log("Host bridge mask cache tests passed.");

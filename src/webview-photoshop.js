@@ -4,11 +4,11 @@
   const root = (window.Laziie = window.Laziie || {});
   const bridge = root.webviewBridge;
 
-  function call(method, params) {
+  function call(method, params, timeoutMs) {
     if (!bridge || !bridge.isWebView) {
       return Promise.reject(new Error("Photoshop bridge is unavailable"));
     }
-    return bridge.request(method, params);
+    return bridge.request(method, params, timeoutMs);
   }
 
   function loadDataImage(base64) {
@@ -45,18 +45,39 @@
     },
 
     captureSource(kind) {
-      return call("photoshop:captureSource", { kind }).then(combineLayerParts);
+      return call("photoshop:captureSource", { kind }, 120000).then(
+        combineLayerParts,
+      );
     },
 
     pickLocalImages() {
       return call("photoshop:pickLocalImages");
     },
 
-    prepareLocalEdit(settings, options) {
-      return call("openai:prepareLocalEdit", {
+    prepareLocalEdit(options) {
+      return call("openai:prepareLocalEdit", options || {}, 180000);
+    },
+
+    clearLocalMaskCache(maskCacheId, settings, deleteFiles) {
+      return call("openai:clearLocalEditCache", {
+        maskCacheId,
         settings,
-        uploadFiles: options?.uploadFiles !== false,
+        deleteFiles: deleteFiles !== false,
       });
+    },
+
+    clearLocalMaskFiles(maskCacheId, settings) {
+      return call("openai:clearLocalEditFiles", {
+        maskCacheId,
+        settings,
+      });
+    },
+
+    updateLocalMask(maskCacheId, maskBase64) {
+      return call("openai:updateLocalEditMask", {
+        maskCacheId,
+        maskBase64,
+      }, 120000);
     },
 
     deleteOpenAIFiles(settings, fileIds) {

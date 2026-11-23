@@ -36,6 +36,10 @@
     mode: "free",
     busy: false,
     sourceLoading: "",
+    maskEnabled: false,
+    maskLoading: false,
+    localMask: null,
+    maskServerFileIds: [],
     generating: false,
     currentResult: null,
     documentContext: null,
@@ -74,6 +78,14 @@
       "sourceCounter",
       "sourceList",
       "clearSourcesButton",
+      "maskToggle",
+      "maskPanel",
+      "maskPreviewImage",
+      "maskPreviewEmpty",
+      "addMaskButton",
+      "updateMaskButton",
+      "clearLocalMaskButton",
+      "clearServerMaskButton",
       "addSelectionSource",
       "addLayerSource",
       "addDocumentSource",
@@ -237,6 +249,10 @@
       dom.addSelectionSource,
       dom.addLayerSource,
       dom.addDocumentSource,
+      dom.addMaskButton,
+      dom.updateMaskButton,
+      dom.clearLocalMaskButton,
+      dom.clearServerMaskButton,
     ].filter(Boolean);
     dom.imageSizeButtons = dom.imageSizeGroup
       ? Array.from(dom.imageSizeGroup.querySelectorAll("[data-value]"))
@@ -708,6 +724,9 @@
     if (dom.historyClearButton) {
       dom.historyClearButton.disabled = state.busy;
     }
+    if (dom.maskToggle) {
+      dom.maskToggle.disabled = state.busy || !isMaskModelAvailable();
+    }
     if (dom.clearSourcesButton) {
       dom.clearSourcesButton.disabled = state.busy || !state.sources.length;
     }
@@ -1136,6 +1155,377 @@
     return "本地文件";
   }
 
+  function isMaskModelAvailable() {
+    const model = models.getActive();
+    return Boolean(
+      model?.protocol === "openai" &&
+        /^gpt-image-/i.test(String(model.modelId || "")),
+    );
+  }
+
+  function loadPreviewImage(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("无法读取蒙版预览"));
+      image.src = src;
+    });
+  }
+
+  async function normalizeMaskAlpha(dataUrl) {
+    if (!dataUrl) throw new Error("蒙版图片为空");
+    const image = await loadPreviewImage(dataUrl);
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (!width || !height) throw new Error("蒙版图片尺寸无效");
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, width, height);
+    const imageData = context.getImageData(0, 0, width, height);
+    const pixels = imageData.data;
+    for (let offset = 0; offset < pixels.length; offset += 4) {
+      const luminance =
+        (pixels[offset] * 0.2126 +
+          pixels[offset + 1] * 0.7152 +
+          pixels[offset + 2] * 0.0722) /
+        255;
+      const alpha = Math.round(
+        255 * luminance * (pixels[offset + 3] / 255),
+      );
+      pixels[offset] = 255;
+      pixels[offset + 1] = 255;
+      pixels[offset + 2] = 255;
+      pixels[offset + 3] = alpha;
+    }
+    context.putImageData(imageData, 0, 0);
+    const normalized = canvas.toDataURL("image/png");
+    return {
+      dataUrl: normalized,
+      base64: normalized.split(",")[1] || "",
+      width,
+      height,
+    };
+  }
+
+  async function buildMaskEffectPreview(
+    source,
+    maskPreviewDataUrl,
+    selectionBounds,
+    documentWidth,
+    documentHeight,
+  ) {
+    if (!source || !maskPreviewDataUrl) return "";
+    const sourceUrl =
+      source.url ||
+      (source.base64
+        ? `data:${source.mimeType || "image/png"};base64,${source.base64}`
+        : "");
+    if (!sourceUrl) return maskPreviewDataUrl;
+    try {
+      const [baseImage, maskImage] = await Promise.all([
+        loadPreviewImage(sourceUrl),
+        loadPreviewImage(maskPreviewDataUrl),
+      ]);
+      const width = baseImage.naturalWidth || baseImage.width;
+      const height = baseImage.naturalHeight || baseImage.height;
+      if (!width || !height) return maskPreviewDataUrl;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      context.drawImage(baseImage, 0, 0, width, height);
+
+      const tint = document.createElement("canvas");
+      tint.width = width;
+      tint.height = height;
+      const tintContext = tint.getContext("2d");
+      tintContext.drawImage(maskImage, 0, 0, width, height);
+      const maskData = tintContext.getImageData(0, 0, width, height);
+      const pixels = maskData.data;
+      for (let offset = 0; offset < pixels.length; offset += 4) {
+        const luminance =
+          (pixels[offset] * 0.2126 +
+            pixels[offset + 1] * 0.7152 +
+            pixels[offset + 2] * 0.0722) /
+          255;
+        const sourceAlpha = pixels[offset + 3] / 255;
+        pixels[offset] = 106;
+        pixels[offset + 1] = 201;
+        pixels[offset + 2] = 252;
+        pixels[offset + 3] = Math.round(
+          255 * 0.58 * luminance * sourceAlpha,
+        );
+      }
+      tintContext.putImageData(maskData, 0, 0);
+      const rawLeft = Number(
+        selectionBounds?.left ?? selectionBounds?._left,
+      );
+      const rawTop = Number(
+        selectionBounds?.top ?? selectionBounds?._top,
+      );
+      const rawRight = Number(
+        selectionBounds?.right ?? selectionBounds?._right,
+      );
+      const rawBottom = Number(
+        selectionBounds?.bottom ?? selectionBounds?._bottom,
+      );
+      const sourceWidth = Number(documentWidth) || width;
+      const sourceHeight = Number(documentHeight) || height;
+      const clipLeft = (rawLeft / sourceWidth) * width;
+      const clipTop = (rawTop / sourceHeight) * height;
+      const clipRight = (rawRight / sourceWidth) * width;
+      const clipBottom = (rawBottom / sourceHeight) * height;
+      const safeLeft = Math.max(0, Math.min(width, clipLeft));
+      const safeTop = Math.max(0, Math.min(height, clipTop));
+      const safeRight = Math.max(0, Math.min(width, clipRight));
+      const safeBottom = Math.max(0, Math.min(height, clipBottom));
+      const hasClip =
+        Number.isFinite(clipLeft) &&
+        Number.isFinite(clipTop) &&
+        Number.isFinite(clipRight) &&
+        Number.isFinite(clipBottom) &&
+        safeRight > safeLeft &&
+        safeBottom > safeTop;
+      if (hasClip) {
+        context.save();
+        context.beginPath();
+        context.rect(
+          safeLeft,
+          safeTop,
+          safeRight - safeLeft,
+          safeBottom - safeTop,
+        );
+        context.clip();
+      }
+      context.drawImage(tint, 0, 0);
+      if (hasClip) context.restore();
+      return canvas.toDataURL("image/png");
+    } catch (error) {
+      return maskPreviewDataUrl;
+    }
+  }
+
+  function renderMaskPanel() {
+    if (!dom.maskPanel || !dom.maskToggle) return;
+    const available = isMaskModelAvailable();
+    if (!available) state.maskEnabled = false;
+    dom.maskToggle.disabled = state.busy || !available;
+    dom.maskToggle.checked = state.maskEnabled;
+    dom.maskPanel.hidden = !available || !state.maskEnabled;
+    const hasMask = Boolean(state.localMask?.maskCacheId);
+    const preview = state.localMask?.previewDataUrl || "";
+    if (dom.maskPreviewImage) {
+      dom.maskPreviewImage.hidden = !preview;
+      dom.maskPreviewImage.src = preview;
+    }
+    if (dom.maskPreviewEmpty) {
+      dom.maskPreviewEmpty.hidden = Boolean(preview);
+      dom.maskPreviewEmpty.textContent = hasMask
+        ? "蒙版预览不可用"
+        : "添加当前选区蒙版后在此预览";
+    }
+    const disabled = state.busy || state.maskLoading;
+    if (dom.addMaskButton) dom.addMaskButton.disabled = disabled || hasMask;
+    if (dom.updateMaskButton) {
+      dom.updateMaskButton.disabled = disabled || !hasMask;
+    }
+    if (dom.clearLocalMaskButton) {
+      dom.clearLocalMaskButton.disabled = disabled || !hasMask;
+    }
+    if (dom.clearServerMaskButton) {
+      dom.clearServerMaskButton.disabled =
+        disabled || !state.maskServerFileIds.length;
+    }
+  }
+
+  function discardLocalMask(deleteServerFiles) {
+    const mask = state.localMask;
+    if (!mask) return;
+    const settings = readGenerationSettings();
+    if (mask.maskCacheId) {
+      photoshopBridge
+        .clearLocalMaskCache(
+          mask.maskCacheId,
+          {
+            endpoint: settings.endpoint,
+            apiKey: settings.apiKey,
+          },
+          Boolean(deleteServerFiles),
+        )
+        .catch((error) => {
+          logger.warn("清理本地蒙版缓存失败", {
+            message: error.message || String(error),
+          });
+        });
+    }
+    state.localMask = null;
+    if (deleteServerFiles) state.maskServerFileIds = [];
+    renderMaskPanel();
+  }
+
+  function maskMatchesFirstSource() {
+    if (!state.localMask) return true;
+    return state.localMask.sourceId === (state.sources[0]?.id || "");
+  }
+
+  async function ensureMaskBaseSource() {
+    const current = state.sources[0];
+    if (current) {
+      if ((!current.width || !current.height) && current.base64) {
+        const dimensions = await utils.getImageDimensions(
+          current.base64,
+          current.mimeType || "image/png",
+        );
+        current.width = dimensions.width;
+        current.height = dimensions.height;
+      }
+      return current;
+    }
+    const source = await photoshopBridge.captureSource("document");
+    state.sources.unshift(source);
+    state.targetDocumentId = source.documentId || state.targetDocumentId;
+    normalizeSourceSlots();
+    renderSources();
+    return source;
+  }
+
+  async function prepareLocalMask(updateExisting) {
+    if (state.busy || state.maskLoading) return;
+    if (!isMaskModelAvailable()) {
+      showToast("仅 GPT-Image 模型支持蒙版", "error");
+      return;
+    }
+    state.maskLoading = true;
+    setBusy(true);
+    renderMaskPanel();
+    try {
+      const source = await ensureMaskBaseSource();
+      const width = Math.round(Number(source.width) || 0);
+      const height = Math.round(Number(source.height) || 0);
+      if (!width || !height) {
+        throw new Error("首张参考图缺少有效尺寸");
+      }
+      await logger.info(
+        updateExisting ? "开始更新本地蒙版" : "开始添加本地蒙版",
+      );
+      const prepared = await photoshopBridge.prepareLocalEdit({
+        targetWidth: width,
+        targetHeight: height,
+      });
+      const normalizedSource = await normalizeMaskAlpha(
+        prepared.maskSourceDataUrl || prepared.maskPreviewDataUrl,
+      );
+      const normalizedPreview = await normalizeMaskAlpha(
+        prepared.maskPreviewDataUrl || prepared.maskSourceDataUrl,
+      );
+      const maskUpdated = await photoshopBridge.updateLocalMask(
+        prepared.maskCacheId,
+        normalizedSource.base64,
+      );
+      if (!maskUpdated) {
+        throw new Error("无法更新本地蒙版缓存");
+      }
+      const previewDataUrl = await buildMaskEffectPreview(
+        source,
+        normalizedPreview.dataUrl,
+        prepared.selectionBounds,
+        prepared.documentWidth,
+        prepared.documentHeight,
+      );
+      const previousMask = state.localMask;
+      const previousServerFileIds = state.maskServerFileIds.slice();
+      state.localMask = {
+        maskCacheId: prepared.maskCacheId,
+        previewDataUrl,
+        maskPreviewDataUrl: normalizedPreview.dataUrl,
+        sourceId: source.id,
+        width: prepared.width || width,
+        height: prepared.height || height,
+        documentId: prepared.documentId,
+        documentName: prepared.documentName,
+        selectionBounds: prepared.selectionBounds,
+      };
+      state.maskServerFileIds = [];
+      state.maskEnabled = true;
+      const cleanupSettings = readGenerationSettings();
+      try {
+        if (previousMask?.maskCacheId) {
+          await photoshopBridge.clearLocalMaskCache(
+            previousMask.maskCacheId,
+            cleanupSettings,
+            true,
+          );
+        } else if (previousServerFileIds.length) {
+          await photoshopBridge.deleteOpenAIFiles(
+            {
+              endpoint: cleanupSettings.endpoint,
+              apiKey: cleanupSettings.apiKey,
+            },
+            previousServerFileIds,
+          );
+        }
+      } catch (cleanupError) {
+        await logger.warn("清理旧蒙版缓存失败", {
+          message: cleanupError.message || String(cleanupError),
+        });
+      }
+      await logger.info(
+        updateExisting ? "已更新本地蒙版" : "已添加本地蒙版",
+      );
+      showToast(
+        updateExisting ? "蒙版已更新" : "蒙版已添加",
+        "success",
+      );
+    } catch (error) {
+      await logger.error("准备本地蒙版失败", {
+        message: utils.normalizeError(error),
+      });
+      showToast(utils.normalizeError(error), "error");
+    } finally {
+      state.maskLoading = false;
+      setBusy(false);
+      renderSources();
+    }
+  }
+
+  async function clearLocalMask() {
+    if (!state.localMask || state.busy) return;
+    discardLocalMask(false);
+    await logger.info("已清空本地蒙版缓存");
+    showToast("已清空本地蒙版缓存", "success");
+  }
+
+  async function clearServerMaskFiles() {
+    if (state.busy || !state.maskServerFileIds.length) return;
+    const settings = readGenerationSettings();
+    try {
+      await photoshopBridge.deleteOpenAIFiles(
+        {
+          endpoint: settings.endpoint,
+          apiKey: settings.apiKey,
+        },
+        state.maskServerFileIds,
+      );
+      if (state.localMask?.maskCacheId) {
+        await photoshopBridge.clearLocalMaskFiles(
+          state.localMask.maskCacheId,
+          {
+            endpoint: settings.endpoint,
+            apiKey: settings.apiKey,
+          },
+        );
+      }
+      state.maskServerFileIds = [];
+      renderMaskPanel();
+      await logger.info("已清空蒙版服务端 fileId");
+      showToast("已清空服务端 fileId", "success");
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+    }
+  }
+
   function updateSourceGridLayout() {
     if (!dom.sourceList) return;
     const width = dom.sourceList.clientWidth;
@@ -1269,6 +1659,7 @@
       }
     }
     updateSourceGridLayout();
+    renderMaskPanel();
   }
 
   function createAspectButton(value) {
@@ -1609,6 +2000,7 @@
     if (dom.deleteModelButton) {
       dom.deleteModelButton.disabled = models.getAll().length <= 1;
     }
+    renderMaskPanel();
     renderModelTabs();
     updateApiKeyToggle(dom.settingApiKey, dom.toggleApiKey);
   }
@@ -1726,6 +2118,7 @@
       : complexityLevels[0] || "high";
     setSegmentValue(dom.complexityGroup, state.settings.complexity);
     updateApiModeSlider();
+    renderMaskPanel();
   }
 
   function selectModel(modelId, options) {
@@ -3028,46 +3421,6 @@
       let added = [];
       if (kind === "file") {
         added = await photoshopBridge.pickLocalImages();
-      } else if (
-        kind === "selection" &&
-        models.getActive()?.protocol === "openai" &&
-        ["inpaint", "remove"].includes(state.mode) &&
-        typeof photoshopBridge.prepareLocalEdit === "function"
-      ) {
-        const settings = readGenerationSettings();
-        const prepared = await photoshopBridge.prepareLocalEdit(
-          {
-            endpoint: settings.endpoint,
-            apiKey: settings.apiKey,
-            protocol: "openai",
-            timeoutMs: settings.timeoutMs,
-          },
-          { uploadFiles: settings.apiUsed === "responses" },
-        );
-        added = [
-          {
-            id: utils.uid("source"),
-            kind: "selection",
-            label: "选区蒙版",
-            slotName: "选区局部编辑",
-            mimeType: "image/png",
-            base64: prepared.base64 || "",
-            maskBase64: prepared.maskBase64 || "",
-            url: prepared.previewDataUrl,
-            thumbnail: prepared.previewDataUrl,
-            width: prepared.width,
-            height: prepared.height,
-            fileId: prepared.fileId,
-            maskFileId: prepared.maskFileId,
-            providerFileIds: prepared.providerFileIds || [],
-            documentId: prepared.documentId,
-            documentName: prepared.documentName,
-            selectionBounds: prepared.selectionBounds,
-            selectionChannelName: prepared.selectionChannelName,
-            resized: prepared.resized,
-            createdAt: Date.now(),
-          },
-        ];
       } else {
         added = [await photoshopBridge.captureSource(kind)];
       }
@@ -3159,6 +3512,9 @@
     const removed = state.sources.filter(
       (source) => source.id === sourceId,
     );
+    if (state.localMask?.sourceId === sourceId) {
+      discardLocalMask(true);
+    }
     cleanupProviderFiles(removed);
     state.sources = state.sources.filter((source) => source.id !== sourceId);
     normalizeSourceSlots();
@@ -3167,6 +3523,7 @@
 
   function performClearSources() {
     if (!state.sources.length) return;
+    discardLocalMask(true);
     cleanupProviderFiles(state.sources);
     state.sources = [];
     state.selectionBounds = null;
@@ -3203,6 +3560,7 @@
     const [moved] = state.sources.splice(fromIndex, 1);
     state.sources.splice(toIndex, 0, moved);
     normalizeSourceSlots();
+    if (!maskMatchesFirstSource()) discardLocalMask(true);
     renderSources();
   }
 
@@ -3286,12 +3644,26 @@
     const usable = state.sources.filter(
       (source) => source.base64 || source.fileId,
     );
-    const requested =
+    let requested =
       currentSessionMode() === "single"
         ? usable
         : usable.filter((source) => source.state !== "context");
+    if (state.maskEnabled && state.localMask?.maskCacheId) {
+      const maskSource = usable.find(
+        (source) => source.id === state.localMask.sourceId,
+      );
+      if (maskSource) {
+        requested = [
+          Object.assign({}, maskSource, {
+            maskCacheId: state.localMask.maskCacheId,
+          }),
+          ...requested.filter((source) => source.id !== maskSource.id),
+        ];
+      }
+    }
     const masked = requested.find(
-      (source) => source.maskBase64 || source.maskFileId,
+      (source) =>
+        source.maskBase64 || source.maskFileId || source.maskCacheId,
     );
     if (!masked || requested[0]?.id === masked.id) return requested;
     return [
@@ -3339,6 +3711,14 @@
     const mode = constants.PRESET_PROMPTS[state.mode];
     if (!mode) {
       showToast("功能模式无效", "error");
+      return;
+    }
+    if (state.maskEnabled && !state.localMask?.maskCacheId) {
+      showToast("请先添加蒙版", "error");
+      return;
+    }
+    if (state.maskEnabled && !maskMatchesFirstSource()) {
+      showToast("首张参考图已变化，请重新添加或更新蒙版", "error");
       return;
     }
     if (
@@ -3437,6 +3817,18 @@
       });
 
       state.currentResult = result;
+      if (state.maskEnabled && state.localMask) {
+        state.maskServerFileIds = Array.isArray(result.maskFileIds)
+          ? result.maskFileIds.slice()
+          : [];
+        const maskSource = state.sources.find(
+          (source) => source.id === state.localMask.sourceId,
+        );
+        if (maskSource) {
+          maskSource.providerFileIds = state.maskServerFileIds.slice();
+        }
+        renderMaskPanel();
+      }
 
       dom.resultPanel.hidden = false;
       let resultDisplayUrl = result.previewDataUrl;
@@ -4155,6 +4547,21 @@
     dom.addLayerSource.addEventListener("click", () => addSource("layer"));
     dom.addSelectionSource.addEventListener("click", () => addSource("selection"));
     dom.clearSourcesButton.addEventListener("click", clearSources);
+    dom.maskToggle.addEventListener("change", () => {
+      state.maskEnabled = dom.maskToggle.checked && isMaskModelAvailable();
+      renderMaskPanel();
+    });
+    dom.addMaskButton.addEventListener("click", () =>
+      prepareLocalMask(false),
+    );
+    dom.updateMaskButton.addEventListener("click", () =>
+      prepareLocalMask(true),
+    );
+    dom.clearLocalMaskButton.addEventListener("click", clearLocalMask);
+    dom.clearServerMaskButton.addEventListener(
+      "click",
+      clearServerMaskFiles,
+    );
 
     dom.sourceList.addEventListener("click", (event) => {
       const remove = event.target.closest("[data-remove-source]");
