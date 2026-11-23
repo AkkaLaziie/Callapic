@@ -179,14 +179,10 @@ assert.deepEqual(Array.from(responsesResult.maskFileIds), [
   "mask-file-2",
 ]);
 
-await callRpc("clear-files", "openai:clearLocalEditFiles", {
+await callRpc("invalidate-files", "openai:invalidateLocalEditFiles", {
   maskCacheId: prepared.maskCacheId,
-  settings: {
-    endpoint: "https://api.openai.com/v1/responses",
-    apiKey: "test-key",
-  },
 });
-assert.deepEqual(deletedFiles, ["image-file-1", "mask-file-2"]);
+assert.equal(deletedFiles.length, 0);
 
 await callRpc("responses-again", "asset:generate", {
   settings: {
@@ -205,6 +201,30 @@ await callRpc("responses-again", "asset:generate", {
   ],
 });
 assert.equal(sentUploads.length, 4);
+
+await callRpc("flush-files", "openai:flushLocalEditCleanup", {
+  maskCacheId: prepared.maskCacheId,
+  settings: {
+    endpoint: "https://api.openai.com/v1/responses",
+    apiKey: "test-key",
+  },
+});
+assert.deepEqual(deletedFiles.slice(0, 2), [
+  "image-file-1",
+  "mask-file-2",
+]);
+
+await callRpc("clear-files", "openai:clearLocalEditFiles", {
+  maskCacheId: prepared.maskCacheId,
+  settings: {
+    endpoint: "https://api.openai.com/v1/responses",
+    apiKey: "test-key",
+  },
+});
+assert.deepEqual(deletedFiles.slice(2), [
+  "image-file-3",
+  "mask-file-4",
+]);
 
 const imagesMask = await callRpc("prepare-images", "openai:prepareLocalEdit", {
   targetWidth: 640,

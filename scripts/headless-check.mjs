@@ -414,6 +414,38 @@ const BROWSER_TEST = String.raw`
       " / " +
       backgroundButtons.map((button) => button.textContent).join(","),
   );
+  click(
+    $("outputFormatGroup").querySelector('[data-value="jpeg"]'),
+  );
+  await wait(40);
+  record(
+    "JPEG disables all background choices",
+    backgroundButtons.every((button) => button.disabled),
+  );
+  click($("outputFormatGroup").querySelector('[data-value="png"]'));
+  await wait(40);
+  record(
+    "switching back to PNG enables background choices",
+    backgroundButtons.every((button) => !button.disabled),
+  );
+  const maskPreviewElement = $("maskPanel").querySelector(".mask-preview");
+  const maskPreviewStyle = getComputedStyle(maskPreviewElement);
+  const maskPreviewRule = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .find((rule) => rule.selectorText === ".mask-preview");
+  record(
+    "mask preview defaults to 160px with a 320px maximum",
+    maskPreviewRule?.style.height === "auto" &&
+      maskPreviewStyle.minHeight === "160px" &&
+      maskPreviewStyle.maxHeight === "320px" &&
+      maskPreviewStyle.backgroundColor === "rgb(72, 72, 72)" &&
+      maskPreviewStyle.backgroundImage === "none",
+    maskPreviewStyle.height +
+      "/" +
+      maskPreviewStyle.maxHeight +
+      "/" +
+      maskPreviewStyle.backgroundColor,
+  );
   const customSizeField = $("customOutputSizeInput").closest(".field");
   const customSizeGrid = customSizeField.closest(".parameter-grid");
   record(
@@ -426,6 +458,21 @@ const BROWSER_TEST = String.raw`
       document
         .querySelector(".source-mask-control .field-help")
         .getAttribute("data-tooltip") === "仅 GPT-Image 模型支持",
+  );
+  const maskHelp = document.querySelector(
+    ".source-mask-control .field-help",
+  );
+  const maskHelpStyle = getComputedStyle(maskHelp, "::after");
+  click(maskHelp);
+  maskHelp.dispatchEvent(new MouseEvent("mouseenter"));
+  await wait(160);
+  maskHelp.dispatchEvent(new MouseEvent("mouseleave"));
+  await wait(160);
+  record(
+    "tooltip hugs its content and does not persist after click",
+    parseFloat(maskHelpStyle.width) < 220 &&
+      getComputedStyle(maskHelp, "::after").opacity === "0",
+    maskHelpStyle.width + "/" + getComputedStyle(maskHelp, "::after").opacity,
   );
   click(bananaOption);
   await wait(80);

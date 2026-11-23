@@ -166,6 +166,7 @@
       fileId: "",
       maskFileId: "",
       providerFileIds: [],
+      pendingDeleteFileIds: [],
       createdAt: Date.now(),
     });
     pruneLocalEditCache().catch((error) => {
@@ -211,10 +212,17 @@
   async function clearLocalEditFiles(params) {
     const maskCacheId = String(params?.maskCacheId || "");
     const entry = localEditCache.get(maskCacheId);
-    if (!entry || !entry.providerFileIds?.length) return true;
+    if (!entry) return true;
+    const ids = Array.from(
+      new Set([
+        ...(entry.providerFileIds || []),
+        ...(entry.pendingDeleteFileIds || []),
+      ]),
+    ).filter(Boolean);
+    if (!ids.length) return true;
     const settings = params?.settings || {};
     await Promise.all(
-      entry.providerFileIds.map((fileId) =>
+      ids.map((fileId) =>
         openaiFiles
           ?.deleteFile({
             endpoint: settings.endpoint,
@@ -227,6 +235,42 @@
     entry.fileId = "";
     entry.maskFileId = "";
     entry.providerFileIds = [];
+    entry.pendingDeleteFileIds = [];
+    return true;
+  }
+
+  function invalidateLocalEditFiles(params) {
+    const entry = localEditCache.get(String(params?.maskCacheId || ""));
+    if (!entry) return false;
+    entry.pendingDeleteFileIds = Array.from(
+      new Set([
+        ...(entry.pendingDeleteFileIds || []),
+        ...(entry.providerFileIds || []),
+      ]),
+    ).filter(Boolean);
+    entry.fileId = "";
+    entry.maskFileId = "";
+    entry.providerFileIds = [];
+    return true;
+  }
+
+  async function flushLocalEditCleanup(params) {
+    const entry = localEditCache.get(String(params?.maskCacheId || ""));
+    if (!entry || !entry.pendingDeleteFileIds?.length) return true;
+    const settings = params?.settings || {};
+    const ids = entry.pendingDeleteFileIds.slice();
+    await Promise.all(
+      ids.map((fileId) =>
+        openaiFiles
+          ?.deleteFile({
+            endpoint: settings.endpoint,
+            apiKey: settings.apiKey,
+            fileId,
+          })
+          .catch(() => false),
+      ),
+    );
+    entry.pendingDeleteFileIds = [];
     return true;
   }
 
@@ -235,6 +279,12 @@
     const maskBase64 = String(params?.maskBase64 || "");
     if (!entry || !maskBase64) return false;
     entry.maskBase64 = maskBase64;
+    entry.pendingDeleteFileIds = Array.from(
+      new Set([
+        ...(entry.pendingDeleteFileIds || []),
+        ...(entry.providerFileIds || []),
+      ]),
+    ).filter(Boolean);
     entry.fileId = "";
     entry.maskFileId = "";
     entry.providerFileIds = [];
@@ -436,6 +486,10 @@
         return clearLocalEditCache(params);
       case "openai:clearLocalEditFiles":
         return clearLocalEditFiles(params);
+      case "openai:invalidateLocalEditFiles":
+        return invalidateLocalEditFiles(params);
+      case "openai:flushLocalEditCleanup":
+        return flushLocalEditCleanup(params);
       case "openai:updateLocalEditMask":
         return updateLocalEditMask(params);
       case "openai:deleteFiles":

@@ -1213,9 +1213,6 @@
   async function buildMaskEffectPreview(
     source,
     maskPreviewDataUrl,
-    selectionBounds,
-    documentWidth,
-    documentHeight,
   ) {
     if (!source || !maskPreviewDataUrl) return "";
     const sourceUrl =
@@ -1242,7 +1239,19 @@
       tint.width = width;
       tint.height = height;
       const tintContext = tint.getContext("2d");
-      tintContext.drawImage(maskImage, 0, 0, width, height);
+      const maskWidth = maskImage.naturalWidth || maskImage.width;
+      const maskHeight = maskImage.naturalHeight || maskImage.height;
+      if (!maskWidth || !maskHeight) return maskPreviewDataUrl;
+      const scale = Math.min(width / maskWidth, height / maskHeight);
+      const drawWidth = maskWidth * scale;
+      const drawHeight = maskHeight * scale;
+      tintContext.drawImage(
+        maskImage,
+        (width - drawWidth) / 2,
+        (height - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+      );
       const maskData = tintContext.getImageData(0, 0, width, height);
       const pixels = maskData.data;
       for (let offset = 0; offset < pixels.length; offset += 4) {
@@ -1260,48 +1269,7 @@
         );
       }
       tintContext.putImageData(maskData, 0, 0);
-      const rawLeft = Number(
-        selectionBounds?.left ?? selectionBounds?._left,
-      );
-      const rawTop = Number(
-        selectionBounds?.top ?? selectionBounds?._top,
-      );
-      const rawRight = Number(
-        selectionBounds?.right ?? selectionBounds?._right,
-      );
-      const rawBottom = Number(
-        selectionBounds?.bottom ?? selectionBounds?._bottom,
-      );
-      const sourceWidth = Number(documentWidth) || width;
-      const sourceHeight = Number(documentHeight) || height;
-      const clipLeft = (rawLeft / sourceWidth) * width;
-      const clipTop = (rawTop / sourceHeight) * height;
-      const clipRight = (rawRight / sourceWidth) * width;
-      const clipBottom = (rawBottom / sourceHeight) * height;
-      const safeLeft = Math.max(0, Math.min(width, clipLeft));
-      const safeTop = Math.max(0, Math.min(height, clipTop));
-      const safeRight = Math.max(0, Math.min(width, clipRight));
-      const safeBottom = Math.max(0, Math.min(height, clipBottom));
-      const hasClip =
-        Number.isFinite(clipLeft) &&
-        Number.isFinite(clipTop) &&
-        Number.isFinite(clipRight) &&
-        Number.isFinite(clipBottom) &&
-        safeRight > safeLeft &&
-        safeBottom > safeTop;
-      if (hasClip) {
-        context.save();
-        context.beginPath();
-        context.rect(
-          safeLeft,
-          safeTop,
-          safeRight - safeLeft,
-          safeBottom - safeTop,
-        );
-        context.clip();
-      }
       context.drawImage(tint, 0, 0);
-      if (hasClip) context.restore();
       return canvas.toDataURL("image/png");
     } catch (error) {
       return maskPreviewDataUrl;
@@ -1314,7 +1282,21 @@
     canvas.width = Math.max(1, Math.round(width));
     canvas.height = Math.max(1, Math.round(height));
     const context = canvas.getContext("2d");
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const sourceWidth = image.naturalWidth || image.width;
+    const sourceHeight = image.naturalHeight || image.height;
+    const scale = Math.min(
+      canvas.width / sourceWidth,
+      canvas.height / sourceHeight,
+    );
+    const drawWidth = sourceWidth * scale;
+    const drawHeight = sourceHeight * scale;
+    context.drawImage(
+      image,
+      (canvas.width - drawWidth) / 2,
+      (canvas.height - drawHeight) / 2,
+      drawWidth,
+      drawHeight,
+    );
     return canvas.toDataURL("image/png");
   }
 
@@ -1327,24 +1309,17 @@
     const preview = await buildMaskEffectPreview(
       source,
       mask.maskPreviewDataUrl,
-      mask.selectionBounds,
-      mask.documentWidth,
-      mask.documentHeight,
     );
     if (state.maskPreviewToken !== token || state.localMask !== mask) return;
     mask.previewDataUrl = preview;
     mask.previewSourceId = source.id;
     state.maskServerFileIds = [];
     renderMaskPanel();
-    if (photoshopBridge.clearLocalMaskFiles) {
-      const settings = readGenerationSettings();
+    if (photoshopBridge.invalidateLocalMaskFiles) {
       photoshopBridge
-        .clearLocalMaskFiles(mask.maskCacheId, {
-          endpoint: settings.endpoint,
-          apiKey: settings.apiKey,
-        })
+        .invalidateLocalMaskFiles(mask.maskCacheId)
         .catch((error) => {
-          logger.warn("参考图变化后清理蒙版 fileId 失败", {
+          logger.warn("参考图变化后标记旧蒙版 fileId 失败", {
             message: error.message || String(error),
           });
         });
@@ -1369,6 +1344,13 @@
     }
     if (!width || !height) throw new Error("首张参考图缺少有效尺寸");
     const mask = state.localMask;
+    if (mask.serverSourceId && mask.serverSourceId !== source.id) {
+      if (photoshopBridge.invalidateLocalMaskFiles) {
+        await photoshopBridge.invalidateLocalMaskFiles(mask.maskCacheId);
+      }
+      mask.serverSourceId = "";
+      state.maskServerFileIds = [];
+    }
     if (
       mask.appliedWidth === width &&
       mask.appliedHeight === height
@@ -1376,7 +1358,7 @@
       return;
     }
     const resized = await resizeMaskDataUrl(
-      mask.maskDataUrl,
+      mask.canonicalMaskDataUrl || mask.maskDataUrl,
       width,
       height,
     );
@@ -1510,9 +1492,6 @@
       const previewDataUrl = await buildMaskEffectPreview(
         source,
         normalizedPreview.dataUrl,
-        prepared.selectionBounds,
-        prepared.documentWidth,
-        prepared.documentHeight,
       );
       const previousMask = state.localMask;
       const previousServerFileIds = state.maskServerFileIds.slice();
@@ -1520,8 +1499,10 @@
         maskCacheId: prepared.maskCacheId,
         previewDataUrl,
         maskPreviewDataUrl: normalizedPreview.dataUrl,
+        canonicalMaskDataUrl: normalizedSource.dataUrl,
         maskDataUrl: normalizedSource.dataUrl,
         previewSourceId: source.id,
+        serverSourceId: "",
         appliedWidth: prepared.width || width,
         appliedHeight: prepared.height || height,
         width: prepared.width || width,
@@ -1811,6 +1792,17 @@
     if (!container) return fallback;
     const selected = container.querySelector("[data-value].is-selected");
     return selected ? selected.dataset.value : fallback;
+  }
+
+  function updateBackgroundAvailability() {
+    if (!dom.backgroundGroup || !dom.outputFormatGroup) return;
+    const disabled =
+      getSegmentValue(dom.outputFormatGroup, "png") === "jpeg";
+    Array.from(
+      dom.backgroundGroup.querySelectorAll("[data-value]"),
+    ).forEach((button) => {
+      button.disabled = disabled;
+    });
   }
 
   function updateAspectPager() {
@@ -2208,6 +2200,7 @@
       : complexityLevels[0] || "high";
     setSegmentValue(dom.complexityGroup, state.settings.complexity);
     updateApiModeSlider();
+    updateBackgroundAvailability();
     renderMaskPanel();
   }
 
@@ -2253,6 +2246,7 @@
       dom.outputFormatGroup,
       settings.outputFormat || "png",
     );
+    updateBackgroundAvailability();
     dom.outputCompressionInput.value = settings.outputCompression || "";
     dom.googleSearchToggle.checked = Boolean(settings.googleSearch);
     dom.storeToggle.checked = settings.store !== false;
@@ -2785,6 +2779,7 @@
     if (settings.outputFormat) {
       state.settings.outputFormat = settings.outputFormat;
       setSegmentValue(dom.outputFormatGroup, settings.outputFormat);
+      updateBackgroundAvailability();
     }
     if (typeof settings.googleSearch === "boolean") {
       dom.googleSearchToggle.checked = settings.googleSearch;
@@ -3909,7 +3904,23 @@
         if (maskSource) {
           maskSource.providerFileIds = state.maskServerFileIds.slice();
         }
+        state.localMask.serverSourceId = state.sources[0]?.id || "";
         renderMaskPanel();
+        if (photoshopBridge.flushLocalMaskCleanup) {
+          photoshopBridge
+            .flushLocalMaskCleanup(
+              state.localMask.maskCacheId,
+              {
+                endpoint: settingsForRequest.endpoint,
+                apiKey: settingsForRequest.apiKey,
+              },
+            )
+            .catch((error) => {
+              logger.warn("清理旧蒙版服务端文件失败", {
+                message: error.message || String(error),
+              });
+            });
+        }
       }
 
       dom.resultPanel.hidden = false;
@@ -4613,12 +4624,6 @@
       help.addEventListener("mouseleave", () => {
         help.classList.remove("is-tooltip-open");
       });
-      help.addEventListener("focus", () => {
-        help.classList.add("is-tooltip-open");
-      });
-      help.addEventListener("blur", () => {
-        help.classList.remove("is-tooltip-open");
-      });
     });
 
     dom.tabButtons.forEach((button) => {
@@ -4719,6 +4724,7 @@
       if (!button) return;
       setSegmentValue(dom.outputFormatGroup, button.dataset.value);
       state.settings.outputFormat = button.dataset.value;
+      updateBackgroundAvailability();
     });
     dom.backgroundGroup.addEventListener("click", (event) => {
       const button = event.target.closest("[data-value]");
@@ -5129,6 +5135,7 @@
     fillSelect(dom.settingDefaultSummary, constants.THINKING_SUMMARIES, "none");
     fillSegmentGroup(dom.backgroundGroup, constants.BACKGROUNDS, "auto");
     fillSegmentGroup(dom.outputFormatGroup, constants.OUTPUT_FORMATS, "png");
+    updateBackgroundAvailability();
     enhanceCustomSelects();
     renderAspectOptions();
     bindEvents();

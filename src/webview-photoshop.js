@@ -73,6 +73,19 @@
       });
     },
 
+    invalidateLocalMaskFiles(maskCacheId) {
+      return call("openai:invalidateLocalEditFiles", {
+        maskCacheId,
+      });
+    },
+
+    flushLocalMaskCleanup(maskCacheId, settings) {
+      return call("openai:flushLocalEditCleanup", {
+        maskCacheId,
+        settings,
+      });
+    },
+
     updateLocalMask(maskCacheId, maskBase64) {
       return call("openai:updateLocalEditMask", {
         maskCacheId,
