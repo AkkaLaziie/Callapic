@@ -40,6 +40,7 @@
     maskLoading: false,
     localMask: null,
     maskServerFileIds: [],
+    maskPreviewToken: 0,
     generating: false,
     currentResult: null,
     documentContext: null,
@@ -1307,6 +1308,90 @@
     }
   }
 
+  async function resizeMaskDataUrl(dataUrl, width, height) {
+    const image = await loadPreviewImage(dataUrl);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width));
+    canvas.height = Math.max(1, Math.round(height));
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png");
+  }
+
+  async function refreshMaskPreviewForCurrentSource() {
+    const mask = state.localMask;
+    const source = state.sources[0];
+    if (!mask?.maskCacheId || !source?.id) return;
+    if (mask.previewSourceId === source.id) return;
+    const token = ++state.maskPreviewToken;
+    const preview = await buildMaskEffectPreview(
+      source,
+      mask.maskPreviewDataUrl,
+      mask.selectionBounds,
+      mask.documentWidth,
+      mask.documentHeight,
+    );
+    if (state.maskPreviewToken !== token || state.localMask !== mask) return;
+    mask.previewDataUrl = preview;
+    mask.previewSourceId = source.id;
+    state.maskServerFileIds = [];
+    renderMaskPanel();
+    if (photoshopBridge.clearLocalMaskFiles) {
+      const settings = readGenerationSettings();
+      photoshopBridge
+        .clearLocalMaskFiles(mask.maskCacheId, {
+          endpoint: settings.endpoint,
+          apiKey: settings.apiKey,
+        })
+        .catch((error) => {
+          logger.warn("参考图变化后清理蒙版 fileId 失败", {
+            message: error.message || String(error),
+          });
+        });
+    }
+  }
+
+  async function ensureMaskMatchesFirstSource() {
+    if (!state.maskEnabled || !state.localMask?.maskCacheId) return;
+    const source = state.sources[0];
+    if (!source) throw new Error("使用蒙版时至少需要一张参考图");
+    let width = Math.round(Number(source.width) || 0);
+    let height = Math.round(Number(source.height) || 0);
+    if ((!width || !height) && source.base64) {
+      const dimensions = await utils.getImageDimensions(
+        source.base64,
+        source.mimeType || "image/png",
+      );
+      width = dimensions.width;
+      height = dimensions.height;
+      source.width = width;
+      source.height = height;
+    }
+    if (!width || !height) throw new Error("首张参考图缺少有效尺寸");
+    const mask = state.localMask;
+    if (
+      mask.appliedWidth === width &&
+      mask.appliedHeight === height
+    ) {
+      return;
+    }
+    const resized = await resizeMaskDataUrl(
+      mask.maskDataUrl,
+      width,
+      height,
+    );
+    const updated = await photoshopBridge.updateLocalMask(
+      mask.maskCacheId,
+      resized.split(",")[1] || "",
+    );
+    if (!updated) throw new Error("无法按当前参考图更新蒙版缓存");
+    mask.maskDataUrl = resized;
+    mask.appliedWidth = width;
+    mask.appliedHeight = height;
+    mask.previewSourceId = "";
+    state.maskServerFileIds = [];
+  }
+
   function renderMaskPanel() {
     if (!dom.maskPanel || !dom.maskToggle) return;
     const available = isMaskModelAvailable();
@@ -1363,11 +1448,6 @@
     state.localMask = null;
     if (deleteServerFiles) state.maskServerFileIds = [];
     renderMaskPanel();
-  }
-
-  function maskMatchesFirstSource() {
-    if (!state.localMask) return true;
-    return state.localMask.sourceId === (state.sources[0]?.id || "");
   }
 
   async function ensureMaskBaseSource() {
@@ -1440,9 +1520,14 @@
         maskCacheId: prepared.maskCacheId,
         previewDataUrl,
         maskPreviewDataUrl: normalizedPreview.dataUrl,
-        sourceId: source.id,
+        maskDataUrl: normalizedSource.dataUrl,
+        previewSourceId: source.id,
+        appliedWidth: prepared.width || width,
+        appliedHeight: prepared.height || height,
         width: prepared.width || width,
         height: prepared.height || height,
+        documentWidth: prepared.documentWidth || width,
+        documentHeight: prepared.documentHeight || height,
         documentId: prepared.documentId,
         documentName: prepared.documentName,
         selectionBounds: prepared.selectionBounds,
@@ -1660,6 +1745,11 @@
     }
     updateSourceGridLayout();
     renderMaskPanel();
+    refreshMaskPreviewForCurrentSource().catch((error) => {
+      logger.warn("刷新蒙版预览失败", {
+        message: error.message || String(error),
+      });
+    });
   }
 
   function createAspectButton(value) {
@@ -3512,9 +3602,6 @@
     const removed = state.sources.filter(
       (source) => source.id === sourceId,
     );
-    if (state.localMask?.sourceId === sourceId) {
-      discardLocalMask(true);
-    }
     cleanupProviderFiles(removed);
     state.sources = state.sources.filter((source) => source.id !== sourceId);
     normalizeSourceSlots();
@@ -3523,7 +3610,6 @@
 
   function performClearSources() {
     if (!state.sources.length) return;
-    discardLocalMask(true);
     cleanupProviderFiles(state.sources);
     state.sources = [];
     state.selectionBounds = null;
@@ -3560,7 +3646,6 @@
     const [moved] = state.sources.splice(fromIndex, 1);
     state.sources.splice(toIndex, 0, moved);
     normalizeSourceSlots();
-    if (!maskMatchesFirstSource()) discardLocalMask(true);
     renderSources();
   }
 
@@ -3649,15 +3734,12 @@
         ? usable
         : usable.filter((source) => source.state !== "context");
     if (state.maskEnabled && state.localMask?.maskCacheId) {
-      const maskSource = usable.find(
-        (source) => source.id === state.localMask.sourceId,
-      );
-      if (maskSource) {
+      if (requested[0]) {
         requested = [
-          Object.assign({}, maskSource, {
+          Object.assign({}, requested[0], {
             maskCacheId: state.localMask.maskCacheId,
           }),
-          ...requested.filter((source) => source.id !== maskSource.id),
+          ...requested.slice(1),
         ];
       }
     }
@@ -3717,10 +3799,6 @@
       showToast("请先添加蒙版", "error");
       return;
     }
-    if (state.maskEnabled && !maskMatchesFirstSource()) {
-      showToast("首张参考图已变化，请重新添加或更新蒙版", "error");
-      return;
-    }
     if (
       settingsForRequest.protocol === "openai" &&
       mode.id !== "free" &&
@@ -3754,6 +3832,12 @@
         dom.advancedPanel.open = true;
         dom.customOutputSizeInput.focus();
       }
+      return;
+    }
+    try {
+      await ensureMaskMatchesFirstSource();
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
       return;
     }
 
@@ -3821,9 +3905,7 @@
         state.maskServerFileIds = Array.isArray(result.maskFileIds)
           ? result.maskFileIds.slice()
           : [];
-        const maskSource = state.sources.find(
-          (source) => source.id === state.localMask.sourceId,
-        );
+        const maskSource = state.sources[0];
         if (maskSource) {
           maskSource.providerFileIds = state.maskServerFileIds.slice();
         }

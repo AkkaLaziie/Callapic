@@ -524,6 +524,26 @@
           ],
           {},
         );
+        const maskLayer = duplicate.activeLayers?.[0];
+        if (!maskLayer) throw new Error("无法创建选区蒙版图层");
+        await action.batchPlay(
+          [
+            {
+              _obj: "fill",
+              using: {
+                _enum: "fillContents",
+                _value: "color",
+              },
+              color: {
+                _obj: "RGBColor",
+                red: 0,
+                green: 0,
+                blue: 0,
+              },
+            },
+          ],
+          {},
+        );
         const channel = Array.from(duplicate.channels || []).find(
           (item) => item.name === channelName,
         );
@@ -548,26 +568,6 @@
                 red: 255,
                 green: 255,
                 blue: 255,
-              },
-            },
-          ],
-          {},
-        );
-        const maskLayer = duplicate.activeLayers?.[0];
-        if (!maskLayer) throw new Error("无法创建选区蒙版图层");
-        await action.batchPlay(
-          [
-            {
-              _obj: "fill",
-              using: {
-                _enum: "fillContents",
-                _value: "color",
-              },
-              color: {
-                _obj: "RGBColor",
-                red: 0,
-                green: 0,
-                blue: 0,
               },
             },
           ],

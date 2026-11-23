@@ -2597,6 +2597,22 @@ const BROWSER_TEST = String.raw`
       clearLocalRequest?.deleteFiles === true &&
       !$("maskPreviewImage").hidden,
   );
+  click($("addDocumentSource"));
+  await wait(120);
+  const firstFilledSlot = document.querySelector(
+    ".source-slot.is-filled [data-remove-source]",
+  );
+  if (firstFilledSlot) {
+    click(firstFilledSlot);
+    await wait(120);
+  }
+  record(
+    "changing the first reference keeps the independent mask",
+    firstFilledSlot &&
+      !$("maskPreviewImage").hidden &&
+      !$("updateMaskButton").disabled &&
+      !$("clearLocalMaskButton").disabled,
+  );
   const originalGenerateForMask = B.assetBridge.generate;
   B.assetBridge.generate = async (params) => {
     maskedGenerateParams = params;
