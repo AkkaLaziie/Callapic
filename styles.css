@@ -21,7 +21,7 @@
   --accent-soft: rgba(155, 182, 255, 0.16);
   --accent-line: rgba(155, 182, 255, 0.45);
   --accent-ring: rgba(155, 182, 255, 0.2);
-  --cyan: #6ac9fc;
+  --info: #6ac9fc;
   --danger: #ff6f72;
   --warning: #f2b75b;
   --success: #70d58a;
@@ -821,7 +821,7 @@ svg {
 }
 
 .mode-button.is-selected {
-  border-color: var(--cyan);
+  border-color: var(--info);
   color: var(--text);
   background: rgba(106, 201, 252, 0.13);
 }
@@ -1488,7 +1488,7 @@ svg {
   height: 18px;
   flex: 0 0 auto;
   border: 2px solid rgba(106, 201, 252, 0.25);
-  border-top-color: var(--cyan);
+  border-top-color: var(--info);
   border-radius: 50%;
   animation: spin 850ms linear infinite;
 }
@@ -1519,7 +1519,7 @@ svg {
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
-  background: var(--cyan);
+  background: var(--info);
   transition: width 100ms linear;
   will-change: width;
 }
@@ -1778,7 +1778,7 @@ svg {
 }
 
 .settings-note.info strong {
-  color: var(--cyan);
+  color: var(--info);
 }
 
 .settings-note span {
@@ -1857,7 +1857,7 @@ svg {
 }
 
 .status-dot.level-info {
-  background: var(--cyan);
+  background: var(--info);
 }
 
 .status-dot.level-warn {
@@ -1937,7 +1937,7 @@ svg {
 }
 
 .log-item.level-info {
-  border-left-color: var(--cyan);
+  border-left-color: var(--info);
 }
 
 .log-item.level-warn {
@@ -3335,7 +3335,7 @@ svg {
   padding: 12px 12px 15px;
   border: 1px solid rgba(255, 111, 114, 0.35);
   border-radius: 10px;
-  background: #413739;
+  background: var(--bg-elevated);
   box-shadow:
     0 6px 16px rgba(0, 0, 0, 0.45),
     0 0 10px rgba(255, 111, 114, 0.16);
@@ -3351,14 +3351,14 @@ svg {
   border: 0;
   border-radius: 8px;
   color: #14181b;
-  background: #dadada;
+  background: #d4d4d4;
   font-size: 11px;
   font-weight: 700;
 }
 
 .undo-action:hover {
   color: #14181b;
-  background: #c3c3c3;
+  background: #bdbdbd;
 }
 
 /* Destructive confirm actions share one dark-red treatment. */
@@ -3671,7 +3671,9 @@ svg {
   min-height: 32px;
 }
 
-#view-settings #addModelButton {
+#view-settings #addModelButton,
+#view-settings #debugImportButton,
+#view-settings #debugExportButton {
   height: 28px;
   min-height: 28px;
 }
@@ -3771,5 +3773,5 @@ svg {
 }
 
 .undo-bar {
-  background: rgba(255, 111, 114, 0.85);
+  background: rgba(255, 111, 114, 0.65);
 }
