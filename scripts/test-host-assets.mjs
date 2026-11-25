@@ -12,6 +12,7 @@ const calls = {
   placedImage: null,
   revealedFile: null,
 };
+let thumbnailCalls = 0;
 
 function createFakeFile(name) {
   const file = {
@@ -84,7 +85,10 @@ const sandbox = {
       utils: {
         base64ToUint8Array: () => new Uint8Array([1, 2, 3]),
         arrayBufferToBase64: () => "AQID",
-        createThumbnail: async () => "data:image/jpeg;base64,PREVIEW",
+        createThumbnail: async () => {
+          thumbnailCalls += 1;
+          return "data:image/jpeg;base64,PREVIEW";
+        },
         getImageDimensions: async () => ({ width: 1024, height: 768 }),
         stripDataUrlPrefix: (value) => {
           const match = String(value).match(/^data:([^;,]+);base64,(.*)$/);
@@ -153,15 +157,22 @@ vm.runInContext(
 );
 const assets = sandbox.window.Laziie.assetManager;
 
+const progress = [];
 const result = await assets.generate({
   settings: { model: "gemini-test" },
   prompt: "测试",
+  onProgress: (update) => progress.push(update),
 });
 assert.equal(result.interactionId, "interaction-asset-test");
 assert.equal(result.width, 1024);
 assert.equal(result.height, 768);
-assert.equal(result.previewDataUrl, "data:image/jpeg;base64,PREVIEW");
+assert.equal(result.previewDataUrl, "");
 assert.equal(result.thoughtAssets.length, 1);
+assert.equal(thumbnailCalls, 1);
+assert.deepEqual(
+  progress.map((item) => item.stage),
+  ["request-api", "return-result", "save-image", "prepare-preview"],
+);
 assert.equal(JSON.stringify(result).includes("RklOQUw="), false);
 assert.equal(JSON.stringify(result).includes("VEhPVUdIVA=="), false);
 assert.equal(oldFile.deleted, true);

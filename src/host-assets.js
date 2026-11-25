@@ -75,6 +75,24 @@
     }
   }
 
+  async function createAssetPreview(base64, mimeType, settings) {
+    if (settings.preview === false) return "";
+    return createPreviewDataUrl(
+      base64,
+      mimeType,
+      settings.previewSize || PREVIEW_SIZE,
+    );
+  }
+
+  async function notifyProgress(onProgress, update) {
+    if (typeof onProgress !== "function") return;
+    try {
+      await onProgress(update);
+    } catch (error) {
+      console.warn("Unable to report asset progress", error);
+    }
+  }
+
   async function getAssetsFolder() {
     if (!folderPromise) {
       folderPromise = (async () => {
@@ -217,10 +235,10 @@
         file = null;
       }
       if (file) {
-        const previewDataUrl = await createPreviewDataUrl(
+        const previewDataUrl = await createAssetPreview(
           base64,
           resolvedMime,
-          settings.previewSize || PREVIEW_SIZE,
+          settings,
         );
         existing.lastAccessAt = Date.now();
         saveIndex();
@@ -233,10 +251,10 @@
     const folder = await getAssetsFolder();
     const file = await folder.createFile(fileName, { overwrite: true });
     await writeBase64File(file, base64);
-    const previewDataUrl = await createPreviewDataUrl(
+    const previewDataUrl = await createAssetPreview(
       base64,
       resolvedMime,
-      settings.previewSize || PREVIEW_SIZE,
+      settings,
     );
     const now = Date.now();
     const entry = {
@@ -410,6 +428,8 @@
 
   async function generate(params) {
     const options = params || {};
+    const onProgress =
+      typeof options.onProgress === "function" ? options.onProgress : null;
     const isImages =
       options.settings?.protocol === "openai" &&
       String(options.settings?.endpoint || "").includes("/images/");
@@ -420,6 +440,15 @@
           : openaiResponses
         : gemini;
     if (!provider) throw new Error("模型供应商适配器不可用");
+    await notifyProgress(onProgress, {
+      stage: "request-api",
+      title: "请求API",
+      detail:
+        options.sources?.length > 0
+          ? "正在准备参考图并请求模型"
+          : "模型正在生成图片",
+      progress: 24,
+    });
     const result = await provider.generate({
       settings: options.settings || {},
       prompt: options.prompt || "",
@@ -427,12 +456,35 @@
       mode: options.mode || "free",
       previousInteractionId: options.previousInteractionId || "",
       maskFileId: options.maskFileId || "",
-      onRetry: options.onRetry,
+      onRetry: async (retry) => {
+        const seconds = Math.round(Number(retry.delayMs || 0) / 1000);
+        await notifyProgress(onProgress, {
+          stage: "retry",
+          title: `等待重试 ${retry.attempt}/${retry.total}`,
+          detail: `${seconds} 秒后再次请求 API`,
+          progress: 30,
+        });
+        if (typeof options.onRetry === "function") {
+          await options.onRetry(retry);
+        }
+      },
+    });
+    await notifyProgress(onProgress, {
+      stage: "return-result",
+      title: "返回结果",
+      detail: "图片已返回，正在读取尺寸",
+      progress: 58,
     });
     const dimensions = await utils.getImageDimensions(
       result.image.base64,
       result.image.mimeType,
     );
+    await notifyProgress(onProgress, {
+      stage: "save-image",
+      title: "保存原图",
+      detail: "正在写入资产缓存",
+      progress: 68,
+    });
     const saved = await saveImageAsset(
       result.image.base64,
       result.image.mimeType,
@@ -441,6 +493,8 @@
         interactionId: result.interactionId,
         width: dimensions.width,
         height: dimensions.height,
+        // The WebView rebuilds the result thumbnail from the saved asset.
+        preview: false,
       },
     );
     const thoughtAssets = [];
@@ -456,6 +510,12 @@
         previewDataUrl: thought.previewDataUrl,
       });
     }
+    await notifyProgress(onProgress, {
+      stage: "prepare-preview",
+      title: "准备预览",
+      detail: "正在生成轻量缩略图",
+      progress: 78,
+    });
     return {
       assetId: saved.entry.assetId,
       mimeType: saved.entry.mimeType,

@@ -6,11 +6,13 @@ import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const replies = [];
+const progressMessages = [];
 const messageListeners = [];
 const view = {
   addEventListener() {},
   postMessage(message) {
     if (message?.type === "laziie:rpc-chunk") replies.push(message);
+    if (message?.type === "laziie:progress") progressMessages.push(message);
   },
 };
 const sentUploads = [];
@@ -88,6 +90,23 @@ const sandbox = {
           "data:image/png;base64,bWFzay1wcmV2aWV3",
       },
       photoshop: {
+        preparePlacementSelection: async () => ({
+          documentId: 77,
+          selectionBounds: {
+            left: 10,
+            top: 20,
+            right: 30,
+            bottom: 40,
+          },
+          selectionChannelName: "Laziie Placement Selection test",
+        }),
+        discardPlacementSelection: async (selection) => {
+          assert.equal(
+            selection.selectionChannelName,
+            "Laziie Placement Selection test",
+          );
+          return true;
+        },
         captureLocalEditPair: async (options) => {
           assert.equal(options.captureImage, false);
           return {
@@ -133,6 +152,12 @@ const sandbox = {
         compactAssets: async () => ({ removed: 0 }),
         generate: async (params) => {
           generatedParams = params;
+          await params.onProgress?.({
+            stage: "return-result",
+            title: "返回结果",
+            detail: "测试进度",
+            progress: 58,
+          });
           return {
             assetId: "result-asset",
             mimeType: "image/png",
@@ -206,6 +231,25 @@ assert.equal(
   "{\"laziie-studio.settings.v1\":\"{}\"}",
 );
 
+const placementSelection = await callRpc(
+  "prepare-placement-selection",
+  "photoshop:preparePlacementSelection",
+  {},
+);
+assert.equal(placementSelection.documentId, 77);
+assert.equal(
+  placementSelection.selectionChannelName,
+  "Laziie Placement Selection test",
+);
+assert.equal(
+  await callRpc(
+    "discard-placement-selection",
+    "photoshop:discardPlacementSelection",
+    { selection: placementSelection },
+  ),
+  true,
+);
+
 const prepared = await callRpc("prepare", "openai:prepareLocalEdit", {
   targetWidth: 640,
   targetHeight: 480,
@@ -243,6 +287,13 @@ assert.deepEqual(Array.from(responsesResult.maskFileIds), [
   "image-file-1",
   "mask-file-2",
 ]);
+const responseProgress = progressMessages.filter(
+  (item) => item.id === "responses",
+);
+assert.deepEqual(
+  responseProgress.map((item) => item.progress.title),
+  ["请求API", "返回结果"],
+);
 
 await callRpc("invalidate-files", "openai:invalidateLocalEditFiles", {
   maskCacheId: prepared.maskCacheId,

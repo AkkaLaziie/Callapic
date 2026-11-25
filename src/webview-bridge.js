@@ -55,7 +55,7 @@
     return "";
   }
 
-  function request(method, params, timeoutMs) {
+  function request(method, params, timeoutMs, onProgress) {
     if (!isWebView) {
       return Promise.reject(new Error("UXP WebView bridge is unavailable"));
     }
@@ -78,6 +78,8 @@
         total: null,
         chunks: null,
         received: 0,
+        onProgress:
+          typeof onProgress === "function" ? onProgress : null,
       });
       try {
         const payload = JSON.stringify(params || {});
@@ -127,6 +129,16 @@
         entry,
         `Incompatible bridge protocol: ${data.protocol}`,
       );
+      return;
+    }
+    if (data.type === "laziie:progress") {
+      if (entry.onProgress && data.progress) {
+        try {
+          entry.onProgress(data.progress);
+        } catch (error) {
+          console.error("[Laziie AI] Progress handler failed", error);
+        }
+      }
       return;
     }
     if (data.type === "laziie:rpc-chunk") {

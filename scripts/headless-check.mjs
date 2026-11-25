@@ -2560,6 +2560,138 @@ const BROWSER_TEST = String.raw`
       "Responses API 回归测试",
     openaiBody?.input?.[0]?.content?.[0]?.text,
   );
+  const originalGenerateForProgress = B.assetBridge.generate;
+  let progressAtRequestStart = null;
+  let progressAtReturn = null;
+  let progressAtPreview = null;
+  B.assetBridge.generate = async (params) => {
+    progressAtRequestStart = {
+      title: $("progressTitle").textContent,
+      detail: $("progressDetail").textContent,
+      hidden: $("progressPanel").hidden,
+    };
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    params.onProgress?.({
+      stage: "return-result",
+      title: "返回结果",
+      detail: "测试返回阶段",
+      progress: 58,
+    });
+    progressAtReturn = {
+      title: $("progressTitle").textContent,
+      detail: $("progressDetail").textContent,
+      hidden: $("progressPanel").hidden,
+    };
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    params.onProgress?.({
+      stage: "prepare-preview",
+      title: "准备预览",
+      detail: "测试预览阶段",
+      progress: 78,
+    });
+    progressAtPreview = {
+      title: $("progressTitle").textContent,
+      detail: $("progressDetail").textContent,
+      hidden: $("progressPanel").hidden,
+    };
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    return {
+      assetId: "",
+      previewDataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      mimeType: "image/png",
+      width: 1,
+      height: 1,
+      interactionId: "progress-stage-test",
+    };
+  };
+  $("promptInput").value = "生成进度阶段测试";
+  $("promptInput").dispatchEvent(new Event("input"));
+  click($("generateButton"));
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (progressAtPreview) break;
+    await wait(20);
+  }
+  record(
+    "generation progress starts at the request API stage",
+    progressAtRequestStart?.hidden === false &&
+      progressAtRequestStart?.title === "请求API",
+    JSON.stringify(progressAtRequestStart),
+  );
+  record(
+    "generation progress reflects the host return result stage",
+    progressAtReturn?.hidden === false &&
+      progressAtReturn?.title === "返回结果" &&
+      progressAtReturn?.detail.includes("测试返回阶段"),
+    JSON.stringify(progressAtReturn),
+  );
+  record(
+    "generation progress prepares the preview after returning the result",
+    progressAtPreview?.hidden === false &&
+      progressAtPreview?.title === "准备预览" &&
+      progressAtPreview?.detail.includes("测试预览阶段"),
+    JSON.stringify(progressAtPreview),
+  );
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (!$("generateButton").disabled) break;
+    await wait(20);
+  }
+  B.assetBridge.generate = originalGenerateForProgress;
+
+  const originalPreparePlacementSelection =
+    B.photoshop.preparePlacementSelection;
+  const originalPlaceAssetForSelection = B.assetBridge.placeAsset;
+  const originalGenerateForSelection = B.assetBridge.generate;
+  let placementOptions = null;
+  B.photoshop.preparePlacementSelection = async () => ({
+    documentId: 77,
+    selectionBounds: {
+      left: 140,
+      top: 120,
+      right: 260,
+      bottom: 200,
+    },
+    selectionChannelName: "Laziie Placement Selection test",
+  });
+  B.assetBridge.generate = async () => ({
+    assetId: "selection-placement-result",
+    previewDataUrl:
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+    mimeType: "image/png",
+    width: 512,
+    height: 512,
+    interactionId: "selection-placement-test",
+  });
+  B.assetBridge.placeAsset = async (_assetId, options) => {
+    placementOptions = options;
+    return {
+      placed: true,
+      layerId: 99,
+      maskApplied: true,
+      maskReason: "",
+    };
+  };
+  $("autoPlaceToggle").checked = true;
+  $("promptInput").value = "沿用当前选区继续生成";
+  $("promptInput").dispatchEvent(new Event("input"));
+  click($("generateButton"));
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (placementOptions && !$("generateButton").disabled) break;
+    await wait(25);
+  }
+  record(
+    "continued generation uses the current Photoshop selection without adding a reference",
+    placementOptions?.fromSelection === true &&
+      placementOptions?.selectionChannelName ===
+        "Laziie Placement Selection test" &&
+      placementOptions?.selectionBounds?.right === 260,
+    JSON.stringify(placementOptions),
+  );
+  B.photoshop.preparePlacementSelection = originalPreparePlacementSelection;
+  B.assetBridge.placeAsset = originalPlaceAssetForSelection;
+  B.assetBridge.generate = originalGenerateForSelection;
+  $("autoPlaceToggle").checked = false;
+
   const originalGenerateForRevisedPrompt = B.assetBridge.generate;
   let revisedPromptGenerateParams = null;
   B.assetBridge.generate = async (params) => {

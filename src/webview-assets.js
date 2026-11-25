@@ -11,8 +11,22 @@
   const localAssets = new Map();
   let localSequence = 0;
 
-  function bridgeCall(method, params, timeoutMs) {
-    return bridge.request(method, params || {}, timeoutMs || 60000);
+  function bridgeCall(method, params, timeoutMs, onProgress) {
+    return bridge.request(
+      method,
+      params || {},
+      timeoutMs || 60000,
+      onProgress,
+    );
+  }
+
+  function reportProgress(onProgress, update) {
+    if (typeof onProgress !== "function") return;
+    try {
+      onProgress(update);
+    } catch (error) {
+      console.warn("Unable to report asset progress", error);
+    }
   }
 
   function createLocalAsset(base64, mimeType, options) {
@@ -31,13 +45,26 @@
 
   async function generate(params) {
     if (bridge.isWebView) {
+      const options = params || {};
+      const onProgress =
+        typeof options.onProgress === "function" ? options.onProgress : null;
+      const requestParams = Object.assign({}, options);
+      delete requestParams.onProgress;
+      delete requestParams.onRetry;
       const timeoutMs = Math.max(
         30000,
-        Number(params?.settings?.timeoutMs) || 180000,
+        Number(options.settings?.timeoutMs) || 180000,
       );
-      return bridgeCall("asset:generate", params, timeoutMs + 120000);
+      return bridgeCall(
+        "asset:generate",
+        requestParams,
+        timeoutMs + 120000,
+        onProgress,
+      );
     }
     const options = params || {};
+    const onProgress =
+      typeof options.onProgress === "function" ? options.onProgress : null;
     const isImages =
       options.settings?.protocol === "openai" &&
       String(options.settings?.endpoint || "").includes("/images/");
@@ -48,7 +75,19 @@
           : openaiResponses
         : gemini;
     if (!provider) throw new Error("模型供应商适配器不可用");
+    reportProgress(onProgress, {
+      stage: "request-api",
+      title: "请求API",
+      detail: "模型正在生成图片",
+      progress: 24,
+    });
     const result = await provider.generate(options);
+    reportProgress(onProgress, {
+      stage: "return-result",
+      title: "返回结果",
+      detail: "正在准备生成结果",
+      progress: 58,
+    });
     const dimensions = await utils.getImageDimensions(
       result.image.base64,
       result.image.mimeType,

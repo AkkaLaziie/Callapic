@@ -463,6 +463,20 @@
     }
   }
 
+  function sendProgress(id, progress) {
+    if (!view || !id || !progress || typeof progress !== "object") return;
+    try {
+      view.postMessage({
+        type: "laziie:progress",
+        protocol: BRIDGE_PROTOCOL,
+        id,
+        progress,
+      });
+    } catch (error) {
+      console.warn("[Laziie AI] Unable to send request progress", error);
+    }
+  }
+
   function cleanupExpiredRequests() {
     const cutoff = Date.now() - REQUEST_TTL_MS;
     incomingRequests.forEach((entry, id) => {
@@ -491,7 +505,7 @@
     return "";
   }
 
-  async function handleRequest(method, params) {
+  async function handleRequest(method, params, onProgress) {
     switch (method) {
       case "bootstrap":
         return {
@@ -523,8 +537,22 @@
       case "network:fetch":
         return requestNetwork(params);
       case "asset:generate": {
+        const requestApi = (detail) =>
+          onProgress?.({
+            stage: "request-api",
+            title: "请求API",
+            detail,
+            progress: 18,
+          });
+        requestApi(
+          params.sources?.length
+            ? "正在准备参考图"
+            : "正在发送生成请求",
+        );
         const prepared = await prepareGenerateParams(params);
-        const result = await assetManager.generate(prepared.params);
+        const result = await assetManager.generate(
+          Object.assign({}, prepared.params, { onProgress }),
+        );
         return Object.assign({}, result, {
           maskFileIds: prepared.maskFileIds,
         });
@@ -559,6 +587,10 @@
         return deleteOpenAIFiles(params);
       case "photoshop:captureSource":
         return photoshop.captureSource(String(params.kind));
+      case "photoshop:preparePlacementSelection":
+        return photoshop.preparePlacementSelection();
+      case "photoshop:discardPlacementSelection":
+        return photoshop.discardPlacementSelection(params.selection || {});
       case "photoshop:pickLocalImages":
         return photoshop.pickLocalImages();
       case "photoshop:placeImage":
@@ -584,7 +616,8 @@
       reply(data.id, false, null, error);
       return;
     }
-    Promise.resolve(handleRequest(data.method, params))
+    const onProgress = (progress) => sendProgress(data.id, progress);
+    Promise.resolve(handleRequest(data.method, params, onProgress))
       .then((result) => reply(data.id, true, result))
       .catch((error) => {
         console.error("[Laziie AI] Host bridge error", data.method, error);

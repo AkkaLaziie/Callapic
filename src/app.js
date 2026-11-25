@@ -788,12 +788,17 @@
     state.progressFrame = requestAnimationFrame(tick);
   }
 
-  function updateProgress(title, detail) {
+  function updateProgress(title, detail, progressValue) {
     if (title) dom.progressTitle.textContent = title;
     if (detail) {
       state.progressDetailBase = detail;
       state.progressElapsedSecond = -1;
       dom.progressDetail.textContent = detail;
+    }
+    const nextValue = Number(progressValue);
+    if (Number.isFinite(nextValue) && nextValue > state.progressValue) {
+      state.progressValue = Math.min(92, nextValue);
+      dom.progressBar.style.width = `${state.progressValue}%`;
     }
   }
 
@@ -1598,8 +1603,8 @@
       }
       state.maskServerFileIds = [];
       renderMaskPanel();
-      await logger.info("已清空蒙版服务端 fileId");
-      showToast("已清空服务端 fileId", "success");
+      await logger.info("已清空蒙版服务端 file_id");
+      showToast("已清空服务端 file_id", "success");
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
     }
@@ -4122,8 +4127,34 @@
     const selectionSource = selectionSources[selectionSources.length - 1];
     const documentContext =
       state.documentContext || (await readDocumentContext());
+    let placementSelection = selectionSource
+      ? {
+          documentId: selectionSource.documentId,
+          selectionBounds: selectionSource.selectionBounds,
+          selectionChannelName: selectionSource.selectionChannelName || "",
+        }
+      : null;
+    let preparedPlacementSelection = null;
+    let placementSelectionConsumed = false;
+    if (
+      settingsForRequest.autoPlace &&
+      typeof photoshopBridge.preparePlacementSelection === "function"
+    ) {
+      try {
+        const currentSelection =
+          await photoshopBridge.preparePlacementSelection();
+        if (currentSelection) {
+          preparedPlacementSelection = currentSelection;
+          placementSelection = currentSelection;
+        }
+      } catch (error) {
+        await logger.warn("读取当前选区失败", {
+          message: error.message || String(error),
+        });
+      }
+    }
     const targetDocumentId =
-      selectionSource?.documentId ||
+      placementSelection?.documentId ||
       state.targetDocumentId ||
       documentContext?.documentId ||
       null;
@@ -4131,29 +4162,42 @@
       state.generating = true;
       setBusy(true);
     startProgress(
-      "正在生成",
+      "请求API",
       previousResponseId ? "正在继续当前会话" : "正在上传参考图并请求模型",
     );
 
     try {
       await saveGenerationDefaults(settingsForRequest);
-      updateProgress("请求 API", `模型：${settingsForRequest.model}`);
+      updateProgress("请求API", `模型：${settingsForRequest.model}`, 16);
       const result = await assetBridge.generate({
         settings: settingsForRequest,
         prompt,
         sources: sourcesForTurn,
         mode: mode.id,
         previousInteractionId: previousResponseId,
+        onProgress: (progress) => {
+          updateProgress(
+            progress?.title || "",
+            progress?.detail || "",
+            progress?.progress,
+          );
+        },
         onRetry: ({ attempt, total, delayMs }) => {
           const seconds = Math.round(delayMs / 1000);
           updateProgress(
             `等待重试 ${attempt}/${total}`,
             `${seconds} 秒后再次请求 API`,
+            30,
           );
         },
       });
 
       state.currentResult = result;
+      updateProgress(
+        "准备预览",
+        result.previewDataUrl ? "正在加载结果预览" : "正在生成轻量缩略图",
+        78,
+      );
       if (state.maskEnabled && state.localMask) {
         state.maskServerFileIds = Array.isArray(result.maskFileIds)
           ? result.maskFileIds.slice()
@@ -4211,14 +4255,17 @@
       let placement = null;
       if (settingsForRequest.autoPlace) {
         if (targetDocumentId || documentContext?.hasDocument) {
-          updateProgress("置入 Photoshop", "正在创建智能对象");
+          updateProgress("置入 Photoshop", "正在创建智能对象", 88);
           placement = await assetBridge.placeAsset(result.assetId, {
             targetDocumentId,
-            fromSelection: Boolean(selectionSource),
-            selectionBounds: selectionSource?.selectionBounds || null,
+            fromSelection: Boolean(placementSelection),
+            selectionBounds: placementSelection?.selectionBounds || null,
             selectionChannelName:
-              selectionSource?.selectionChannelName || null,
+              placementSelection?.selectionChannelName || null,
           });
+          if (preparedPlacementSelection) {
+            placementSelectionConsumed = true;
+          }
         } else {
           await logger.warn("未置入生成结果：当前没有可用文档");
           showToast("当前没有文档，结果仅保留在插件中", "error");
@@ -4314,6 +4361,21 @@
         offerBranchFallback(activeSession);
       }
     } finally {
+      if (
+        preparedPlacementSelection?.selectionChannelName &&
+        !placementSelectionConsumed &&
+        typeof photoshopBridge.discardPlacementSelection === "function"
+      ) {
+        try {
+          await photoshopBridge.discardPlacementSelection(
+            preparedPlacementSelection,
+          );
+        } catch (error) {
+          await logger.warn("清理自动蒙版临时选区失败", {
+            message: error.message || String(error),
+          });
+        }
+      }
         state.generating = false;
         setBusy(false);
     }

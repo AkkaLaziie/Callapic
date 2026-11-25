@@ -316,6 +316,64 @@
     }
   }
 
+  async function preparePlacementSelection() {
+    const { app } = getPhotoshop();
+    const document = app.activeDocument;
+    if (!document) return null;
+    const selectionBounds = utils.clampSelectionBounds(
+      document.selection?.bounds,
+      document.width,
+      document.height,
+    );
+    if (!selectionBounds) return null;
+
+    const documentId = document.id;
+    const documentName = document.name;
+    const selectionChannelName = `Laziie Placement Selection ${Date.now()}`;
+    let channelSaved = false;
+    try {
+      await executeModal("Laziie AI: 保存当前选区", async () => {
+        const active = app.activeDocument;
+        if (!active || active.id !== documentId) {
+          throw new Error("活动文档已发生变化，请重新生成");
+        }
+        await active.selection.save(selectionChannelName);
+        channelSaved = true;
+      });
+      await logger.info("已保存当前选区用于自动蒙版", {
+        documentId,
+        documentName,
+        selectionBounds,
+      });
+    } catch (error) {
+      await logger.warn("保存当前选区失败，将使用矩形选区", {
+        message: error.message || String(error),
+      });
+    }
+
+    return {
+      documentId,
+      documentName,
+      selectionBounds,
+      selectionChannelName: channelSaved ? selectionChannelName : "",
+    };
+  }
+
+  async function discardPlacementSelection(selection) {
+    const channelName = String(selection?.selectionChannelName || "");
+    if (!channelName) return false;
+    const { app } = getPhotoshop();
+    const document =
+      Array.from(app.documents || []).find(
+        (item) => item.id === selection.documentId,
+      ) || app.activeDocument;
+    if (!document) return false;
+    await executeModal("Laziie AI: 清理临时选区", () =>
+      deleteSelectionChannel(document, channelName),
+    );
+    return true;
+  }
+
   async function captureSelectedLayers() {
     const original = ensureDocument();
     const selectedLayers = Array.from(original.activeLayers || []);
@@ -817,18 +875,9 @@
     document,
     layer,
     selectionBounds,
-    generatedSize,
     selectionChannelName,
   ) {
     if (!selectionBounds) return { applied: false, reason: "没有选区信息" };
-    const selectionWidth = selectionBounds.right - selectionBounds.left;
-    const selectionHeight = selectionBounds.bottom - selectionBounds.top;
-    if (
-      generatedSize.width <= selectionWidth &&
-      generatedSize.height <= selectionHeight
-    ) {
-      return { applied: false, reason: "生成图不大于选区" };
-    }
 
     const { action, constants } = getPhotoshop();
     let selectionRestored = false;
@@ -853,6 +902,42 @@
     const activeBounds = document.selection?.bounds;
     if (!activeBounds) {
       return { applied: false, reason: "无法恢复选区" };
+    }
+
+    try {
+      await action.batchPlay(
+        [
+          {
+            _obj: "select",
+            _target: [{ _ref: "layer", _id: layer.id }],
+            makeVisible: false,
+          },
+        ],
+        {},
+      );
+      await action.batchPlay(
+        [
+          {
+            _obj: "make",
+            new: { _class: "channel" },
+            at: {
+              _ref: "channel",
+              _enum: "channel",
+              _value: "mask",
+            },
+            using: {
+              _enum: "userMaskEnabled",
+              _value: "revealSelection",
+            },
+          },
+        ],
+        {},
+      );
+      return { applied: true };
+    } catch (error) {
+      await logger.warn("标准方式添加图层蒙版失败，尝试兼容方式", {
+        message: error.message || String(error),
+      });
     }
 
     try {
@@ -986,7 +1071,6 @@
           document,
           layer,
           settings.selectionBounds,
-          finalSize,
           settings.selectionChannelName,
         );
         await deleteSelectionChannel(
@@ -1114,6 +1198,8 @@
     getPhotoshop,
     localEditTargetSize,
     captureSource,
+    preparePlacementSelection,
+    discardPlacementSelection,
     captureLocalEditPair,
     deleteLocalEditChannel,
     revealImage,

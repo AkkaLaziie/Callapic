@@ -54,6 +54,16 @@
       return call("photoshop:pickLocalImages");
     },
 
+    preparePlacementSelection() {
+      return call("photoshop:preparePlacementSelection", {}, 120000);
+    },
+
+    discardPlacementSelection(selection) {
+      return call("photoshop:discardPlacementSelection", {
+        selection: selection || {},
+      });
+    },
+
     prepareLocalEdit(options) {
       return call("openai:prepareLocalEdit", options || {}, 180000);
     },
