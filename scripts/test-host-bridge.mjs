@@ -15,6 +15,7 @@ const view = {
 };
 const sentUploads = [];
 const deletedFiles = [];
+const suppressedResizeGrippers = [];
 let generatedParams = null;
 let writtenDebugFile = null;
 const importedDebugFile = {
@@ -47,6 +48,16 @@ const uxpStorage = {
 
 const sandbox = {
   console,
+  require(moduleName) {
+    assert.equal(moduleName, "photoshop");
+    return {
+      core: {
+        suppressResizeGripper(options) {
+          suppressedResizeGrippers.push(options);
+        },
+      },
+    };
+  },
   URL,
   setTimeout() {
     return 0;
@@ -139,6 +150,10 @@ vm.runInContext(
   sandbox,
 );
 assert.equal(messageListeners.length, 1);
+assert.equal(suppressedResizeGrippers.length, 1);
+assert.equal(suppressedResizeGrippers[0].type, "panel");
+assert.equal(suppressedResizeGrippers[0].target, "laziieStudioPanelV2");
+assert.equal(suppressedResizeGrippers[0].value, true);
 
 function callRpc(id, method, params) {
   const start = replies.length;

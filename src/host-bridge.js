@@ -14,7 +14,26 @@
   const MAX_CHUNKS = 1024;
   const REQUEST_TTL_MS = 30000;
   const LOCAL_EDIT_CACHE_LIMIT = 2;
+  const PANEL_ENTRYPOINT_ID = "laziieStudioPanelV2";
   let localEditCacheSequence = 0;
+
+  function suppressPanelResizeGripper() {
+    if (typeof require !== "function") return;
+    try {
+      const core = require("photoshop").core;
+      if (typeof core?.suppressResizeGripper !== "function") return;
+      core.suppressResizeGripper({
+        type: "panel",
+        target: PANEL_ENTRYPOINT_ID,
+        value: true,
+      });
+    } catch (error) {
+      console.warn(
+        "[Laziie AI] Unable to suppress the panel resize gripper",
+        error,
+      );
+    }
+  }
 
   function isAllowedNetworkUrl(rawUrl) {
     let url;
@@ -663,4 +682,6 @@
         });
       });
   }, 1200);
+
+  suppressPanelResizeGripper();
 })();
