@@ -78,7 +78,7 @@
               <div class="mask-panel" id="maskPanel" hidden>
                 <div class="mask-preview">
                   <img id="maskPreviewImage" alt="蒙版效果预览" hidden />
-                  <div class="mask-preview-empty" id="maskPreviewEmpty">添加当前选区蒙版后在此预览</div>
+                  <div class="mask-preview-empty" id="maskPreviewEmpty">添加当前选区作为蒙版</div>
                 </div>
                 <div class="mask-actions">
                   <button class="secondary-button" type="button" id="addMaskButton">添加蒙版</button>
@@ -289,6 +289,8 @@
                 <p>配置与 API Key 保存在本机</p>
               </div>
               <div class="view-heading-actions">
+                <button class="secondary-button compact" type="button" id="debugImportButton" title="导入调试数据">导入</button>
+                <button class="secondary-button compact" type="button" id="debugExportButton" title="导出调试数据">导出</button>
                 <button class="secondary-button compact" type="button" id="addModelButton">+ 新增模型</button>
               </div>
             </div>
@@ -609,6 +611,32 @@
                 <button class="secondary-button" type="button" id="cancelModelButton">取消</button>
                 <button class="primary-button" type="button" id="createModelButton">创建</button>
               </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-backdrop" id="debugImportModal" hidden>
+        <section class="modal-card debug-import-card" role="dialog" aria-modal="true" aria-labelledby="debugImportTitle">
+          <header class="modal-head">
+            <h2 class="modal-title" id="debugImportTitle">导入调试数据</h2>
+            <button class="modal-close" type="button" id="closeDebugImportButton" title="关闭" aria-label="关闭">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </button>
+          </header>
+          <div class="modal-body debug-import-body">
+            <label class="field">
+              <span>调试数据</span>
+              <textarea id="debugImportInput" rows="10" spellcheck="false" autocomplete="off" placeholder="粘贴 JSON 或百分号编码数据"></textarea>
+            </label>
+            <div class="debug-file-row">
+              <button class="secondary-button" type="button" id="pickDebugImportFileButton">选择文件</button>
+              <span class="debug-file-name" id="debugImportFileName">未选择文件</span>
+              <input id="debugImportFileInput" type="file" accept=".json,.txt,application/json,text/plain" hidden />
+            </div>
+            <div class="debug-import-actions">
+              <button class="secondary-button" type="button" id="cancelDebugImportButton">取消</button>
+              <button class="primary-button" type="button" id="submitDebugImportButton">导入并重载</button>
             </div>
           </div>
         </section>
