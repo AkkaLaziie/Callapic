@@ -88,6 +88,46 @@
     return result;
   }
 
+  function requireLocalFileSystem() {
+    const uxpStorage = storage.getUxpStorage();
+    if (!uxpStorage?.localFileSystem) {
+      throw new Error("当前 Photoshop 环境不支持本地文件操作");
+    }
+    return {
+      uxpStorage,
+      localFileSystem: uxpStorage.localFileSystem,
+    };
+  }
+
+  async function importDebugFile() {
+    const { uxpStorage, localFileSystem } = requireLocalFileSystem();
+    const file = await localFileSystem.getFileForOpening({
+      types: ["json", "txt"],
+    });
+    if (!file) return { canceled: true };
+    const text = await file.read({ format: uxpStorage.formats.utf8 });
+    return {
+      canceled: false,
+      name: String(file.name || ""),
+      text: String(text == null ? "" : text),
+    };
+  }
+
+  async function exportDebugFile(params) {
+    const { uxpStorage, localFileSystem } = requireLocalFileSystem();
+    const fileName = String(params?.fileName || "laziie-debug.json");
+    const text = String(params?.text || "");
+    const file = await localFileSystem.getFileForSaving(fileName, {
+      types: ["json"],
+    });
+    if (!file) return { canceled: true };
+    await file.write(text, { format: uxpStorage.formats.utf8 });
+    return {
+      canceled: false,
+      name: String(file.name || fileName),
+    };
+  }
+
   async function releaseLocalEditEntry(entry, settings, deleteFiles) {
     if (!entry) return;
     if (deleteFiles && entry.providerFileIds?.length && openaiFiles) {
@@ -449,6 +489,10 @@
       case "storage:clear":
         localStorage.clear();
         return true;
+      case "debug:pickImportFile":
+        return importDebugFile();
+      case "debug:exportFile":
+        return exportDebugFile(params);
       case "secure:get":
         return storage.secureGet(String(params.key));
       case "secure:set":

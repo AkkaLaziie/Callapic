@@ -226,6 +226,16 @@
       if (!isWebView) return window.localStorage.length;
       return localValues.size;
     },
+
+    keys() {
+      if (!isWebView) {
+        return Array.from(
+          { length: window.localStorage.length },
+          (_, index) => window.localStorage.key(index),
+        ).filter(Boolean);
+      }
+      return Array.from(localValues.keys());
+    },
   };
 
   function replaceLocalValues(values) {

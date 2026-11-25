@@ -1424,6 +1424,75 @@ const BROWSER_TEST = String.raw`
   // API key reveal control lives inside the field and swaps its icon.
   navTo("settings");
   await wait(120);
+  record(
+    "debug transfer actions sit before model tabs",
+    Boolean($("debugImportButton") && $("debugExportButton")) &&
+      $("debugImportButton").compareDocumentPosition($("modelTabs")) &
+        Node.DOCUMENT_POSITION_FOLLOWING &&
+      $("debugExportButton").compareDocumentPosition($("modelTabs")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  let exportedDebugBlob = null;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  const originalAnchorClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = (blob) => {
+    exportedDebugBlob = blob;
+    return "about:blank";
+  };
+  URL.revokeObjectURL = () => {};
+  HTMLAnchorElement.prototype.click = () => {};
+  click($("debugExportButton"));
+  await wait(120);
+  URL.createObjectURL = originalCreateObjectURL;
+  URL.revokeObjectURL = originalRevokeObjectURL;
+  HTMLAnchorElement.prototype.click = originalAnchorClick;
+  const exportedDebugData = exportedDebugBlob
+    ? JSON.parse(await exportedDebugBlob.text())
+    : null;
+  record(
+    "debug export contains versioned plugin storage",
+    exportedDebugData?.format === "laziie-debug-storage" &&
+      exportedDebugData?.version === 1 &&
+      Object.keys(exportedDebugData?.data || {}).some((key) =>
+        key.startsWith("laziie-studio."),
+      ) &&
+      !Object.keys(exportedDebugData?.data || {}).some((key) =>
+        /api[-_.]?key|secure/i.test(key),
+      ),
+    exportedDebugData?.format || "missing",
+  );
+  click($("debugImportButton"));
+  await wait(50);
+  record(
+    "debug import modal opens with an empty disabled submit",
+    $("debugImportModal").hidden === false &&
+      $("submitDebugImportButton").disabled === true,
+  );
+  $("debugImportInput").value = encodeURIComponent(
+    JSON.stringify({
+      "laziie-studio.settings.v1": "{}",
+      "unrelated.key": "ignored",
+    }),
+  );
+  $("debugImportInput").dispatchEvent(new Event("input"));
+  record(
+    "percent encoded debug import enables submission",
+    $("submitDebugImportButton").disabled === false,
+  );
+  $("debugImportInput").value = "not-json";
+  $("debugImportInput").dispatchEvent(new Event("input"));
+  click($("submitDebugImportButton"));
+  await wait(80);
+  record(
+    "invalid debug import stays open with an error",
+    $("debugImportModal").hidden === false &&
+      $("toastRegion").textContent.includes("无效"),
+    $("toastRegion").textContent,
+  );
+  click($("cancelDebugImportButton"));
+  await wait(30);
+  record("debug import modal closes", $("debugImportModal").hidden === true);
   const apiInput = $("settingApiKey");
   const apiToggle = $("toggleApiKey");
   const apiInputRect = apiInput.getBoundingClientRect();
@@ -3043,6 +3112,26 @@ async function main() {
       })()`;
       await shot("preview-open-460", 460, 720, showPreview);
       await shot("settings-api-key-460", 460, 620, showSettings);
+      const showDebugImport = `(async () => {
+        const modal = document.getElementById("debugImportModal");
+        if (!modal.hidden) {
+          document.getElementById("closeDebugImportButton").click();
+          await new Promise((r) => setTimeout(r, 80));
+        }
+        document.querySelector('[data-view="settings"]').click();
+        await new Promise((r) => setTimeout(r, 160));
+        document.getElementById("debugImportButton").click();
+        await new Promise((r) => setTimeout(r, 120));
+        const input = document.getElementById("debugImportInput");
+        input.value = encodeURIComponent(JSON.stringify({
+          "laziie-studio.settings.v1": "{}",
+          "laziie-studio.sessions.v1": "[]"
+        }));
+        input.dispatchEvent(new Event("input"));
+        return true;
+      })()`;
+      await shot("settings-debug-import-460", 460, 620, showDebugImport);
+      await shot("settings-debug-import-360", 360, 760, showDebugImport);
       const showDangerConfirm = `(async () => {
         document.querySelector('[data-view=\"generate\"]').click();
         await new Promise((r) => setTimeout(r, 120));

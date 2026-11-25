@@ -162,6 +162,15 @@
         localStorage.clear();
       }
     },
+
+    keys() {
+      const bridge = getWebviewBridge();
+      if (bridge) return bridge.localStore.keys();
+      return Array.from(
+        { length: localStorage.length },
+        (_, index) => localStorage.key(index),
+      ).filter(Boolean);
+    },
   };
 
   const SettingsStore = {

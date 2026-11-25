@@ -24,6 +24,9 @@
   let activeCustomSelect = null;
   const thumbnailBackfills = new Set();
   const MAX_THUMBNAIL_DATA_URL_LENGTH = 512 * 1024;
+  const DEBUG_DATA_FORMAT = "laziie-debug-storage";
+  const DEBUG_DATA_VERSION = 1;
+  const DEBUG_STORAGE_PREFIX = "laziie-studio.";
 
   const EYE_OPEN_ICON =
     '<svg class="icon api-key-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.2 14.1c1.7-3.6 4.3-5.7 7.8-5.7s6.1 2.1 7.8 5.7" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="12" cy="13.2" r="3.15" stroke="currentColor" stroke-width="1.65"/></svg>';
@@ -192,6 +195,16 @@
       "modelTabs",
       "addModelButton",
       "deleteModelButton",
+      "debugImportButton",
+      "debugExportButton",
+      "debugImportModal",
+      "debugImportInput",
+      "debugImportFileName",
+      "debugImportFileInput",
+      "pickDebugImportFileButton",
+      "submitDebugImportButton",
+      "cancelDebugImportButton",
+      "closeDebugImportButton",
       "modelModal",
       "newModelName",
       "newModelId",
@@ -1391,7 +1404,7 @@
       dom.maskPreviewEmpty.hidden = Boolean(preview);
       dom.maskPreviewEmpty.textContent = hasMask
         ? "蒙版预览不可用"
-        : "添加当前选区蒙版后在此预览";
+        : "添加当前选区作为蒙版";
     }
     const disabled = state.busy || state.maskLoading;
     if (dom.addMaskButton) dom.addMaskButton.disabled = disabled || hasMask;
@@ -1981,6 +1994,251 @@
       });
       dom.modelTabs.appendChild(tab);
     });
+  }
+
+  function isDebugStorageKey(key) {
+    const normalized = String(key || "");
+    return (
+      normalized.startsWith(DEBUG_STORAGE_PREFIX) &&
+      !/api[-_.]?key|secure/i.test(normalized)
+    );
+  }
+
+  function collectDebugStorage() {
+    const store = root.storage.local;
+    const keys = typeof store.keys === "function" ? store.keys() : [];
+    const data = {};
+    keys.forEach((key) => {
+      if (!isDebugStorageKey(key)) return;
+      const value = store.getItem(key);
+      if (value != null) data[key] = String(value);
+    });
+    return data;
+  }
+
+  function debugExportFileName() {
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, "0");
+    return [
+      "laziie-debug-",
+      now.getFullYear(),
+      pad(now.getMonth() + 1),
+      pad(now.getDate()),
+      "-",
+      pad(now.getHours()),
+      pad(now.getMinutes()),
+      pad(now.getSeconds()),
+    ].join("");
+  }
+
+  function downloadDebugFile(text, fileName) {
+    const blob = new Blob([text], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function handleDebugExport() {
+    const button = dom.debugExportButton;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "导出中…";
+    try {
+      const fileName = debugExportFileName();
+      const text = JSON.stringify(
+        {
+          format: DEBUG_DATA_FORMAT,
+          version: DEBUG_DATA_VERSION,
+          exportedAt: new Date().toISOString(),
+          pluginVersion: constants.VERSION,
+          data: collectDebugStorage(),
+        },
+        null,
+        2,
+      );
+      let result = null;
+      if (root.webviewBridge?.isWebView) {
+        result = await root.webviewBridge.request(
+          "debug:exportFile",
+          { fileName, text },
+          300000,
+        );
+      } else {
+        downloadDebugFile(text, fileName);
+      }
+      if (!result?.canceled) {
+        showToast("调试数据已导出", "success");
+      }
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  function normalizeDebugImport(raw) {
+    let parsed = null;
+    let text = String(raw || "").replace(/^\uFEFF/, "").trim();
+    if (!text) throw new Error("请粘贴或选择调试数据");
+    try {
+      parsed = JSON.parse(text);
+    } catch (jsonError) {
+      try {
+        text = decodeURIComponent(text);
+        parsed = JSON.parse(text);
+      } catch (decodedError) {
+        throw new Error("调试数据格式无效");
+      }
+    }
+    const source =
+      parsed?.format === DEBUG_DATA_FORMAT && parsed?.data
+        ? parsed.data
+        : parsed;
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      throw new Error("调试数据格式无效");
+    }
+    const snapshot = {};
+    Object.entries(source).forEach(([key, value]) => {
+      if (!isDebugStorageKey(key) || value == null) return;
+      snapshot[key] =
+        typeof value === "string" ? value : JSON.stringify(value);
+    });
+    if (!Object.keys(snapshot).length) {
+      throw new Error("没有可导入的插件数据");
+    }
+    return snapshot;
+  }
+
+  async function applyDebugImport(snapshot) {
+    const entries = Object.entries(snapshot);
+    if (root.webviewBridge?.isWebView) {
+      for (const [key, value] of entries) {
+        await root.webviewBridge.request(
+          "storage:set",
+          { key, value },
+          120000,
+        );
+      }
+    } else {
+      entries.forEach(([key, value]) => {
+        localStorage.setItem(key, value);
+      });
+    }
+    return entries.length;
+  }
+
+  function updateDebugImportReady() {
+    if (!dom.submitDebugImportButton || !dom.debugImportInput) return;
+    dom.submitDebugImportButton.disabled = !dom.debugImportInput.value.trim();
+  }
+
+  function resetDebugImport() {
+    if (!dom.debugImportInput) return;
+    dom.debugImportInput.value = "";
+    dom.debugImportFileName.textContent = "未选择文件";
+    dom.debugImportFileName.title = "";
+    if (dom.debugImportFileInput) dom.debugImportFileInput.value = "";
+    updateDebugImportReady();
+  }
+
+  function openDebugImport() {
+    if (!dom.debugImportModal) return;
+    resetDebugImport();
+    dom.debugImportModal.hidden = false;
+    dom.debugImportInput.focus();
+  }
+
+  function closeDebugImport() {
+    if (dom.debugImportModal) dom.debugImportModal.hidden = true;
+  }
+
+  function readDebugTextFile(file) {
+    if (file && typeof file.text === "function") return file.text();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.addEventListener(
+        "load",
+        () => resolve(String(reader.result || "")),
+      );
+      reader.addEventListener("error", () => reject(reader.error));
+      reader.readAsText(file);
+    });
+  }
+
+  async function loadDebugImportFile(file) {
+    const text = await readDebugTextFile(file);
+    dom.debugImportInput.value = text;
+    dom.debugImportFileName.textContent = file.name || "调试数据";
+    dom.debugImportFileName.title = file.name || "";
+    updateDebugImportReady();
+  }
+
+  async function pickDebugImportFile() {
+    const button = dom.pickDebugImportFileButton;
+    const label = button.textContent;
+    if (root.webviewBridge?.isWebView) {
+      button.disabled = true;
+      button.textContent = "读取中…";
+      try {
+        const result = await root.webviewBridge.request(
+          "debug:pickImportFile",
+          {},
+          120000,
+        );
+        if (!result?.canceled) {
+          dom.debugImportInput.value = result?.text || "";
+          dom.debugImportFileName.textContent =
+            result?.name || "调试数据";
+          dom.debugImportFileName.title = result?.name || "";
+          updateDebugImportReady();
+        }
+      } catch (error) {
+        showToast(utils.normalizeError(error), "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = label;
+      }
+      return;
+    }
+    dom.debugImportFileInput.click();
+  }
+
+  async function handleDebugImportFileChange() {
+    const file = dom.debugImportFileInput.files?.[0];
+    if (!file) return;
+    try {
+      await loadDebugImportFile(file);
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+    } finally {
+      dom.debugImportFileInput.value = "";
+    }
+  }
+
+  async function handleDebugImport() {
+    const button = dom.submitDebugImportButton;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "导入中…";
+    try {
+      const snapshot = normalizeDebugImport(dom.debugImportInput.value);
+      const count = await applyDebugImport(snapshot);
+      showToast(`已导入 ${count} 项数据，正在重载`, "success");
+      setTimeout(() => window.location.reload(), 160);
+    } catch (error) {
+      showToast(utils.normalizeError(error), "error");
+      button.disabled = false;
+      button.textContent = label;
+      updateDebugImportReady();
+    }
   }
 
   function renderSettingsForm() {
@@ -4794,6 +5052,9 @@
       }
       if (event.key !== "Escape") return;
       if (dom.confirmModal && !dom.confirmModal.hidden) resolveConfirm(false);
+      else if (dom.debugImportModal && !dom.debugImportModal.hidden) {
+        closeDebugImport();
+      }
       else if (dom.modelModal && !dom.modelModal.hidden) closeModelModal();
       else if (dom.previewModal && !dom.previewModal.hidden) closePreview();
       else if (dom.presetModal && !dom.presetModal.hidden) closePresetModal();
@@ -4849,6 +5110,32 @@
     });
     dom.copyResultButton.addEventListener("click", copyResultImage);
     dom.saveSettingsButton.addEventListener("click", handleSaveSettings);
+    dom.debugImportButton.addEventListener("click", openDebugImport);
+    dom.debugExportButton.addEventListener("click", handleDebugExport);
+    dom.debugImportInput.addEventListener("input", updateDebugImportReady);
+    dom.pickDebugImportFileButton.addEventListener(
+      "click",
+      pickDebugImportFile,
+    );
+    dom.debugImportFileInput.addEventListener(
+      "change",
+      handleDebugImportFileChange,
+    );
+    dom.submitDebugImportButton.addEventListener(
+      "click",
+      handleDebugImport,
+    );
+    dom.cancelDebugImportButton.addEventListener(
+      "click",
+      closeDebugImport,
+    );
+    dom.closeDebugImportButton.addEventListener(
+      "click",
+      closeDebugImport,
+    );
+    dom.debugImportModal.addEventListener("click", (event) => {
+      if (event.target === dom.debugImportModal) closeDebugImport();
+    });
     dom.saveGlobalSettingsButton.addEventListener(
       "click",
       handleSaveGlobalSettings,

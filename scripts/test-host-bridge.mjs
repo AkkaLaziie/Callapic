@@ -16,6 +16,34 @@ const view = {
 const sentUploads = [];
 const deletedFiles = [];
 let generatedParams = null;
+let writtenDebugFile = null;
+const importedDebugFile = {
+  name: "import.json",
+  async read(options) {
+    assert.equal(options.format, "utf8");
+    return "{\"laziie-studio.settings.v1\":\"{}\"}";
+  },
+};
+const uxpStorage = {
+  formats: { utf8: "utf8" },
+  localFileSystem: {
+    async getFileForSaving(suggestedName, options) {
+      assert.equal(suggestedName, "export.json");
+      assert.deepEqual(Array.from(options.types), ["json"]);
+      return {
+        name: suggestedName,
+        async write(text, writeOptions) {
+          assert.equal(writeOptions.format, "utf8");
+          writtenDebugFile = text;
+        },
+      };
+    },
+    async getFileForOpening(options) {
+      assert.deepEqual(Array.from(options.types), ["json", "txt"]);
+      return importedDebugFile;
+    },
+  },
+};
 
 const sandbox = {
   console,
@@ -34,7 +62,9 @@ const sandbox = {
     },
     Laziie: {
       constants: { VERSION: "test" },
-      storage: {},
+      storage: {
+        getUxpStorage: () => uxpStorage,
+      },
       logger: {
         getAll: () => [],
         subscribe() {},
@@ -141,6 +171,26 @@ function callRpc(id, method, params) {
 }
 
 const setTimeoutReal = globalThis.setTimeout;
+const exportedDebug = await callRpc("debug-export", "debug:exportFile", {
+  fileName: "export.json",
+  text: "{\"laziie-studio.settings.v1\":\"{}\"}",
+});
+assert.equal(exportedDebug.canceled, false);
+assert.equal(
+  writtenDebugFile,
+  "{\"laziie-studio.settings.v1\":\"{}\"}",
+);
+const importedDebug = await callRpc(
+  "debug-import",
+  "debug:pickImportFile",
+  {},
+);
+assert.equal(importedDebug.name, "import.json");
+assert.equal(
+  importedDebug.text,
+  "{\"laziie-studio.settings.v1\":\"{}\"}",
+);
+
 const prepared = await callRpc("prepare", "openai:prepareLocalEdit", {
   targetWidth: 640,
   targetHeight: 480,

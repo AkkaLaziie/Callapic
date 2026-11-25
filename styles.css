@@ -3377,8 +3377,63 @@ svg {
 }
 
 /* ---------- Model management settings ---------- */
+#view-settings .view-heading {
+  flex-wrap: wrap;
+}
+
+#view-settings .view-heading-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
 .settings-body {
   padding: 0 12px 16px;
+}
+
+.debug-import-card {
+  width: min(520px, 100%);
+}
+
+.debug-import-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.debug-import-body .field {
+  min-width: 0;
+}
+
+.debug-import-body textarea {
+  min-height: 190px;
+  max-height: min(42vh, 360px);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.debug-file-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.debug-file-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debug-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .model-tabs {
