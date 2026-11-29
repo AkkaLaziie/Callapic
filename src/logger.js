@@ -33,7 +33,7 @@
     }
 
     async init() {
-      await this.add("info", "Laziie AI 已启动", {
+      await this.add("info", "Callapic 已启动", {
         version: constants.VERSION,
         userAgent: navigator.userAgent,
       });
@@ -65,7 +65,7 @@
           : level === "warn"
             ? console.warn
             : console.log;
-      consoleMethod(`[Laziie AI] ${entry.message}`, details || "");
+      consoleMethod(`[Callapic] ${entry.message}`, details || "");
 
       this.fileQueue = this.fileQueue
         .then(() => this.appendToFile(entry))
@@ -165,9 +165,9 @@
       if (!storage || !storage.localFileSystem) return null;
       const folder = await storage.localFileSystem.getDataFolder();
       try {
-        return await folder.getEntry("laziie-ai.log");
+        return await folder.getEntry("callapic.log");
       } catch (error) {
-        return folder.createFile("laziie-ai.log", { overwrite: true });
+        return folder.createFile("callapic.log", { overwrite: true });
       }
     }
 

@@ -31,7 +31,7 @@ const activeDocument = {
   resolution: 72,
   layers: [],
   activeLayers: [],
-  channels: [{ name: "Laziie Temp Selection test" }],
+  channels: [{ name: "Callapic Temp Selection test" }],
   selection: {
     bounds: { ...selectionBounds },
     save: async (name) => {
@@ -173,7 +173,7 @@ const placement = await photoshop.placeImage(
     targetDocumentId: activeDocument.id,
     fromSelection: true,
     selectionBounds,
-    selectionChannelName: "Laziie Temp Selection test",
+    selectionChannelName: "Callapic Temp Selection test",
   },
 );
 
@@ -202,7 +202,7 @@ const smallPlacement = await photoshop.placeImage(
     targetDocumentId: activeDocument.id,
     fromSelection: true,
     selectionBounds,
-    selectionChannelName: "Laziie Temp Selection test",
+    selectionChannelName: "Callapic Temp Selection test",
   },
 );
 
@@ -222,7 +222,10 @@ assert.equal(
 
 const preparedSelection = await photoshop.preparePlacementSelection();
 assert.equal(preparedSelection.documentId, activeDocument.id);
-assert.match(preparedSelection.selectionChannelName, /^Laziie Placement Selection /);
+assert.match(
+  preparedSelection.selectionChannelName,
+  /^Callapic Placement Selection /,
+);
 assert.deepEqual(
   JSON.parse(JSON.stringify(preparedSelection.selectionBounds)),
   selectionBounds,

@@ -29,7 +29,7 @@
       });
     } catch (error) {
       console.warn(
-        "[Laziie AI] Unable to suppress the panel resize gripper",
+        "[Callapic] Unable to suppress the panel resize gripper",
         error,
       );
     }
@@ -134,7 +134,7 @@
 
   async function exportDebugFile(params) {
     const { uxpStorage, localFileSystem } = requireLocalFileSystem();
-    const fileName = String(params?.fileName || "laziie-debug.json");
+    const fileName = String(params?.fileName || "callapic-debug.json");
     const text = String(params?.text || "");
     const file = await localFileSystem.getFileForSaving(fileName, {
       types: ["json"],
@@ -383,7 +383,7 @@
           apiKey: settings.apiKey,
           base64: enriched.base64,
           mimeType: enriched.mimeType || "image/png",
-          filename: `laziie-local-${Date.now()}.png`,
+          filename: `callapic-local-${Date.now()}.png`,
         });
         entry.fileId = imageFile.id;
       }
@@ -393,7 +393,7 @@
           apiKey: settings.apiKey,
           base64: entry.maskBase64,
           mimeType: "image/png",
-          filename: `laziie-mask-${Date.now()}.png`,
+          filename: `callapic-mask-${Date.now()}.png`,
         });
         entry.maskFileId = maskFile.id;
       }
@@ -473,7 +473,7 @@
         progress,
       });
     } catch (error) {
-      console.warn("[Laziie AI] Unable to send request progress", error);
+      console.warn("[Callapic] Unable to send request progress", error);
     }
   }
 
@@ -620,7 +620,7 @@
     Promise.resolve(handleRequest(data.method, params, onProgress))
       .then((result) => reply(data.id, true, result))
       .catch((error) => {
-        console.error("[Laziie AI] Host bridge error", data.method, error);
+        console.error("[Callapic] Host bridge error", data.method, error);
         reply(data.id, false, null, error.message || String(error));
       });
   }
@@ -679,7 +679,7 @@
   });
 
   view.addEventListener("loaderror", (event) => {
-    console.error("[Laziie AI] WebView failed to load", event);
+    console.error("[Callapic] WebView failed to load", event);
   });
 
   view.addEventListener("load", () => {

@@ -119,16 +119,11 @@ svg {
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
   width: 32px;
   height: 32px;
-  place-items: center;
-  border-radius: 9px;
-  color: var(--accent-ink);
-  background: var(--brand);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1;
+  border-radius: 6px;
+  object-fit: contain;
 }
 
 .sidebar-brand strong {

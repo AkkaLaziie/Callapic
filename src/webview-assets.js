@@ -161,7 +161,7 @@
     return root.photoshop.revealImage(
       asset.base64,
       asset.mimeType,
-      `laziie-${assetId}.jpg`,
+      `callapic-${assetId}.jpg`,
     );
   }
 

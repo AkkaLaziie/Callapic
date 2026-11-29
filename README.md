@@ -1,6 +1,6 @@
-# Laziie AI
+# Callapic
 
-Laziie AI 是一个运行在 Adobe Photoshop UXP 面板中的 AI 图像生成与编辑插件。它适配 Gemini Interactions API 和 OpenAI Images / Responses API，并支持多种参数，让生成结果更加可控。
+Callapic 是一个运行在 Adobe Photoshop UXP 面板中的 AI 图像生成与编辑插件。它适配 Gemini Interactions API 和 OpenAI Images / Responses API，并支持多种参数，让生成结果更加可控。
 
 ## 主要功能
 
@@ -20,7 +20,7 @@ Laziie AI 是一个运行在 Adobe Photoshop UXP 面板中的 AI 图像生成与
 
 1. 下载并解压 Release。
 2. 将解压好的插件文件夹放入 Photoshop 的 `Plug-ins` 目录（通常位于安装目录下）。
-3. 启动 Photoshop，点击顶部菜单栏—增效工具 ，选择 Laziie AI。
+3. 启动 Photoshop，点击顶部菜单栏—增效工具 ，选择 Callapic。
 4. 在插件设置页填写接口地址、API Key 和模型信息，并保存设置。
 5. 返回生成页，输入提示词，选择模型和参数后点击生成。
 

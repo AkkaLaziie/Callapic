@@ -350,7 +350,7 @@
   };
 
   root.constants = {
-    APP_NAME: "Laziie AI",
+    APP_NAME: "Callapic",
     VERSION: "0.2.5",
     DEFAULT_SETTINGS,
     PROTOCOLS,

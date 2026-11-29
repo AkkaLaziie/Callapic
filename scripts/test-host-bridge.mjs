@@ -98,12 +98,12 @@ const sandbox = {
             right: 30,
             bottom: 40,
           },
-          selectionChannelName: "Laziie Placement Selection test",
+          selectionChannelName: "Callapic Placement Selection test",
         }),
         discardPlacementSelection: async (selection) => {
           assert.equal(
             selection.selectionChannelName,
-            "Laziie Placement Selection test",
+            "Callapic Placement Selection test",
           );
           return true;
         },
@@ -129,7 +129,7 @@ const sandbox = {
             documentId: 77,
             documentName: "test.psd",
             selectionBounds: { left: 10, top: 20, right: 300, bottom: 400 },
-            selectionChannelName: "Laziie mask test",
+            selectionChannelName: "Callapic mask test",
           };
         },
         deleteLocalEditChannel: async () => true,
@@ -239,7 +239,7 @@ const placementSelection = await callRpc(
 assert.equal(placementSelection.documentId, 77);
 assert.equal(
   placementSelection.selectionChannelName,
-  "Laziie Placement Selection test",
+  "Callapic Placement Selection test",
 );
 assert.equal(
   await callRpc(

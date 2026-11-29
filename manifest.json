@@ -1,7 +1,7 @@
 {
   "manifestVersion": 5,
   "id": "com.local.laziie-studio",
-  "name": "Laziie AI",
+  "name": "Callapic",
   "version": "0.2.5",
   "main": "host.html",
   "host": {
@@ -16,7 +16,7 @@
       "type": "panel",
       "id": "laziieStudioPanelV2",
       "label": {
-        "default": "Laziie AI"
+        "default": "Callapic"
       },
       "minimumSize": {
         "width": 360,
@@ -38,7 +38,7 @@
         {
           "width": 23,
           "height": 23,
-          "path": "assets/panel-dark.png",
+          "path": "assets/icon-bw.svg",
           "scale": [1],
           "theme": ["darkest", "dark", "medium"]
         }

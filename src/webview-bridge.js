@@ -136,7 +136,7 @@
         try {
           entry.onProgress(data.progress);
         } catch (error) {
-          console.error("[Laziie AI] Progress handler failed", error);
+          console.error("[Callapic] Progress handler failed", error);
         }
       }
       return;
@@ -272,7 +272,7 @@
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
     }
-    throw lastError || new Error("Unable to connect to Laziie AI host");
+    throw lastError || new Error("Unable to connect to Callapic host");
   }
 
   function loadScript(src) {
@@ -324,10 +324,10 @@
   }
 
   boot().catch((error) => {
-    console.error("[Laziie AI] WebView bootstrap failed", error);
+    console.error("[Callapic] WebView bootstrap failed", error);
     const message = document.createElement("pre");
     message.className = "bootstrap-error";
-    message.textContent = `Laziie AI 无法启动：${error.message || error}`;
+    message.textContent = `Callapic 无法启动：${error.message || error}`;
     document.body.replaceChildren(message);
   });
 })();

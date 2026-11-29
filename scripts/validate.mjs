@@ -28,6 +28,8 @@ const requiredFiles = [
   "host.html",
   "index.html",
   "styles.css",
+  "assets/icon.svg",
+  "assets/icon-bw.svg",
   "src/constants.js",
   "src/utils.js",
   "src/storage.js",
@@ -64,8 +66,8 @@ if (manifest) {
   if (manifest.manifestVersion !== 5) {
     fail("manifest.json 必须使用 manifestVersion 5");
   }
-  if (manifest.name !== "Laziie AI") {
-    fail("manifest.json 的插件名必须为 Laziie AI");
+  if (manifest.name !== "Callapic") {
+    fail("manifest.json 的插件名必须为 Callapic");
   }
   if (manifest.main !== "host.html") {
     fail("manifest.json 的 main 必须指向 host.html");
@@ -106,6 +108,9 @@ if (manifest) {
   const panel = (manifest.entrypoints || []).find(
     (entrypoint) => entrypoint.type === "panel",
   );
+  if (panel?.label?.default !== "Callapic") {
+    fail("manifest.json 的面板名必须为 Callapic");
+  }
   const panelIcons = panel?.icons || [];
   if (
     panelIcons.length !== 1 ||
@@ -114,6 +119,7 @@ if (manifest) {
       return (
         icon.width !== 23 ||
         icon.height !== 23 ||
+        icon.path !== "assets/icon-bw.svg" ||
         icon.scale?.length !== 1 ||
         icon.scale[0] !== 1 ||
         !icon.theme?.includes("dark") ||
@@ -121,7 +127,9 @@ if (manifest) {
       );
     })
   ) {
-    fail("manifest.json 的面板图标必须只保留一个 23px 暗色主题资源");
+    fail(
+      "manifest.json 必须使用 assets/icon-bw.svg 作为 23px 暗色面板折叠图标",
+    );
   }
   if (
     panel?.preferredDockedSize?.height !== 680 ||
@@ -138,6 +146,9 @@ if (packageJson?.scripts?.validate !== "node scripts/validate.mjs") {
 const htmlPath = path.join(root, "index.html");
 if (fs.existsSync(htmlPath)) {
   const html = fs.readFileSync(htmlPath, "utf8");
+  if (!html.includes('src="assets/icon.svg"')) {
+    fail("index.html 必须使用 assets/icon.svg 作为品牌图标");
+  }
   const scriptPattern = /<script\s+src="([^"]+)"><\/script>/g;
   let match;
   while ((match = scriptPattern.exec(html))) {
@@ -169,10 +180,10 @@ jsFiles.forEach((relativePath) => {
 });
 
 if (errors.length) {
-  console.error("Laziie AI validation failed:");
+  console.error("Callapic validation failed:");
   errors.forEach((message) => console.error(`- ${message}`));
   process.exit(1);
 }
 
-console.log("Laziie AI validation passed.");
+console.log("Callapic validation passed.");
 console.log(`Checked ${requiredFiles.length} required files.`);

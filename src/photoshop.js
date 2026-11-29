@@ -21,7 +21,7 @@
   async function executeModal(label, callback, timeoutMs) {
     const { core } = getPhotoshop();
     return core.executeAsModal(callback, {
-      commandName: label || "Laziie AI",
+      commandName: label || "Callapic",
       timeOut: Math.max(15000, Number(timeoutMs) || 15000),
     });
   }
@@ -36,7 +36,7 @@
   async function createTempFile(prefix, extension) {
     const storage = getUxp().storage;
     const folder = await storage.localFileSystem.getTemporaryFolder();
-    const safePrefix = String(prefix || "laziie").replace(/[^\w-]+/g, "-");
+    const safePrefix = String(prefix || "callapic").replace(/[^\w-]+/g, "-");
     const name = `${safePrefix}-${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 7)}.${extension || "png"}`;
@@ -209,7 +209,7 @@
     const documentName = document.name;
     try {
       const capture = await executeModal(
-        "Laziie AI: 获取当前文档",
+        "Callapic: 获取当前文档",
         () =>
           capturePixelsTask(documentId, {
             sourceBounds: {
@@ -260,11 +260,11 @@
       throw new Error("选区超出画布或尺寸无效");
     }
 
-    const selectionChannelName = `Laziie Temp Selection ${Date.now()}`;
+    const selectionChannelName = `Callapic Temp Selection ${Date.now()}`;
     let channelSaved = false;
     try {
       const capture = await executeModal(
-        "Laziie AI: 获取选区",
+        "Callapic: 获取选区",
         async () => {
           const active = ensureDocument();
           if (active.id !== documentId) {
@@ -300,7 +300,7 @@
     } catch (error) {
       if (channelSaved) {
         try {
-          await executeModal("Laziie AI: 清理选区", () =>
+          await executeModal("Callapic: 清理选区", () =>
             deleteSelectionChannel(original, selectionChannelName),
           );
         } catch (cleanupError) {
@@ -329,10 +329,10 @@
 
     const documentId = document.id;
     const documentName = document.name;
-    const selectionChannelName = `Laziie Placement Selection ${Date.now()}`;
+    const selectionChannelName = `Callapic Placement Selection ${Date.now()}`;
     let channelSaved = false;
     try {
-      await executeModal("Laziie AI: 保存当前选区", async () => {
+      await executeModal("Callapic: 保存当前选区", async () => {
         const active = app.activeDocument;
         if (!active || active.id !== documentId) {
           throw new Error("活动文档已发生变化，请重新生成");
@@ -368,7 +368,7 @@
         (item) => item.id === selection.documentId,
       ) || app.activeDocument;
     if (!document) return false;
-    await executeModal("Laziie AI: 清理临时选区", () =>
+    await executeModal("Callapic: 清理临时选区", () =>
       deleteSelectionChannel(document, channelName),
     );
     return true;
@@ -398,7 +398,7 @@
           ? clippedBounds
           : undefined;
       const captured = await executeModal(
-        "Laziie AI: 获取选中图层",
+        "Callapic: 获取选中图层",
         async () => {
           if (selectedLayers.length === 1) {
             return capturePixelsTask(documentId, {
@@ -526,12 +526,12 @@
     const captureImage = options?.captureImage !== false;
     const documentId = original.id;
     const documentName = original.name;
-    const channelName = `Laziie Local Edit ${Date.now()}`;
-    const result = await executeModal("Laziie AI: 准备局部编辑", async () => {
+    const channelName = `Callapic Local Edit ${Date.now()}`;
+    const result = await executeModal("Callapic: 准备局部编辑", async () => {
       const { app, action, constants } = getPhotoshop();
       app.activeDocument = original;
       await original.selection.save(channelName);
-      const duplicate = await original.duplicate("Laziie Local Edit");
+      const duplicate = await original.duplicate("Callapic Local Edit");
       try {
         app.activeDocument = duplicate;
         if (target.resized) {
@@ -576,7 +576,7 @@
               _target: [{ _ref: "layer" }],
               using: {
                 _obj: "layer",
-                name: "Laziie Selection Mask",
+                name: "Callapic Selection Mask",
               },
             },
           ],
@@ -706,7 +706,7 @@
     if (!channelName) return false;
     try {
       const document = ensureDocument();
-      await executeModal("Laziie AI: 清理局部编辑通道", () =>
+      await executeModal("Callapic: 清理局部编辑通道", () =>
         deleteSelectionChannel(document, channelName),
       );
       return true;
@@ -990,7 +990,7 @@
     let file = image.file || null;
     if (!file) {
       file = await createTempFile(
-        "laziie-result",
+        "callapic-result",
         image.mimeType === "image/jpeg"
           ? "jpg"
           : image.mimeType === "image/webp"
@@ -1010,7 +1010,7 @@
       height: 0,
     };
 
-    await executeModal("Laziie AI: 置入生成结果", async () => {
+    await executeModal("Callapic: 置入生成结果", async () => {
       const { app, action } = getPhotoshop();
       let document = null;
       if (targetDocumentId) {
@@ -1046,7 +1046,7 @@
 
       const layer = findNewLayer(document, beforeIds);
       if (!layer) throw new Error("生成结果已导入，但无法找到新图层");
-      layer.name = `Laziie · ${utils.formatTime(Date.now())}`;
+      layer.name = `Callapic · ${utils.formatTime(Date.now())}`;
       const placedSize = layerBoundsInfo(layer);
       if (
         settings.fromSelection &&
@@ -1099,7 +1099,7 @@
       : String(mimeType || "").includes("webp")
         ? "webp"
         : "png";
-    const safeName = String(name || `laziie-${Date.now()}.${extension}`)
+    const safeName = String(name || `callapic-${Date.now()}.${extension}`)
       .replace(/[^\w.-]+/g, "-")
       .slice(-120);
     if (typeof require !== "function") {
@@ -1120,7 +1120,7 @@
       throw new Error("当前 Photoshop 环境未提供文件打开接口");
     }
     const developerText =
-      "Laziie AI 需要在文件资源管理器中显示生成的图片。";
+      "Callapic 需要在文件资源管理器中显示生成的图片。";
     const tryOpenPath = async (label, path) => {
       try {
         const result = await shell.openPath(path, developerText);
@@ -1156,7 +1156,7 @@
     const folderPath = String(file.nativePath).replace(/[\\/][^\\/]+$/, "");
     const result = await shell.openPath(
       folderPath || file.nativePath,
-      "Laziie AI 需要在文件资源管理器中显示生成的图片。",
+      "Callapic 需要在文件资源管理器中显示生成的图片。",
     );
     if (result !== "" && result != null) {
       throw new Error(String(result));

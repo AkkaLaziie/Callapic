@@ -1,4 +1,4 @@
-// Headless Chrome DOM/interaction harness for the Laziie AI panel.
+// Headless Chrome DOM/interaction harness for the Callapic panel.
 // Usage: node scripts/headless-check.mjs
 // Requires a local Chrome install; uses the DevTools protocol over Node's
 // built-in WebSocket, so it has no npm dependencies.
@@ -288,10 +288,14 @@ const BROWSER_TEST = String.raw`
       .getPropertyValue("--accent")
       .trim() === "#9bb6ff",
   );
+  const brandMark = document.querySelector(".brand-mark");
   record(
-    "brand mark uses #9bb6ff",
-    getComputedStyle(document.querySelector(".brand-mark")).backgroundColor ===
-      "rgb(155, 182, 255)",
+    "brand mark uses icon.svg",
+    brandMark?.tagName === "IMG" &&
+      brandMark.getAttribute("src") === "assets/icon.svg" &&
+      brandMark.complete &&
+      brandMark.naturalWidth > 0,
+    brandMark?.getAttribute("src"),
   );
   const themeSurface = (name) => {
     const hex = getComputedStyle(document.documentElement)
@@ -2651,7 +2655,7 @@ const BROWSER_TEST = String.raw`
       right: 260,
       bottom: 200,
     },
-    selectionChannelName: "Laziie Placement Selection test",
+    selectionChannelName: "Callapic Placement Selection test",
   });
   B.assetBridge.generate = async () => ({
     assetId: "selection-placement-result",
@@ -2683,7 +2687,7 @@ const BROWSER_TEST = String.raw`
     "continued generation uses the current Photoshop selection without adding a reference",
     placementOptions?.fromSelection === true &&
       placementOptions?.selectionChannelName ===
-        "Laziie Placement Selection test" &&
+        "Callapic Placement Selection test" &&
       placementOptions?.selectionBounds?.right === 260,
     JSON.stringify(placementOptions),
   );
@@ -2789,7 +2793,7 @@ const BROWSER_TEST = String.raw`
       documentId: 77,
       documentName: "mask-test.psd",
       selectionBounds: { left: 0, top: 0, right: 1, bottom: 1 },
-      selectionChannelName: "Laziie mask test",
+      selectionChannelName: "Callapic mask test",
     };
   };
   B.photoshop.clearLocalMaskCache = async (id, settings, deleteFiles) => {

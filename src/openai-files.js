@@ -33,7 +33,7 @@
   }
 
   function multipartBody(base64, mimeType, filename, purpose) {
-    const boundary = `----laziie-${Date.now().toString(16)}`;
+    const boundary = `----callapic-${Date.now().toString(16)}`;
     const bytes = utils.base64ToUint8Array(base64);
     const prefix = utf8Bytes(
       `--${boundary}\r\n` +
@@ -58,7 +58,7 @@
     const config = options || {};
     if (!config.apiKey) throw new Error("请先填写 API Key");
     if (!config.base64) throw new Error("待上传文件为空");
-    const filename = config.filename || `laziie-${Date.now()}.png`;
+    const filename = config.filename || `callapic-${Date.now()}.png`;
     let uploadBody;
     let contentType = "";
     if (typeof FormData === "function" && typeof Blob === "function") {
