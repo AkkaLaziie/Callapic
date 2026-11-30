@@ -30,6 +30,10 @@ const requiredFiles = [
   "styles.css",
   "assets/icon.svg",
   "assets/icon-bw.svg",
+  "assets/icon-panel.png",
+  "assets/icon-panel@2x.png",
+  "assets/icon-panel-dark.png",
+  "assets/icon-panel-dark@2x.png",
   "src/constants.js",
   "src/utils.js",
   "src/storage.js",
@@ -112,23 +116,31 @@ if (manifest) {
     fail("manifest.json 的面板名必须为 Callapic");
   }
   const panelIcons = panel?.icons || [];
+  const hasPanelIcon = (iconPath, themes) => {
+    const icon = panelIcons.find((item) => item.path === iconPath);
+    if (!icon) return false;
+    const basePath = path.join(root, icon.path || "");
+    return (
+      icon.width === 23 &&
+      icon.height === 23 &&
+      icon.scale?.length === 2 &&
+      icon.scale[0] === 1 &&
+      icon.scale[1] === 2 &&
+      themes.every((theme) => icon.theme?.includes(theme)) &&
+      fs.existsSync(basePath)
+    );
+  };
   if (
-    panelIcons.length !== 1 ||
-    panelIcons.some((icon) => {
-      const basePath = path.join(root, icon.path || "");
-      return (
-        icon.width !== 23 ||
-        icon.height !== 23 ||
-        icon.path !== "assets/icon-bw.svg" ||
-        icon.scale?.length !== 1 ||
-        icon.scale[0] !== 1 ||
-        !icon.theme?.includes("dark") ||
-        !fs.existsSync(basePath)
-      );
-    })
+    panelIcons.length !== 2 ||
+    !hasPanelIcon("assets/icon-panel-dark.png", [
+      "darkest",
+      "dark",
+      "medium",
+    ]) ||
+    !hasPanelIcon("assets/icon-panel.png", ["light", "lightest"])
   ) {
     fail(
-      "manifest.json 必须使用 assets/icon-bw.svg 作为 23px 暗色面板折叠图标",
+      "manifest.json 必须为明暗主题分别配置 1x/2x 面板折叠图标",
     );
   }
   if (

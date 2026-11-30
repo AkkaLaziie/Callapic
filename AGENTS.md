@@ -35,9 +35,9 @@ node scripts/headless-check.mjs  # 检查 WebView DOM 与布局（需要 Chrome�
 
 ## 提交与拉取请求规范
 
-使用简短、句式化的提交主题，例如 `Fix mask preview alignment` 或 `Add OpenAI file cleanup`。发布提交可使用 `Release 0.2.5 ...`。无关改动应分开提交。
+使用简短、句式化的提交主题，例如 `Fix mask preview alignment` 或 `Add API mode slider`。无关改动应分开提交。
 
-每次小改动都暂存，较大改动默认提交，版本号只在用户要求或阶段性大改时更新。
+每次小改动都暂存，较大改动默认提交。只在用户要求或阶段性大改时更新版本号，并在提交时添加形如 `v0.2.5` 的标签。
 
 拉取请求应概述行为变化、列出已运行的测试并关联相关 Issue。布局变更需附修改前后截图，并注明 Photoshop 和 API 模式的验证范围。
 

@@ -51,8 +51,8 @@ const BROWSER_TEST = String.raw`
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.2.5",
-    $("appVersion").textContent.trim() === "v0.2.5",
+    "version is v0.2.6",
+    $("appVersion").textContent.trim() === "v0.2.6",
     $("appVersion").textContent.trim(),
   );
 
@@ -60,7 +60,7 @@ const BROWSER_TEST = String.raw`
   const B = window.Laziie;
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.2.5",
+    B.constants.VERSION === "0.2.6",
     B.constants.VERSION,
   );
   record(
@@ -1923,6 +1923,21 @@ const BROWSER_TEST = String.raw`
         document.querySelector(".model-modal-body .custom-select-trigger"),
       ),
   );
+  const modelProtocolSelect = $("newModelProtocol").__customSelect;
+  click(modelProtocolSelect.trigger);
+  await wait(30);
+  const protocolTriggerBox =
+    modelProtocolSelect.trigger.getBoundingClientRect();
+  const protocolMenuBox = modelProtocolSelect.menu.getBoundingClientRect();
+  record(
+    "new model dropdowns open below their trigger",
+    protocolMenuBox.top >= protocolTriggerBox.bottom - 1,
+    Math.round(protocolTriggerBox.bottom) +
+      " -> " +
+      Math.round(protocolMenuBox.top),
+  );
+  click(modelProtocolSelect.trigger);
+  await wait(20);
   $("newModelProtocol").value = "openai";
   $("newModelProtocol").dispatchEvent(new Event("change"));
   await wait(60);

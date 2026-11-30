@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.local.laziie-studio",
   "name": "Callapic",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "main": "host.html",
   "host": {
     "app": "PS",
@@ -31,16 +31,23 @@
         "height": 680
       },
       "preferredFloatingSize": {
-        "width": 520,
+        "width": 494,
         "height": 680
       },
       "icons": [
         {
           "width": 23,
           "height": 23,
-          "path": "assets/icon-bw.svg",
-          "scale": [1],
+          "path": "assets/icon-panel-dark.png",
+          "scale": [1, 2],
           "theme": ["darkest", "dark", "medium"]
+        },
+        {
+          "width": 23,
+          "height": 23,
+          "path": "assets/icon-panel-light.png",
+          "scale": [1, 2],
+          "theme": ["light", "lightest"]
         }
       ]
     }

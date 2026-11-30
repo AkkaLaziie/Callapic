@@ -3734,11 +3734,6 @@ svg {
   height: 28px;
 }
 
-.model-modal .custom-select-menu {
-  top: auto;
-  bottom: calc(100% + 4px);
-}
-
 #view-settings .settings-body > .settings-grid {
   margin-bottom: 20px;
 }
