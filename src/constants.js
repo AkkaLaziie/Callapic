@@ -352,7 +352,7 @@
 
   root.constants = {
     APP_NAME: "Callapic",
-    VERSION: "0.2.6",
+    VERSION: "0.2.7",
     DEFAULT_SETTINGS,
     PROTOCOLS,
     ASPECT_RATIO_ROWS,

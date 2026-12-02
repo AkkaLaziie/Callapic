@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "callapic",
   "name": "Callapic",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "main": "host.html",
   "host": {
     "app": "PS",

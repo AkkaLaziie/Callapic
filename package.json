@@ -1,6 +1,6 @@
 {
   "name": "callapic-uxp",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "private": true,
   "description": "Callapic Photoshop UXP plugin for Gemini and OpenAI image generation and editing.",
   "scripts": {

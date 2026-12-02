@@ -29,11 +29,10 @@ const requiredFiles = [
   "index.html",
   "styles.css",
   "assets/icon.svg",
-  "assets/icon-bw.svg",
-  "assets/icon-panel.png",
-  "assets/icon-panel@2x.png",
   "assets/icon-panel-dark.png",
   "assets/icon-panel-dark@2x.png",
+  "assets/icon-panel-light.png",
+  "assets/icon-panel-light@2x.png",
   "src/constants.js",
   "src/utils.js",
   "src/storage.js",
@@ -79,8 +78,8 @@ if (manifest) {
   if (manifest.host?.app !== "PS") {
     fail("manifest.json 的 host.app 必须为 PS");
   }
-  if (manifest.host?.minVersion !== "27.0.0") {
-    fail("manifest.json 的 host.minVersion 必须为 27.0.0");
+  if (manifest.host?.minVersion !== "24.0.0") {
+    fail("manifest.json 的 host.minVersion 必须为 24.0.0");
   }
   if (manifest.version !== packageJson?.version) {
     fail("manifest.json 与 package.json 的版本号必须一致");
@@ -137,7 +136,7 @@ if (manifest) {
       "dark",
       "medium",
     ]) ||
-    !hasPanelIcon("assets/icon-panel.png", ["light", "lightest"])
+    !hasPanelIcon("assets/icon-panel-light.png", ["light", "lightest"])
   ) {
     fail(
       "manifest.json 必须为明暗主题分别配置 1x/2x 面板折叠图标",

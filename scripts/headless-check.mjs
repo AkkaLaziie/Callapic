@@ -37,20 +37,25 @@ const BROWSER_TEST = String.raw`
     const button = document.querySelector('[data-view="' + view + '"]');
     click(button);
   };
+  const appReady = () => {
+    const app = window.Laziie;
+    if (!app?.constants || !app.models || !$("appVersion")) return false;
+    const versionReady =
+      $("appVersion").textContent.trim() === "v" + app.constants.VERSION;
+    const modelsReady = app.models.getAll().length
+      ? Boolean(document.querySelector("#modelGrid .model-option"))
+      : $("generateModelEmpty").hidden === false;
+    return versionReady && modelsReady;
+  };
 
   for (let i = 0; i < 80; i += 1) {
-    if (
-      window.Laziie &&
-      $("sessionModeButton") &&
-      $("appVersion")
-    )
-      break;
+    if (appReady()) break;
     await wait(100);
   }
   record("panel booted", Boolean(window.Laziie && $("sessionModeButton")));
   record(
-    "version is v0.2.6",
-    $("appVersion").textContent.trim() === "v0.2.6",
+    "version is v0.2.7",
+    $("appVersion").textContent.trim() === "v0.2.7",
     $("appVersion").textContent.trim(),
   );
 
@@ -90,7 +95,7 @@ const BROWSER_TEST = String.raw`
   await wait(80);
   record(
     "constants version matches file",
-    B.constants.VERSION === "0.2.6",
+    B.constants.VERSION === "0.2.7",
     B.constants.VERSION,
   );
   record(
@@ -193,7 +198,7 @@ const BROWSER_TEST = String.raw`
     "API slider uses a 9px outer frame with unchanged button corners",
     sliderStyle.borderRadius === "9px" &&
       selectedSliderStyle.borderRadius === "6px" &&
-      selectedSliderStyle.backgroundColor === "rgb(230, 230, 230)",
+      selectedSliderStyle.backgroundColor === "rgb(218, 218, 218)",
     sliderStyle.borderRadius +
       "/" +
       selectedSliderStyle.borderRadius +
@@ -347,24 +352,18 @@ const BROWSER_TEST = String.raw`
   const surfaceSoft = themeSurface("--bg-soft");
   const surfaceSoftHover = themeSurface("--bg-soft-hover");
   record(
-    "background hierarchy is neutral and layered",
-    surfaceBase.lightness < surfaceElevated.lightness &&
-      surfaceElevated.lightness < surfaceSoft.lightness &&
-      surfaceSoft.lightness < surfaceSoftHover.lightness &&
-      surfaceModal.lightness < surfaceElevated.lightness &&
+    "background hierarchy follows the workspace palette",
+    surfaceModal.lightness < surfaceBase.lightness &&
+      surfaceBase.lightness < surfaceSoft.lightness &&
+      surfaceSoft.lightness < surfaceElevated.lightness &&
+      surfaceElevated.lightness < surfaceSoftHover.lightness &&
       getComputedStyle(document.querySelector(".modal-card"))
-        .backgroundColor === "rgb(55, 55, 55)" &&
-      surfaceBase.lightness >= 50 &&
-      surfaceBase.lightness <= 66 &&
-      [surfaceBase, surfaceElevated, surfaceSoft, surfaceSoftHover].every(
-        (surface) =>
-          Math.max(...surface.channels) - Math.min(...surface.channels) === 0,
-      ),
+        .backgroundColor === "rgb(35, 36, 41)",
   );
   record(
     "theme cyan uses #6ac9fc",
     getComputedStyle(document.documentElement)
-      .getPropertyValue("--cyan")
+      .getPropertyValue("--info")
       .trim() === "#6ac9fc" &&
       getComputedStyle(
         document.querySelector("#modeGrid .mode-button.is-selected"),
@@ -375,7 +374,7 @@ const BROWSER_TEST = String.raw`
     .find((rule) => rule.selectorText === ".feature-manage-button:hover");
   record(
     "manage presets matches button text colors",
-    getComputedStyle($("managePresetsButton")).color === "rgb(172, 183, 192)" &&
+    getComputedStyle($("managePresetsButton")).color === "rgb(194, 197, 207)" &&
       Boolean(managePresetHoverRule) &&
       managePresetHoverRule.style.color === "var(--text-bright)",
   );
@@ -472,7 +471,7 @@ const BROWSER_TEST = String.raw`
     maskPreviewRule?.style.height === "auto" &&
       maskPreviewStyle.minHeight === "160px" &&
       maskPreviewStyle.maxHeight === "320px" &&
-      maskPreviewStyle.backgroundColor === "rgb(72, 72, 72)" &&
+      maskPreviewStyle.backgroundColor === "rgb(39, 39, 40)" &&
       maskPreviewStyle.backgroundImage === "none",
     maskPreviewStyle.height +
       "/" +
@@ -771,8 +770,8 @@ const BROWSER_TEST = String.raw`
     "reference and result backgrounds use solid dark grey",
     sourceThumbStyle.backgroundImage === "none" &&
       resultImageStyle.backgroundImage === "none" &&
-      sourceThumbStyle.backgroundColor === "rgb(72, 72, 72)" &&
-      resultImageStyle.backgroundColor === "rgb(72, 72, 72)",
+      sourceThumbStyle.backgroundColor === "rgb(39, 39, 40)" &&
+      resultImageStyle.backgroundColor === "rgb(39, 39, 40)",
     sourceThumbStyle.backgroundColor + " / " + resultImageStyle.backgroundColor,
   );
   record(
@@ -883,8 +882,8 @@ const BROWSER_TEST = String.raw`
   );
   const sourceToolFont = getComputedStyle($("addSelectionSource")).fontSize;
   record(
-    "reference acquisition buttons use 10px text",
-    sourceToolFont === "10px",
+    "reference acquisition buttons use 11px text",
+    sourceToolFont === "11px",
     sourceToolFont,
   );
   click($("clearSourcesButton"));
@@ -948,7 +947,7 @@ const BROWSER_TEST = String.raw`
   record(
     "preview caption and hint use larger text",
     getComputedStyle($("previewCurrentCaption")).fontSize === "11px" &&
-      getComputedStyle($("previewHint")).fontSize === "10px",
+      getComputedStyle($("previewHint")).fontSize === "11px",
   );
   record(
     "preview shows saved thinking below the result",
@@ -1431,7 +1430,7 @@ const BROWSER_TEST = String.raw`
     "undo toast uses the danger tint",
     Boolean(undoToastStyle) &&
       undoToastStyle.borderTopColor.indexOf("255, 111, 114") >= 0 &&
-      undoToastStyle.backgroundColor === "rgb(71, 61, 63)" &&
+      undoToastStyle.backgroundColor === "rgb(46, 48, 53)" &&
       undoToastStyle.boxShadow.includes("0.45"),
     undoToastStyle
       ? undoToastStyle.borderTopColor +
@@ -1449,7 +1448,7 @@ const BROWSER_TEST = String.raw`
   record(
     "undo button is light grey with rounded corners",
     Boolean(undoActionStyle) &&
-      undoActionStyle.backgroundColor === "rgb(224, 224, 224)" &&
+      undoActionStyle.backgroundColor === "rgb(212, 212, 212)" &&
       parseFloat(undoActionStyle.borderTopLeftRadius) >= 6,
     undoActionStyle
       ? undoActionStyle.backgroundColor +
@@ -1463,7 +1462,7 @@ const BROWSER_TEST = String.raw`
   record(
     "countdown line retains the user override",
     Boolean(undoBarStyle) &&
-      undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.5)",
+      undoBarStyle.backgroundColor === "rgba(255, 111, 114, 0.65)",
     undoBarStyle ? undoBarStyle.backgroundColor : "",
   );
   const undoTrackStyle = getComputedStyle(
@@ -2374,7 +2373,7 @@ const BROWSER_TEST = String.raw`
   record(
     "combo menu has an opaque elevated background",
     getComputedStyle($("settingModelMenu")).backgroundColor ===
-      "rgb(63, 63, 63)",
+      "rgb(46, 48, 53)",
     getComputedStyle($("settingModelMenu")).backgroundColor,
   );
   record(
@@ -2819,6 +2818,95 @@ const BROWSER_TEST = String.raw`
   B.assetBridge.placeAsset = originalPlaceAssetForSelection;
   B.assetBridge.generate = originalGenerateForSelection;
   $("autoPlaceToggle").checked = false;
+
+  const thoughtModelBeforeTest = B.models.getActive().id;
+  click(modelCard("banana"));
+  await wait(100);
+  click(
+    $("thinkingSummariesGroup").querySelector('[data-value="auto"]'),
+  );
+  await wait(60);
+  const originalGenerateForThoughts = B.assetBridge.generate;
+  const originalGetAssetForThoughts = B.assetBridge.getAssetDataUrl;
+  const thoughtImageDataUrl =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
+  B.assetBridge.generate = async () => ({
+    assetId: "thought-test-result",
+    previewDataUrl: thoughtImageDataUrl,
+    mimeType: "image/png",
+    width: 1,
+    height: 1,
+    interactionId: "thought-test-interaction",
+    thoughtSummaries: [
+      "**Extending the Scene's Edges**\n\nI'm focusing on expanding the scene.",
+    ],
+    thoughtAssets: [
+      {
+        assetId: "thought-test-image",
+        mimeType: "image/jpeg",
+        previewDataUrl: "",
+      },
+    ],
+  });
+  B.assetBridge.getAssetDataUrl = async (assetId) => ({
+    assetId,
+    mimeType: "image/jpeg",
+    width: 1,
+    height: 1,
+    dataUrl: thoughtImageDataUrl,
+  });
+  $("promptInput").value = "思考图与 Markdown 测试";
+  $("promptInput").dispatchEvent(new Event("input"));
+  click($("generateButton"));
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (
+      $("thoughtContent").querySelector(".thought-summary-text strong") &&
+      $("thoughtContent").querySelector(".thought-image")
+    ) {
+      break;
+    }
+    await wait(30);
+  }
+  const thoughtMarkdown = $("thoughtContent").querySelector(
+    ".thought-summary-text",
+  );
+  const thoughtImage = $("thoughtContent").querySelector(".thought-image");
+  record(
+    "thought summaries render Markdown instead of raw markers",
+    Boolean(
+      thoughtMarkdown &&
+        thoughtMarkdown.querySelector("strong")?.textContent ===
+          "Extending the Scene's Edges" &&
+        !thoughtMarkdown.textContent.includes("**"),
+    ),
+    thoughtMarkdown?.textContent || "",
+  );
+  record(
+    "thought images load from their saved asset",
+    Boolean(
+      thoughtImage &&
+        thoughtImage.src.startsWith("data:image/") &&
+        !thoughtImage.src.includes("undefined"),
+    ),
+    thoughtImage?.src || "",
+  );
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (!$("generateButton").disabled) break;
+    await wait(20);
+  }
+  const thoughtSession = B.sessions.getActive();
+  const thoughtTurn =
+    thoughtSession &&
+    thoughtSession.turns[thoughtSession.turns.length - 1];
+  record(
+    "thought image asset ids persist with the session turn",
+    thoughtTurn?.thoughtAssets?.[0]?.assetId === "thought-test-image",
+    JSON.stringify(thoughtTurn?.thoughtAssets || []),
+  );
+  B.assetBridge.generate = originalGenerateForThoughts;
+  B.assetBridge.getAssetDataUrl = originalGetAssetForThoughts;
+  click(modelCard(thoughtModelBeforeTest));
+  await wait(100);
 
   const originalGenerateForRevisedPrompt = B.assetBridge.generate;
   let revisedPromptGenerateParams = null;

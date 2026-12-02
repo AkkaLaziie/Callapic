@@ -1,0 +1,5 @@
+scripts export-ignore
+doc export-ignore
+AGENTS.md export-ignore
+.vscode export-ignore
+.github export-ignore

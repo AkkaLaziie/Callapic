@@ -168,7 +168,8 @@ assert.equal(result.width, 1024);
 assert.equal(result.height, 768);
 assert.equal(result.previewDataUrl, "");
 assert.equal(result.thoughtAssets.length, 1);
-assert.equal(thumbnailCalls, 1);
+assert.equal(result.thoughtAssets[0].previewDataUrl, "");
+assert.equal(thumbnailCalls, 0);
 assert.deepEqual(
   progress.map((item) => item.stage),
   ["request-api", "return-result", "save-image", "prepare-preview"],
