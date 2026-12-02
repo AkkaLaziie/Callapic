@@ -1481,6 +1481,15 @@ button.model-empty-state:hover {
   white-space: pre-wrap;
 }
 
+.thought-summary-text {
+  overflow-wrap: anywhere;
+}
+
+.thought-summary-text strong {
+  color: var(--text-bright);
+  font-weight: 650;
+}
+
 .thought-image {
   display: block;
   width: 100%;

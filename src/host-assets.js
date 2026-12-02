@@ -502,7 +502,8 @@
       const thought = await saveImageAsset(image.base64, image.mimeType, {
         kind: "thought",
         interactionId: result.interactionId,
-        previewSize: 260,
+        // Thought images are previewed from their saved asset in the WebView.
+        preview: false,
       });
       thoughtAssets.push({
         assetId: thought.entry.assetId,

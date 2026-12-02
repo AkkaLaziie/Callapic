@@ -56,6 +56,7 @@
     progressDetailBase: "",
     progressElapsedSecond: -1,
     progressValue: 8,
+    thoughtRenderVersion: 0,
     logExpanded: false,
     logHeight: 190,
     draggedSourceId: "",
@@ -957,7 +958,7 @@
     if (!all.length) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
-      empty.textContent = "暂无预设";
+      empty.textContent = "暂无模板";
       dom.presetList.appendChild(empty);
       return;
     }
@@ -1014,7 +1015,7 @@
     const nameInput = document.createElement("input");
     nameInput.type = "text";
     nameInput.maxLength = 40;
-    nameInput.placeholder = "预设名称（必填）";
+    nameInput.placeholder = "模板名称（必填）";
     nameInput.value = presetEditorState.name || "";
 
     const promptField = document.createElement("textarea");
@@ -1056,7 +1057,7 @@
     const name = nameInput.value.trim();
     const prompt = promptField.value.trim();
     if (!name) {
-      showToast("请填写预设名称", "error");
+      showToast("请填写模板名称", "error");
       nameInput.focus();
       return;
     }
@@ -1068,7 +1069,7 @@
     const editingId = presetEditorState && presetEditorState.id;
     if (editingId) {
       presets.update(editingId, { name, prompt });
-      showToast(`已更新预设「${name}」`, "success");
+      showToast(`已更新模板「${name}」`, "success");
     } else {
       const created = presets.add({
         name,
@@ -1076,10 +1077,10 @@
         mode: (presetEditorState && presetEditorState.mode) || state.mode,
       });
       if (!created) {
-        showToast("预设数量已达上限", "error");
+        showToast("模板数量已达上限", "error");
         return;
       }
-      showToast(`已保存预设「${name}」`, "success");
+      showToast(`已保存模板「${name}」`, "success");
     }
     presetEditorState = null;
     renderPresetModal();
@@ -1101,7 +1102,7 @@
     }
     setPromptValue(preset.prompt);
     closePresetModal();
-    showToast(`已应用预设「${preset.name}」`, "success");
+    showToast(`已应用模板「${preset.name}」`, "success");
   }
 
   function editPresetById(id) {
@@ -1119,13 +1120,13 @@
     const preset = presets.getById(id);
     if (!preset) return;
     openConfirm({
-      title: "删除预设",
-      message: `确定删除预设「${preset.name}」吗？此操作不可恢复。`,
+      title: "删除模板",
+      message: `确定删除模板「${preset.name}」吗？此操作不可恢复。`,
       confirmLabel: "删除",
       danger: true,
       onConfirm: () => {
         presets.remove(id);
-        showToast("预设已删除", "success");
+        showToast("模板已删除", "success");
       },
     });
   }
@@ -1141,15 +1142,15 @@
     if (builtin && builtin.prompt !== prompt) {
       const overwrite = () => {
         presets.overwriteBuiltin(state.mode, prompt);
-        showToast(`已覆盖初始预设「${builtin.name}」`, "success");
+        showToast(`已覆盖初始模板「${builtin.name}」`, "success");
       };
       if (presets.isNoticeDismissed()) {
         overwrite();
         return;
       }
       openConfirm({
-        title: "覆盖初始预设",
-        message: "即将覆盖初始预设，此操作不可恢复。是否继续？",
+        title: "覆盖初始模板",
+        message: "即将覆盖初始模板，此操作不可恢复。是否继续？",
         showDontAsk: true,
         confirmLabel: "是",
         cancelLabel: "否",
@@ -2856,7 +2857,29 @@
     dom.resultRevisedPromptText.textContent = prompt;
   }
 
-  function renderThoughtSummary(result, settings) {
+  function renderThoughtSummaryText(value) {
+    const block = document.createElement("p");
+    block.className = "thought-summary-text";
+    block.innerHTML = utils
+      .escapeHtml(value)
+      .replace(/\*\*(.*)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br>");
+    return block;
+  }
+
+  async function resolveThoughtImageSource(image) {
+    if (image?.previewDataUrl) return image.previewDataUrl;
+    if (image?.base64) {
+      return `data:${image.mimeType || "image/jpeg"};base64,${image.base64}`;
+    }
+    if (!image?.assetId) return "";
+    const asset = await assetBridge.getAssetDataUrl(image.assetId);
+    const thumbnail = await createThumbnailFromDataUrl(asset.dataUrl);
+    return thumbnail || asset.dataUrl;
+  }
+
+  async function renderThoughtSummary(result, settings) {
+    const version = ++state.thoughtRenderVersion;
     dom.thoughtContent.replaceChildren();
     const details = dom.thoughtBox.querySelector("details");
     if (settings.thinkingSummaries !== "auto") {
@@ -2870,25 +2893,43 @@
     const summaries = result.thoughtSummaries || [];
     const images = result.thoughtAssets || result.thoughtImages || [];
     summaries.forEach((summary) => {
-      const block = document.createElement("p");
-      block.className = "thought-summary-text";
-      block.textContent = summary;
-      dom.thoughtContent.appendChild(block);
-    });
-    images.forEach((image) => {
-      const preview = document.createElement("img");
-      preview.className = "thought-image";
-      preview.src =
-        image.previewDataUrl ||
-        `data:${image.mimeType};base64,${image.base64}`;
-      preview.alt = "模型思考过程图片";
-      dom.thoughtContent.appendChild(preview);
+      dom.thoughtContent.appendChild(renderThoughtSummaryText(summary));
     });
     if (!summaries.length && !images.length) {
       const empty = document.createElement("p");
       empty.className = "thought-empty";
       empty.textContent = "服务端本次未返回可展示的思考摘要。";
       dom.thoughtContent.appendChild(empty);
+      return;
+    }
+
+    const loadedImages = await Promise.all(
+      images.map(async (image) => {
+        try {
+          return { image, source: await resolveThoughtImageSource(image) };
+        } catch (error) {
+          console.warn("Unable to load thought image", error);
+          return { image, source: "" };
+        }
+      }),
+    );
+    if (version !== state.thoughtRenderVersion) return;
+
+    let loadedCount = 0;
+    loadedImages.forEach(({ image, source }) => {
+      if (!source) return;
+      const preview = document.createElement("img");
+      preview.className = "thought-image";
+      preview.src = source;
+      preview.alt = "模型思考过程图片";
+      dom.thoughtContent.appendChild(preview);
+      loadedCount += 1;
+    });
+    if (!summaries.length && !loadedCount) {
+      const failed = document.createElement("p");
+      failed.className = "thought-empty";
+      failed.textContent = "思考图片暂时无法加载。";
+      dom.thoughtContent.appendChild(failed);
     }
   }
 
@@ -3737,10 +3778,7 @@
       .filter(Boolean);
     dom.previewThoughtContent.replaceChildren();
     summaries.forEach((summary) => {
-      const block = document.createElement("p");
-      block.className = "thought-summary-text";
-      block.textContent = summary;
-      dom.previewThoughtContent.appendChild(block);
+      dom.previewThoughtContent.appendChild(renderThoughtSummaryText(summary));
     });
     dom.previewThought.hidden = summaries.length === 0;
   }
@@ -4330,7 +4368,9 @@
         });
       }
 
-      renderThoughtSummary(result, settingsForRequest);
+      renderThoughtSummary(result, settingsForRequest).catch((error) => {
+        console.warn("Unable to render thought summary", error);
+      });
 
       let placement = null;
       if (settingsForRequest.autoPlace) {

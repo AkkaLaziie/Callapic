@@ -10,7 +10,7 @@ Node.js 校验和测试工具位于 `scripts/`，运行时图标位于 `assets/`
 
 ## 构建
 
-本项目没有打包器或编译构建步骤。使用 VSCode 扩展 UXP Debugger 将插件加载到 Photoshop，或将仓库文件夹复制到 Photoshop 的 `Plug-ins` 目录，然后从 Photoshop 菜单打开面板。
+本项目没有打包器或编译构建步骤。使用 VSCode 扩展 UXP Debugger 将插件加载到 Photoshop。
 
 ## 代码风格与命名约定
 

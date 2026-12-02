@@ -46,8 +46,8 @@
           <section class="view is-active" id="view-generate" data-view-panel="generate">
             <div class="feature-strip">
               <div class="feature-strip-head">
-                <h2>预设</h2>
-                <button class="feature-manage-button" type="button" id="managePresetsButton">管理预设</button>
+                <h2>模板</h2>
+                <button class="feature-manage-button" type="button" id="managePresetsButton">管理模板</button>
               </div>
               <div class="mode-grid" id="modeGrid">
                 <button class="mode-button is-selected" type="button" data-mode="free">自由生成</button>
@@ -102,7 +102,7 @@
               <div class="section-heading">
                 <label for="promptInput">提示词</label>
                 <span class="heading-actions">
-                  <button class="prompt-save-button" type="button" id="savePresetButton" disabled>存为预设</button>
+                  <button class="prompt-save-button" type="button" id="savePresetButton" disabled>存为模板</button>
                   <span class="counter" id="promptCounter">0 / 1000</span>
                 </span>
               </div>
@@ -515,7 +515,7 @@
       <div class="modal-backdrop" id="presetModal" hidden>
         <section class="modal-card preset-modal" role="dialog" aria-modal="true" aria-labelledby="presetModalTitle">
           <header class="modal-head">
-            <h2 class="modal-title" id="presetModalTitle">提示词预设<span class="counter" id="presetCounter">（0/10）</span></h2>
+            <h2 class="modal-title" id="presetModalTitle">提示词模板<span class="counter" id="presetCounter">（0/10）</span></h2>
             <div class="modal-head-actions">
               <button class="secondary-button compact" type="button" id="addPresetButton">+ 新增</button>
               <button class="modal-close" type="button" id="closePresetModalButton" title="关闭" aria-label="关闭">

@@ -42,6 +42,17 @@
     };
   }
 
+  function normalizeThoughtAsset(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const assetId = text(raw.assetId);
+    if (!assetId) return null;
+    return {
+      assetId,
+      mimeType: text(raw.mimeType),
+      previewDataUrl: text(raw.previewDataUrl),
+    };
+  }
+
   function normalizePlacement(raw, legacy) {
     const source = raw && typeof raw === "object" ? raw : {};
     const fallback = legacy && typeof legacy === "object" ? legacy : {};
@@ -84,6 +95,9 @@
       height: number(turn.height, 0),
       thoughtSummaries: Array.isArray(turn.thoughtSummaries)
         ? turn.thoughtSummaries.slice(0, 5).map(text)
+        : [],
+      thoughtAssets: Array.isArray(turn.thoughtAssets)
+        ? turn.thoughtAssets.map(normalizeThoughtAsset).filter(Boolean)
         : [],
       usage: turn.usage || null,
       placement: normalizePlacement(turn.placement, turn),
@@ -319,6 +333,7 @@
         width: payload.image?.width,
         height: payload.image?.height,
         thoughtSummaries: payload.thoughtSummaries,
+        thoughtAssets: payload.thoughtAssets,
         usage: payload.usage,
         placement: payload.placement,
       });

@@ -127,7 +127,7 @@
       if (this.isFull()) return null;
       const preset = {
         id: utils.uid("preset"),
-        name: toText(options?.name).trim() || "未命名预设",
+        name: toText(options?.name).trim() || "未命名模板",
         prompt: toText(options?.prompt),
         mode: toText(options?.mode) || "free",
         createdAt: Date.now(),
