@@ -127,7 +127,7 @@ const nanoBananaRequest = gemini.buildRequestBody({
   },
   prompt: "生成一张透明背景贴纸",
 });
-assert.equal(nanoBananaRequest.body.response_format.mime_type, "image/png");
+assert.equal(nanoBananaRequest.body.response_format.mime_type, "image/jpeg");
 
 const unknownModelRequest = gemini.buildRequestBody({
   settings: {

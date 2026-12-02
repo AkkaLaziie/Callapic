@@ -66,16 +66,8 @@
     return headers;
   }
 
-  function resolveOutputMime(settings) {
-    const modelId = String(settings.model || "")
-      .trim()
-      .toLowerCase()
-      .replace(/^models\//, "");
-    // The Interactions schema currently advertises JPEG only. Nano Banana
-    // 2.1 is the documented exception whose REST example accepts PNG.
-    return modelId === "gemini-nano-banana-2.1"
-      ? "image/png"
-      : "image/jpeg";
+  function resolveOutputMime() {
+    return "image/jpeg";
   }
 
   function buildRequestBody(options) {

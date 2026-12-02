@@ -726,6 +726,46 @@ svg {
   gap: 8px;
 }
 
+.model-empty-state {
+  display: flex;
+  width: 100%;
+  min-height: 86px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-small);
+  color: var(--text-soft);
+  background: var(--bg-soft);
+  text-align: center;
+}
+
+button.model-empty-state {
+  cursor: pointer;
+}
+
+button.model-empty-state:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.model-empty-state strong {
+  color: var(--text-bright);
+  font-size: 12px;
+}
+
+.model-empty-state span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.settings-model-empty {
+  width: auto;
+  margin: 0 12px 16px;
+}
+
 .model-option {
   position: relative;
   display: flex;

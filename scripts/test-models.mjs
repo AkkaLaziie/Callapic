@@ -101,4 +101,22 @@ migrated.setActive("gpt");
 const reloaded = loadModels();
 assert.equal(reloaded.getActive().id, "gpt");
 
+values.clear();
+const empty = loadModels();
+assert.equal(empty.getAll().length, 0);
+assert.equal(empty.getActive(), null);
+assert.equal(empty.getSettingsActive(), null);
+const firstModel = empty.add({
+  id: "first-model",
+  name: "First Model",
+  protocol: "gemini",
+  modelId: "gemini-test-image",
+});
+assert.equal(firstModel.id, "first-model");
+assert.equal(empty.getActive().id, "first-model");
+assert.equal(empty.getSettingsActive().id, "first-model");
+assert.equal(empty.remove("first-model").id, "first-model");
+assert.equal(empty.getAll().length, 0);
+assert.equal(empty.getActive(), null);
+
 console.log("Model migration tests passed.");

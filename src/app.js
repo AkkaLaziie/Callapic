@@ -194,7 +194,12 @@
       "settingDefaultComplexity",
       "settingDefaultSummary",
       "modelGrid",
+      "generateModelEmpty",
       "modelTabs",
+      "settingsModelEmpty",
+      "settingsEmptyAddModelButton",
+      "modelSettingsGrid",
+      "modelSettingsFooter",
       "addModelButton",
       "deleteModelButton",
       "debugImportButton",
@@ -730,9 +735,20 @@
     setTimeout(() => toast.remove(), 3600);
   }
 
+  function updateGenerateButtonState() {
+    if (!dom.generateButton) return;
+    const model = models.getActive();
+    dom.generateButton.disabled = state.busy || !model || model.placeholder;
+    dom.generateButton.title = !model
+      ? "请先在设置页添加模型"
+      : model.placeholder
+        ? "该模型暂未接入后端"
+        : "";
+  }
+
   function setBusy(busy) {
     state.busy = Boolean(busy);
-    if (dom.generateButton) dom.generateButton.disabled = state.busy;
+    updateGenerateButtonState();
     dom.sourceButtons.forEach((button) => {
       button.disabled = state.busy;
     });
@@ -812,6 +828,19 @@
       dom.progressBar.style.width = "100%";
     }
     setTimeout(stopProgress, 220);
+  }
+
+  function scrollToResultImage() {
+    const resultImage = dom.resultPreview?.closest(".result-image-wrap");
+    if (!resultImage || typeof resultImage.scrollIntoView !== "function") {
+      return;
+    }
+    requestAnimationFrame(() => {
+      resultImage.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
   }
 
   function stopProgress() {
@@ -1910,7 +1939,11 @@
     if (!dom.modelGrid) return;
     dom.modelGrid.innerHTML = "";
     const active = models.getActive();
-    displayModels().forEach((model) => {
+    const allModels = displayModels();
+    const hasModels = allModels.length > 0;
+    dom.modelGrid.hidden = !hasModels;
+    if (dom.generateModelEmpty) dom.generateModelEmpty.hidden = hasModels;
+    allModels.forEach((model) => {
       const selected = Boolean(active && active.id === model.id);
       const option = document.createElement("label");
       option.className = `model-option${selected ? " is-selected" : ""}${
@@ -1957,6 +1990,7 @@
       });
       dom.modelGrid.appendChild(option);
     });
+    updateGenerateButtonState();
   }
 
   function renderModelTabs() {
@@ -2255,7 +2289,16 @@
 
   function renderSettingsForm() {
     const model = models.getSettingsActive();
-    if (!model) return;
+    const hasModel = Boolean(model);
+    if (dom.modelTabs) dom.modelTabs.hidden = !hasModel;
+    if (dom.modelSettingsGrid) dom.modelSettingsGrid.hidden = !hasModel;
+    if (dom.modelSettingsFooter) dom.modelSettingsFooter.hidden = !hasModel;
+    if (dom.settingsModelEmpty) dom.settingsModelEmpty.hidden = hasModel;
+    if (!model) {
+      renderModelTabs();
+      updateGenerateButtonState();
+      return;
+    }
     const protocolId = model.protocol || "gemini";
     const uiOptions = getModelUiOptions(model, protocolId === "openai");
     setSelectValue(dom.settingProtocol, protocolId);
@@ -2350,7 +2393,7 @@
       summaryField.hidden = !model.capabilities?.supportsThinkingSummaries;
     }
     if (dom.deleteModelButton) {
-      dom.deleteModelButton.disabled = models.getAll().length <= 1;
+      dom.deleteModelButton.disabled = false;
     }
     renderMaskPanel();
     renderModelTabs();
@@ -4077,10 +4120,11 @@
 
     const settingsForRequest = readGenerationSettings();
     const activeModel = models.getActive();
-    if (
-      !activeModel ||
-      activeModel.placeholder
-    ) {
+    if (!activeModel) {
+      showToast("请先在设置页添加模型", "error");
+      return;
+    }
+    if (activeModel.placeholder) {
       showToast("该模型暂未接入后端", "error");
       return;
     }
@@ -4370,6 +4414,7 @@
       renderSources();
 
       finishProgress();
+      scrollToResultImage();
       dom.promptInput.value = "";
       updatePromptCounter();
       renderSessions();
@@ -4787,6 +4832,7 @@
     closeModelModal();
     renderSettingsForm();
     renderModelCards();
+    applySettingsToGenerate();
     await logger.info(`已新增模型：${model.name}`, {
       modelId: model.modelId,
       protocol: model.protocol,
@@ -4799,10 +4845,6 @@
   function deleteActiveModel() {
     const model = models.getSettingsActive();
     if (!model) return;
-    if (models.getAll().length <= 1) {
-      showToast("至少保留一个模型", "error");
-      return;
-    }
     openConfirm({
       title: "删除模型",
       message: `确定删除模型「${model.name}」吗？此操作不可恢复。`,
@@ -5326,6 +5368,10 @@
         dom.settingModelTheme.value;
     });
     dom.addModelButton.addEventListener("click", openModelModal);
+    dom.settingsEmptyAddModelButton.addEventListener("click", openModelModal);
+    dom.generateModelEmpty.addEventListener("click", () =>
+      switchView("settings"),
+    );
     dom.deleteModelButton.addEventListener("click", deleteActiveModel);
     dom.newModelProtocol.addEventListener(
       "change",
@@ -5520,6 +5566,14 @@
 
   async function initialize() {
     cacheDom();
+    models.subscribe(() => {
+      renderModelCards();
+      renderSettingsForm();
+      const activeModel = models.getActive();
+      if (activeModel) {
+        applyModelConstraints(activeModel, { resetDefaults: false });
+      }
+    });
     renderModeLabels();
     if (dom.appVersion) {
       dom.appVersion.textContent = `v${constants.VERSION}`;

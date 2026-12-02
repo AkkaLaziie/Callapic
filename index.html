@@ -116,6 +116,10 @@
                 <h2>模型</h2>
               </div>
               <div class="model-grid" id="modelGrid"></div>
+              <button class="model-empty-state" type="button" id="generateModelEmpty" hidden>
+                <strong>尚未配置模型</strong>
+                <span>前往设置页添加第一个模型</span>
+              </button>
             </section>
 
             <section class="section-block output-section">
@@ -302,8 +306,13 @@
               </div>
             </div>
             <div class="model-tabs" id="modelTabs" role="tablist" aria-label="模型"></div>
+            <section class="model-empty-state settings-model-empty" id="settingsModelEmpty" hidden>
+              <strong>尚未配置模型</strong>
+              <span>添加模型并填写接口地址与 API Key 后即可开始生成。</span>
+              <button class="secondary-button compact" type="button" id="settingsEmptyAddModelButton">+ 新增模型</button>
+            </section>
             <div class="settings-body">
-              <div class="settings-grid">
+              <div class="settings-grid" id="modelSettingsGrid">
                 <label class="field">
                   <span>模型 ID</span>
                   <span class="combo-field">
@@ -390,7 +399,7 @@
                 </label>
               </div>
 
-              <div class="settings-footer">
+              <div class="settings-footer" id="modelSettingsFooter">
                 <button class="danger-button" type="button" id="deleteModelButton">删除模型</button>
                 <div class="settings-footer-actions">
                   <label class="model-theme-picker settings-theme-picker" title="模型主题色" aria-label="模型主题色">

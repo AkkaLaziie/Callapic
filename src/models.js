@@ -153,30 +153,28 @@
       } catch (error) {
         parsed = null;
       }
-      if (parsed && Array.isArray(parsed.models) && parsed.models.length) {
-        const oldGpt = parsed.models.find((model) => model.id === "gpt");
+      if (parsed && Array.isArray(parsed.models)) {
+        const storedModels = parsed.models.map(normalizeModel);
+        const oldGpt = storedModels.find((model) => model.id === "gpt");
         requiresUpgrade =
-          Number(parsed.version) < 2 ||
-          !parsed.models.some((model) => model.id === "gpt26") ||
-          oldGpt?.name !== "GPT-Image-2.5" ||
-          Boolean(oldGpt?.placeholder);
-        this.models = upgradeBuiltInModels(parsed.models.map(normalizeModel));
+          storedModels.length > 0 &&
+          (Number(parsed.version) < 2 ||
+            !storedModels.some((model) => model.id === "gpt26") ||
+            oldGpt?.name !== "GPT-Image-2.5" ||
+            Boolean(oldGpt?.placeholder));
+        this.models = storedModels.length
+          ? upgradeBuiltInModels(storedModels)
+          : [];
         this.activeId = text(parsed.activeId);
         this.settingsActiveId = text(parsed.settingsActiveId);
         this.fresh = false;
       } else {
-        this.models = upgradeBuiltInModels(
-          constants.DEFAULT_MODELS.map((model) =>
-            normalizeModel(JSON.parse(JSON.stringify(model))),
-          ),
-        );
-        this.activeId = this.getById("gpt26")
-          ? "gpt26"
-          : this.models[0].id;
-        this.settingsActiveId = this.activeId;
+        this.models = [];
+        this.activeId = "";
+        this.settingsActiveId = "";
         this.fresh = true;
       }
-      if (this.fresh || requiresUpgrade) {
+      if (requiresUpgrade) {
         this.activeId = "gpt26";
         this.settingsActiveId = "gpt26";
       }
@@ -345,9 +343,9 @@
         inferred,
       );
       const model = normalizeModel({
-        id: utils.uid("model"),
+        id: text(config.id) || utils.uid("model"),
         name,
-        icon: name.slice(0, 6),
+        icon: text(config.icon) || name.slice(0, 6),
         theme,
         protocol,
         endpoint:
@@ -365,30 +363,33 @@
             ? text(config.controllerModel) ||
               constants.OPENAI_CONTROLLER_MODEL
             : "",
-        defaults: initialDefaults,
+        defaults: Object.assign({}, initialDefaults, config.defaults || {}),
         sizes: inferred.sizes,
         thinkingLevels: inferred.thinkingLevels,
         qualityLevels: inferred.qualityLevels,
         complexityLevels: inferred.complexityLevels,
         capabilities: inferred,
+        builtin: Boolean(config.builtin),
         apiKey: text(config.apiKey),
       });
       this.models.push(model);
+      if (!this.getById(this.activeId)) {
+        this.activeId = model.id;
+      }
       this.settingsActiveId = model.id;
       this.persist();
       return model;
     }
 
     remove(modelId) {
-      if (this.models.length <= 1) return null;
       const index = this.models.findIndex((model) => model.id === modelId);
       if (index < 0) return null;
       const [removed] = this.models.splice(index, 1);
       if (this.activeId === modelId) {
-        this.activeId = this.models[0].id;
+        this.activeId = this.models[0]?.id || "";
       }
       if (this.settingsActiveId === modelId) {
-        this.settingsActiveId = this.models[0].id;
+        this.settingsActiveId = this.models[0]?.id || "";
       }
       this.persist();
       return removed;

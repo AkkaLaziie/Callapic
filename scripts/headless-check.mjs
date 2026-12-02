@@ -42,9 +42,7 @@ const BROWSER_TEST = String.raw`
     if (
       window.Laziie &&
       $("sessionModeButton") &&
-      $("appVersion") &&
-      document.querySelector("#modelGrid .model-option") &&
-      document.querySelector("#modelTabs .model-tab")
+      $("appVersion")
     )
       break;
     await wait(100);
@@ -58,6 +56,38 @@ const BROWSER_TEST = String.raw`
 
   localStorage.clear();
   const B = window.Laziie;
+  record(
+    "fresh install starts without models",
+    B.models.getAll().length === 0 &&
+      $("modelGrid").children.length === 0 &&
+      $("generateModelEmpty").hidden === false &&
+      $("generateButton").disabled === true,
+  );
+  navTo("settings");
+  await wait(60);
+  record(
+    "settings page shows add-model empty state",
+    $("settingsModelEmpty").hidden === false &&
+      $("modelSettingsGrid").hidden === true &&
+      Boolean($("settingsEmptyAddModelButton")),
+  );
+  const settingsViewBox = $("view-settings").getBoundingClientRect();
+  const emptyStateBox = $("settingsModelEmpty").getBoundingClientRect();
+  record(
+    "settings empty state keeps equal side margins",
+    Math.abs(emptyStateBox.left - settingsViewBox.left - 12) < 1 &&
+      Math.abs(settingsViewBox.right - emptyStateBox.right - 12) < 1,
+    Math.round(emptyStateBox.left - settingsViewBox.left) +
+      "/" +
+      Math.round(settingsViewBox.right - emptyStateBox.right),
+  );
+  navTo("generate");
+  B.constants.DEFAULT_MODELS.forEach((model) => {
+    B.models.add(JSON.parse(JSON.stringify(model)));
+  });
+  B.models.setActive("gpt26");
+  B.models.setSettingsActive("gpt26");
+  await wait(80);
   record(
     "constants version matches file",
     B.constants.VERSION === "0.2.6",
@@ -2519,6 +2549,13 @@ const BROWSER_TEST = String.raw`
   $("autoPlaceToggle").checked = false;
   $("promptInput").value = "资产缓存回归测试";
   $("promptInput").dispatchEvent(new Event("input"));
+  let resultScrollRequest = null;
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (options) {
+    if (this.classList.contains("result-image-wrap")) {
+      resultScrollRequest = options;
+    }
+  };
   click($("generateButton"));
   for (let attempt = 0; attempt < 50; attempt += 1) {
     if (!$("resultPanel").hidden) break;
@@ -2528,6 +2565,8 @@ const BROWSER_TEST = String.raw`
     if (!$("generateButton").disabled) break;
     await wait(50);
   }
+  await wait(50);
+  Element.prototype.scrollIntoView = originalScrollIntoView;
   const generatedSession = B.sessions.getActive();
   const generatedTurn =
     generatedSession &&
@@ -2550,6 +2589,12 @@ const BROWSER_TEST = String.raw`
   record(
     "generated result preview uses the lightweight thumbnail",
     ($("resultPreview").src || "").startsWith("data:image/"),
+  );
+  record(
+    "generation scrolls to the result image",
+    resultScrollRequest?.behavior === "smooth" &&
+      resultScrollRequest?.block === "center",
+    JSON.stringify(resultScrollRequest),
   );
   const generatedRequestBody = generatedRequest
     ? JSON.parse(generatedRequest.options.body)
