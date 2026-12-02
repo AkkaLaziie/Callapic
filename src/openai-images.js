@@ -121,7 +121,7 @@
   }
 
   async function request(settings, endpoint, body, multipart) {
-    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
+    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 120000);
     const headers = multipart
       ? {
           Accept: "application/json",

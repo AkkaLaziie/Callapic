@@ -785,6 +785,7 @@ const BROWSER_TEST = String.raw`
     ],
     requestSourceIds: [sourceId],
     contextSourceIds: [sourceId],
+    thoughtSummaries: ["预览中的思考过程测试"],
     placement: { placed: false, maskApplied: false },
   });
   navTo("sessions");
@@ -919,6 +920,23 @@ const BROWSER_TEST = String.raw`
     getComputedStyle($("previewCurrentCaption")).fontSize === "11px" &&
       getComputedStyle($("previewHint")).fontSize === "10px",
   );
+  record(
+    "preview shows saved thinking below the result",
+    $("previewThought").hidden === false &&
+      $("previewThoughtContent").textContent.includes(
+        "预览中的思考过程测试",
+      ) &&
+      $("previewThought").getBoundingClientRect().top >=
+        $("previewCurrentImage").getBoundingClientRect().bottom - 1 &&
+      $("previewThought").parentElement ===
+        $("previewCurrentImage").parentElement &&
+      $("previewThought").parentElement.classList.contains(
+        "preview-result-surface",
+      ) &&
+      getComputedStyle($("previewThought")).overflowY === "visible" &&
+      getComputedStyle($("previewBody")).overflowY === "auto",
+    $("previewThoughtContent").textContent.trim(),
+  );
   let revealRequest = null;
   const originalRevealImage = B.photoshop.revealImage;
   B.photoshop.revealImage = async (base64, mimeType, name) => {
@@ -1026,6 +1044,10 @@ const BROWSER_TEST = String.raw`
     $("previewPrevImage").disabled === false &&
       $("previewNextImage").disabled === true &&
       $("previewTitle").textContent.includes("第 2 / 2 轮"),
+  );
+  record(
+    "preview hides thinking when that turn has none",
+    $("previewThought").hidden === true,
   );
   click($("previewPrevImage"));
   await wait(80);
@@ -1429,14 +1451,34 @@ const BROWSER_TEST = String.raw`
   navTo("settings");
   await wait(120);
   record(
-    "debug transfer actions sit before model tabs",
-    Boolean($("debugImportButton") && $("debugExportButton")) &&
-      $("debugImportButton").compareDocumentPosition($("modelTabs")) &
-        Node.DOCUMENT_POSITION_FOLLOWING &&
-      $("debugExportButton").compareDocumentPosition($("modelTabs")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+    "debug transfer actions are hidden by default",
+    $("sidebarDebugActions").hidden === true &&
+      Boolean($("debugImportButton")) &&
+      Boolean($("debugExportButton")),
+  );
+  $("debugModeToggle").checked = true;
+  $("debugModeToggle").dispatchEvent(new Event("change"));
+  await wait(80);
+  record(
+    "debug mode reveals transfer actions below navigation",
+    $("sidebarDebugActions").hidden === false &&
+      $("sidebarDebugActions").previousElementSibling.classList.contains(
+        "side-nav",
+      ) &&
+      Boolean($("sidebarDebugActions").querySelector("#debugImportButton")) &&
+      Boolean($("sidebarDebugActions").querySelector("#debugExportButton")) &&
+      !$("sidebarDebugActions").querySelector(".sidebar-debug-divider"),
+  );
+  const savedDebugPreference = JSON.parse(
+    localStorage.getItem("laziie-studio.settings.v1") || "{}",
+  );
+  record(
+    "debug mode persists immediately",
+    savedDebugPreference.debugMode === true,
+    String(savedDebugPreference.debugMode),
   );
   let exportedDebugBlob = null;
+  let exportedDebugFileName = "";
   const originalCreateObjectURL = URL.createObjectURL;
   const originalRevokeObjectURL = URL.revokeObjectURL;
   const originalAnchorClick = HTMLAnchorElement.prototype.click;
@@ -1445,7 +1487,9 @@ const BROWSER_TEST = String.raw`
     return "about:blank";
   };
   URL.revokeObjectURL = () => {};
-  HTMLAnchorElement.prototype.click = () => {};
+  HTMLAnchorElement.prototype.click = function () {
+    exportedDebugFileName = this.download;
+  };
   click($("debugExportButton"));
   await wait(120);
   URL.createObjectURL = originalCreateObjectURL;
@@ -1458,6 +1502,7 @@ const BROWSER_TEST = String.raw`
     "debug export contains versioned plugin storage",
     exportedDebugData?.format === "laziie-debug-storage" &&
       exportedDebugData?.version === 1 &&
+      /^callapic-debug-\d{8}-\d{6}\.json$/.test(exportedDebugFileName) &&
       Object.keys(exportedDebugData?.data || {}).some((key) =>
         key.startsWith("laziie-studio."),
       ) &&
@@ -1497,6 +1542,16 @@ const BROWSER_TEST = String.raw`
   click($("cancelDebugImportButton"));
   await wait(30);
   record("debug import modal closes", $("debugImportModal").hidden === true);
+  $("debugModeToggle").checked = false;
+  $("debugModeToggle").dispatchEvent(new Event("change"));
+  await wait(20);
+  record(
+    "disabling debug mode hides transfer actions",
+    $("sidebarDebugActions").hidden === true,
+  );
+  $("debugModeToggle").checked = true;
+  $("debugModeToggle").dispatchEvent(new Event("change"));
+  await wait(20);
   const apiInput = $("settingApiKey");
   const apiToggle = $("toggleApiKey");
   const apiInputRect = apiInput.getBoundingClientRect();
@@ -1740,6 +1795,14 @@ const BROWSER_TEST = String.raw`
       "view-settings" &&
       getComputedStyle(document.querySelector(".settings-advanced"))
         .borderTopWidth === "1px",
+  );
+  record(
+    "debug mode switch sits at the bottom of global settings",
+    document.querySelector(".settings-debug-mode").parentElement.classList.contains(
+      "settings-grid",
+    ) &&
+      document.querySelector(".settings-debug-mode").parentElement
+        .lastElementChild === document.querySelector(".settings-debug-mode"),
   );
   record(
     "sample entry is removed",
@@ -2109,6 +2172,7 @@ const BROWSER_TEST = String.raw`
     savedGlobal.timeoutMs === 210000 &&
       savedGlobal.assetMaxAgeDays === 90 &&
       savedGlobal.assetMaxTotalMB === 256 &&
+      savedGlobal.debugMode === true &&
       savedGlobal.customDomains ===
         "https://api.example.com\nhttps://api2.example.com" &&
       !("apiKey" in savedGlobal),

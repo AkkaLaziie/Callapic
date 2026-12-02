@@ -306,7 +306,7 @@
   }
 
   async function requestJson(settings, url, options) {
-    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
+    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 120000);
     try {
       const response = await request(
         url,

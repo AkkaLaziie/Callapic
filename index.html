@@ -32,6 +32,10 @@
             <span>设置</span>
           </button>
         </nav>
+        <div class="sidebar-debug-actions" id="sidebarDebugActions" hidden>
+          <button class="secondary-button compact sidebar-debug-button" type="button" id="debugImportButton" title="导入调试数据">导入</button>
+          <button class="secondary-button compact sidebar-debug-button" type="button" id="debugExportButton" title="导出调试数据">导出</button>
+        </div>
         <div class="sidebar-version" aria-label="当前版本">
           <span id="appVersion">v0.2.0</span>
         </div>
@@ -294,8 +298,6 @@
                 <p>配置与 API Key 保存在本机</p>
               </div>
               <div class="view-heading-actions">
-                <button class="secondary-button compact" type="button" id="debugImportButton" title="导入调试数据">导入</button>
-                <button class="secondary-button compact" type="button" id="debugExportButton" title="导出调试数据">导出</button>
                 <button class="secondary-button compact" type="button" id="addModelButton">+ 新增模型</button>
               </div>
             </div>
@@ -438,6 +440,14 @@
                     <strong>自动重试</strong>
                     <span>网络错误、超时、HTTP 429 和 5xx 错误会自动重试 5 次，每次间隔 15 秒，重试进度会写入日志。</span>
                   </div>
+
+                  <label class="switch-row settings-debug-mode field-full" for="debugModeToggle">
+                    <span>
+                      <strong>调试模式</strong>
+                      <small>导入与导出插件本地存储数据。<br>API Key 不会导出，它保存在 PS 的安全存储中，需要在各环境分别填写。</small>
+                    </span>
+                    <input id="debugModeToggle" type="checkbox" />
+                  </label>
               </div>
             </section>
           </section>
@@ -667,7 +677,13 @@
           </header>
           <div class="modal-body preview-body" id="previewBody">
             <figure class="preview-figure" id="previewCurrentFigure">
-              <img id="previewCurrentImage" alt="当前轮次结果" />
+              <div class="preview-result-surface">
+                <img id="previewCurrentImage" alt="当前轮次结果" />
+                <div class="preview-thought" id="previewThought" hidden>
+                  <h3>思考过程</h3>
+                  <div id="previewThoughtContent"></div>
+                </div>
+              </div>
               <figcaption id="previewCurrentCaption"></figcaption>
             </figure>
           </div>

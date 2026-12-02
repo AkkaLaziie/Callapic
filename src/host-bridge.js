@@ -59,7 +59,7 @@
     }
     const timeoutMs = Math.max(
       10000,
-      Number(params.timeoutMs) || 180000,
+      Number(params.timeoutMs) || 120000,
     );
     let timer = null;
     let abort = null;

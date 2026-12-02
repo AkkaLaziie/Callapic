@@ -143,6 +143,22 @@ svg {
   padding: 10px 8px;
 }
 
+.sidebar-debug-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px;
+}
+
+.sidebar-debug-button {
+  width: 100%;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
 .sidebar-version {
   display: grid;
   min-height: 30px;
@@ -2878,21 +2894,48 @@ svg {
   text-align: center;
 }
 
+.preview-result-surface {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--bg);
+}
+
 .preview-figure img {
   display: block;
   width: 100%;
   height: auto;
   max-height: 60vh;
   object-fit: contain;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--bg);
+  background: transparent;
 }
 
 .preview-figure figcaption {
   margin-top: 6px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.preview-thought {
+  margin-top: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+}
+
+.preview-thought h3 {
+  margin: 0 0 7px;
+  color: var(--text-bright);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.preview-thought .thought-summary-text {
+  color: var(--text-soft);
+  font-size: 10.5px;
+  line-height: 1.55;
+  text-align: left;
 }
 
 .preview-previous {
@@ -3666,11 +3709,14 @@ svg {
   min-height: 32px;
 }
 
-#view-settings #addModelButton,
-#view-settings #debugImportButton,
-#view-settings #debugExportButton {
+#view-settings #addModelButton {
   height: 28px;
   min-height: 28px;
+}
+
+.settings-debug-mode {
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
 }
 
 .model-modal {

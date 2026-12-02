@@ -1,6 +1,6 @@
 {
   "manifestVersion": 5,
-  "id": "com.local.laziie-studio",
+  "id": "callapic",
   "name": "Callapic",
   "version": "0.2.6",
   "main": "host.html",

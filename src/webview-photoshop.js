@@ -65,7 +65,7 @@
     },
 
     prepareLocalEdit(options) {
-      return call("openai:prepareLocalEdit", options || {}, 180000);
+      return call("openai:prepareLocalEdit", options || {}, 120000);
     },
 
     clearLocalMaskCache(maskCacheId, settings, deleteFiles) {

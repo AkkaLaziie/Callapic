@@ -25,6 +25,7 @@
     autoPlaceVersion: 1,
     googleSearch: false,
     customDomains: "",
+    debugMode: false,
     maxOutputTokens: "",
     seed: "",
   };

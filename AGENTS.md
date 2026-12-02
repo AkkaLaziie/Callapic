@@ -1,5 +1,3 @@
-# 仓库维护指南
-
 ## 项目结构
 
 本项目是一个无外部依赖的 Adobe Photoshop UXP 插件。`host.html` 是 Photoshop 宿主入口，`index.html` 和 `styles.css` 定义 WebView 面板。由浏览器加载的模块位于 `src/`：

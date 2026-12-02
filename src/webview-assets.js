@@ -53,7 +53,7 @@
       delete requestParams.onRetry;
       const timeoutMs = Math.max(
         30000,
-        Number(options.settings?.timeoutMs) || 180000,
+        Number(options.settings?.timeoutMs) || 120000,
       );
       return bridgeCall(
         "asset:generate",

@@ -192,7 +192,7 @@
   }
 
   async function fetchInteractionOnceWithStatus(settings, body) {
-    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 180000);
+    const timeoutMs = Math.max(10000, Number(settings.timeoutMs) || 120000);
     try {
       const response = await requestInteraction(settings, body, timeoutMs);
       const text = String(response.body || "");

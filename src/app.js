@@ -182,6 +182,8 @@
       "settingAssetMaxAgeDays",
       "settingAssetMaxTotalMB",
       "settingTimeout",
+      "debugModeToggle",
+      "sidebarDebugActions",
       "saveGlobalSettingsButton",
       "settingDefaultAspect",
       "settingDefaultSize",
@@ -245,10 +247,13 @@
       "logList",
       "undoRegion",
       "previewModal",
+      "previewBody",
       "previewTitle",
       "previewCurrentFigure",
       "previewCurrentImage",
       "previewCurrentCaption",
+      "previewThought",
+      "previewThoughtContent",
       "previewPrevImage",
       "previewNextImage",
       "previewCloseButton",
@@ -2024,16 +2029,18 @@
   function debugExportFileName() {
     const now = new Date();
     const pad = (value) => String(value).padStart(2, "0");
-    return [
-      "laziie-debug-",
-      now.getFullYear(),
-      pad(now.getMonth() + 1),
-      pad(now.getDate()),
-      "-",
-      pad(now.getHours()),
-      pad(now.getMinutes()),
-      pad(now.getSeconds()),
-    ].join("");
+    return (
+      [
+        "callapic-debug-",
+        now.getFullYear(),
+        pad(now.getMonth() + 1),
+        pad(now.getDate()),
+        "-",
+        pad(now.getHours()),
+        pad(now.getMinutes()),
+        pad(now.getSeconds()),
+      ].join("") + ".json"
+    );
   }
 
   function downloadDebugFile(text, fileName) {
@@ -2364,6 +2371,18 @@
     dom.settingTimeout.value =
       state.settings.timeoutMs || constants.DEFAULT_SETTINGS.timeoutMs;
     dom.settingCustomDomains.value = state.settings.customDomains || "";
+    if (dom.debugModeToggle) {
+      dom.debugModeToggle.checked = Boolean(state.settings.debugMode);
+    }
+    syncDebugModeVisibility();
+  }
+
+  function syncDebugModeVisibility() {
+    const enabled = Boolean(state.settings.debugMode);
+    if (dom.sidebarDebugActions) {
+      dom.sidebarDebugActions.hidden = !enabled;
+    }
+    if (!enabled) closeDebugImport();
   }
 
   function applyModelConstraints(model, options) {
@@ -3632,6 +3651,7 @@
     const turn = entry.turn;
     preview.turnId = turn.id;
     preview.index = index;
+    if (dom.previewBody) dom.previewBody.scrollTop = 0;
     if (dom.previewTitle) {
       dom.previewTitle.textContent = `${session.title} · 第 ${index + 1} / ${
         display.length
@@ -3646,6 +3666,7 @@
         turn.height || "-"
       } · ${modeLabel(turn.mode)}`;
     }
+    renderPreviewThoughts(turn);
     if (dom.previewPrevImage) dom.previewPrevImage.disabled = index <= 0;
     if (dom.previewNextImage) {
       dom.previewNextImage.disabled = index >= display.length - 1;
@@ -3664,6 +3685,21 @@
     } catch (error) {
       showToast(utils.normalizeError(error), "error");
     }
+  }
+
+  function renderPreviewThoughts(turn) {
+    if (!dom.previewThought || !dom.previewThoughtContent) return;
+    const summaries = (turn.thoughtSummaries || [])
+      .map((summary) => String(summary || "").trim())
+      .filter(Boolean);
+    dom.previewThoughtContent.replaceChildren();
+    summaries.forEach((summary) => {
+      const block = document.createElement("p");
+      block.className = "thought-summary-text";
+      block.textContent = summary;
+      dom.previewThoughtContent.appendChild(block);
+    });
+    dom.previewThought.hidden = summaries.length === 0;
   }
 
   async function openTurnPreview(sessionId, turnId) {
@@ -4469,6 +4505,7 @@
     state.settings.assetMaxTotalMB = Math.round(assetMaxTotalMB);
     state.settings.timeoutMs = Math.round(timeoutMs);
     state.settings.customDomains = customDomains;
+    state.settings.debugMode = Boolean(dom.debugModeToggle?.checked);
     try {
       await SettingsStore.save(state.settings);
       renderGlobalSettings();
@@ -4477,6 +4514,7 @@
         assetMaxTotalMB: state.settings.assetMaxTotalMB,
         timeoutMs: state.settings.timeoutMs,
         customDomains: state.settings.customDomains,
+        debugMode: state.settings.debugMode,
       });
       showToast("全局设置已保存", "success");
     } catch (error) {
@@ -5202,6 +5240,16 @@
       "click",
       handleSaveGlobalSettings,
     );
+    dom.debugModeToggle.addEventListener("change", async () => {
+      state.settings.debugMode = dom.debugModeToggle.checked;
+      syncDebugModeVisibility();
+      try {
+        await SettingsStore.save(state.settings);
+      } catch (error) {
+        console.error("保存调试模式失败", error);
+        showToast("调试模式保存失败", "error");
+      }
+    });
     dom.validateSettingsButton.addEventListener("click", handleValidateSettings);
     bindApiKeyToggle(dom.settingApiKey, dom.toggleApiKey);
     bindApiKeyToggle(dom.newModelApiKey, dom.toggleNewModelApiKey);
